@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 
 import { getGoogleSheetsClient, quoteSheetName } from "@/lib/care/integrations/google-sheets/client";
 import { isServiceAccountConfigured } from "@/lib/care/integrations/google-sheets/service-account";
-import { upsertSheetRows } from "@/lib/care/integrations/google-sheets/sheet-upsert";
+import { getSheetId, upsertSheetRows } from "@/lib/care/integrations/google-sheets/sheet-upsert";
 import { prisma } from "@/lib/db";
 import { toDecimal } from "@/lib/decimal";
 import {
@@ -436,10 +436,121 @@ export function buildAccountExportRowValues(
   ];
 }
 
+export type NumberFormatRange = {
+  startRowIndex: number;
+  endRowIndex?: number;
+  startColumnIndex: number;
+  endColumnIndex: number;
+  pattern: string;
+};
+
+export const HOLDING_NUMBER_FORMAT_RANGES: NumberFormatRange[] = [
+  { startRowIndex: 2, endRowIndex: 3, startColumnIndex: 1, endColumnIndex: 2, pattern: "#,##0.####" },
+  { startRowIndex: 2, endRowIndex: 3, startColumnIndex: 4, endColumnIndex: 5, pattern: "#,##0" },
+  { startRowIndex: 3, endRowIndex: 4, startColumnIndex: 1, endColumnIndex: 2, pattern: "#,##0" },
+  { startRowIndex: 3, endRowIndex: 4, startColumnIndex: 4, endColumnIndex: 5, pattern: "#,##0" },
+  { startRowIndex: 4, endRowIndex: 5, startColumnIndex: 1, endColumnIndex: 2, pattern: "#,##0" },
+  { startRowIndex: 4, endRowIndex: 5, startColumnIndex: 4, endColumnIndex: 5, pattern: "#,##0" },
+  { startRowIndex: 8, startColumnIndex: 1, endColumnIndex: 4, pattern: "#,##0" },
+];
+
+export const DAILY_SUMMARY_NUMBER_FORMAT_RANGES: NumberFormatRange[] = [
+  { startRowIndex: 1, startColumnIndex: 1, endColumnIndex: 4, pattern: "#,##0" },
+  { startRowIndex: 1, startColumnIndex: 4, endColumnIndex: 5, pattern: "#,##0.##" },
+  { startRowIndex: 1, startColumnIndex: 5, endColumnIndex: 9, pattern: "#,##0" },
+  { startRowIndex: 1, startColumnIndex: 9, endColumnIndex: 10, pattern: "#,##0.##" },
+  { startRowIndex: 1, startColumnIndex: 10, endColumnIndex: 14, pattern: "#,##0" },
+  { startRowIndex: 1, startColumnIndex: 14, endColumnIndex: 15, pattern: "#,##0.##" },
+];
+
+export function buildSummaryNumberFormatRanges(
+  accountCount: number,
+  holdingCount: number,
+): NumberFormatRange[] {
+  const ranges: NumberFormatRange[] = [
+    { startRowIndex: 1, endRowIndex: 2, startColumnIndex: 4, endColumnIndex: 5, pattern: "#,##0" },
+    { startRowIndex: 2, endRowIndex: 3, startColumnIndex: 1, endColumnIndex: 2, pattern: "#,##0" },
+    { startRowIndex: 2, endRowIndex: 3, startColumnIndex: 4, endColumnIndex: 5, pattern: "#,##0" },
+    { startRowIndex: 2, endRowIndex: 3, startColumnIndex: 7, endColumnIndex: 8, pattern: "#,##0" },
+  ];
+
+  if (accountCount > 0) {
+    ranges.push({
+      startRowIndex: 6,
+      endRowIndex: 6 + accountCount,
+      startColumnIndex: 3,
+      endColumnIndex: 7,
+      pattern: "#,##0",
+    });
+  }
+
+  if (holdingCount > 0) {
+    const holdingStartRow = 9 + accountCount;
+    const holdingEndRow = holdingStartRow + holdingCount;
+    ranges.push(
+      {
+        startRowIndex: holdingStartRow,
+        endRowIndex: holdingEndRow,
+        startColumnIndex: 3,
+        endColumnIndex: 4,
+        pattern: "#,##0.####",
+      },
+      {
+        startRowIndex: holdingStartRow,
+        endRowIndex: holdingEndRow,
+        startColumnIndex: 4,
+        endColumnIndex: 9,
+        pattern: "#,##0",
+      },
+    );
+  }
+
+  return ranges;
+}
+
+async function applyNumberFormats(
+  spreadsheetId: string,
+  sheetName: string,
+  ranges: NumberFormatRange[],
+): Promise<void> {
+  if (ranges.length === 0) return;
+
+  const sheetId = await getSheetId(spreadsheetId, sheetName);
+  const sheets = getGoogleSheetsClient();
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: ranges.map((range) => ({
+        repeatCell: {
+          range: {
+            sheetId,
+            startRowIndex: range.startRowIndex,
+            ...(range.endRowIndex != null ? { endRowIndex: range.endRowIndex } : {}),
+            startColumnIndex: range.startColumnIndex,
+            endColumnIndex: range.endColumnIndex,
+          },
+          cell: {
+            userEnteredFormat: {
+              numberFormat: {
+                type: "NUMBER",
+                pattern: range.pattern,
+              },
+            },
+          },
+          fields: "userEnteredFormat.numberFormat",
+        },
+      })),
+    },
+  });
+}
+
 async function writeSummaryTab(
   spreadsheetId: string,
   sheetName: string,
   rows: (string | number)[][],
+  accountCount: number,
+  holdingCount: number,
 ): Promise<void> {
   await ensureSheetTab(spreadsheetId, sheetName);
   const sheets = getGoogleSheetsClient();
@@ -456,6 +567,12 @@ async function writeSummaryTab(
     valueInputOption: "USER_ENTERED",
     requestBody: { values: rows },
   });
+
+  await applyNumberFormats(
+    spreadsheetId,
+    sheetName,
+    buildSummaryNumberFormatRanges(accountCount, holdingCount),
+  );
 }
 
 async function writeHoldingTab(
@@ -497,6 +614,8 @@ async function writeHoldingTab(
     ],
     existingDates,
   );
+
+  await applyNumberFormats(spreadsheetId, item.tabName, HOLDING_NUMBER_FORMAT_RANGES);
 }
 
 async function runExport(options?: {
@@ -586,7 +705,14 @@ async function runExport(options?: {
 
   const holdingDetails = buildHoldingDetailItems(targetAccounts, totalValue);
   const summaryRows = buildSummarySheetRows(exportedAtKst, isaGroup, dcGroup, holdingDetails);
-  await writeSummaryTab(spreadsheetId, config.sheetName, summaryRows);
+  const allAccounts = [...isaGroup.items, ...dcGroup.items];
+  await writeSummaryTab(
+    spreadsheetId,
+    config.sheetName,
+    summaryRows,
+    allAccounts.length,
+    holdingDetails.length,
+  );
 
   for (const item of holdingDetails) {
     await writeHoldingTab(spreadsheetId, dateStr, exportedAtKst, item);
@@ -603,9 +729,9 @@ async function runExport(options?: {
     [{ key: dateStr, values: dailyRowValues }],
     existingDailyKeys,
   );
+  await applyNumberFormats(spreadsheetId, DAILY_SUMMARY_TAB_NAME, DAILY_SUMMARY_NUMBER_FORMAT_RANGES);
 
   const action = upsertRes.updated > 0 ? "updated" : "inserted";
-  const allAccounts = [...isaGroup.items, ...dcGroup.items];
 
   writeAccountSheetsConfig({
     lastRunAt: now.toISOString(),

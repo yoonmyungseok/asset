@@ -1,3 +1,4 @@
+import { Card as AstryxCard } from "@astryxdesign/core/Card";
 import { cn } from "@/lib/care/utils";
 
 interface CardProps {
@@ -8,8 +9,9 @@ interface CardProps {
 }
 
 export function Card({ children, className, title, action }: CardProps) {
+  // 카드의 표면 스타일은 Astryx에 맡기고 화면별 여백과 제목 배치를 유지한다.
   return (
-    <div className={cn("rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5", className)}>
+    <AstryxCard className={cn("min-w-0 p-3 sm:p-5", className)} elevation="low">
       {(title || action) && (
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           {title && (
@@ -19,6 +21,6 @@ export function Card({ children, className, title, action }: CardProps) {
         </div>
       )}
       {children}
-    </div>
+    </AstryxCard>
   );
 }

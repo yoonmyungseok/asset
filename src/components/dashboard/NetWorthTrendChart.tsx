@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Area,
   ComposedChart,
@@ -8,8 +8,10 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { api } from '@/lib/api/client';
-import type { TrendPoint } from '@/types/api';
-import { dedupeByChartDate } from '@/lib/utils/format';
+import { DashboardPlaceholder, DashboardQueryError } from './DashboardLoadState';
+import { useDashboardQuery } from './useDashboardQuery';
+import type { DashboardOverview } from '@/types/api';
+import { dedupeByChartDate, formatMoney, formatPercent } from '@/lib/utils/format';
 import {
   CHART_MARGIN,
   CHART_SERIES,
@@ -25,10 +27,10 @@ import {
 export type NetWorthTrendRange = '1M' | '3M' | '6M' | '1Y' | 'all';
 
 const RANGE_OPTIONS: { key: NetWorthTrendRange; label: string }[] = [
-  { key: '1M', label: '1M' },
-  { key: '3M', label: '3M' },
-  { key: '6M', label: '6M' },
-  { key: '1Y', label: '1Y' },
+  { key: '1M', label: '1개월' },
+  { key: '3M', label: '3개월' },
+  { key: '6M', label: '6개월' },
+  { key: '1Y', label: '1년' },
   { key: 'all', label: '전체' },
 ];
 
@@ -64,36 +66,41 @@ function rangeToQuery(range: NetWorthTrendRange): { from?: string; to?: string; 
   return { from: toDateOnly(from), to: toDateOnly(to) };
 }
 
-export function NetWorthTrendChart() {
+function NetWorthDelta({ delta }: { delta: NonNullable<DashboardOverview['net_worth_delta']> }) {
+  const amount = Number(delta.change_amount);
+  const rate = Number(delta.change_rate);
+  const colorClass =
+    amount === 0 && rate === 0 ? 'text-muted' : amount >= 0 ? 'text-success' : 'text-danger';
+  const sign = amount > 0 ? '+' : '';
+  const previousDate = delta.previous_date.slice(0, 10);
+
+  return (
+    <p className={`text-[13px] ${colorClass}`}>
+      <span className="text-muted">
+        직전 스냅샷 대비 (<time dateTime={previousDate}>{previousDate.replace(/-/g, '.')}</time>)
+      </span>{' '}
+      {sign}{formatMoney(delta.change_amount)} ({formatPercent(delta.change_rate)})
+    </p>
+  );
+}
+
+export function NetWorthTrendChart({
+  overview,
+}: {
+  overview: Pick<DashboardOverview, 'net_worth' | 'net_worth_delta'>;
+}) {
   const [period, setPeriod] = useState<NetWorthTrendRange>('1M');
   const [visible, setVisible] = useState<Record<SeriesKey, boolean>>({
     net_worth: true,
     total_assets: false,
     total_liabilities: false,
   });
-  const [trend, setTrend] = useState<TrendPoint[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const loadTrend = useCallback(async (selected: NetWorthTrendRange) => {
-    setLoading(true);
-    try {
-      const query = rangeToQuery(selected);
-      const tr = await api.getNetWorthTrend(query.from, query.to, query.range);
-      setTrend(dedupeByChartDate(tr.data, (point) => point.date));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadTrend(period);
-  }, [period, loadTrend]);
-
-  useEffect(() => {
-    const handler = () => loadTrend(period);
-    window.addEventListener('dashboard-refreshed', handler);
-    return () => window.removeEventListener('dashboard-refreshed', handler);
-  }, [period, loadTrend]);
+  const requestTrend = useCallback(async () => {
+    const query = rangeToQuery(period);
+    const result = await api.getNetWorthTrend(query.from, query.to, query.range);
+    return dedupeByChartDate(result.data, (point) => point.date);
+  }, [period]);
+  const { data: trend, status, reload } = useDashboardQuery(requestTrend);
 
   const toggleSeries = (key: SeriesKey) => {
     setVisible((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -103,7 +110,7 @@ export function NetWorthTrendChart() {
 
   const chartData = useMemo(
     () =>
-      trend.map((point) => ({
+      (trend ?? []).map((point) => ({
         ...point,
         date: String(point.date).slice(0, 10),
         net_worth: Number(point.net_worth),
@@ -115,14 +122,24 @@ export function NetWorthTrendChart() {
 
   return (
     <div className="card">
+      {/* 현재 금액과 직전 스냅샷 비교에는 차트 조회 기간과 별개인 overview 응답을 사용한다. */}
+      <div className="mb-4">
+        <h3 className="section-title">총 순자산</h3>
+        <p className="mb-2 text-3xl font-bold tabular-nums text-primary sm:text-4xl">
+          {formatMoney(overview.net_worth.net_worth)}
+        </p>
+        {overview.net_worth_delta && <NetWorthDelta delta={overview.net_worth_delta} />}
+      </div>
+
       <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <h3 className="section-title mt-0">순자산 추이</h3>
-        <div className="view-toggle w-fit">
+        <h4 className="section-title mt-0">순자산 추이</h4>
+        <div className="view-toggle w-fit max-w-full flex-wrap" role="group" aria-label="순자산 추이 조회 기간">
           {RANGE_OPTIONS.map(({ key, label }) => (
             <button
               key={key}
               type="button"
               className={period === key ? 'active' : ''}
+              aria-pressed={period === key}
               onClick={() => setPeriod(key)}
             >
               {label}
@@ -152,12 +169,15 @@ export function NetWorthTrendChart() {
       </div>
 
       <div className="chart-container">
-        {loading ? (
-          <div
-            className="h-full w-full animate-pulse rounded-lg bg-gray-100"
-            aria-busy="true"
-            aria-label="차트 로딩 중"
-          />
+        {status === 'loading' ? (
+          <div role="status" aria-label="순자산 추이 조회 중" className="h-full">
+            <DashboardPlaceholder className="h-full" />
+          </div>
+        ) : status === 'error' ? (
+          <DashboardQueryError message="순자산 추이를 불러오지 못했습니다." onRetry={reload} />
+        ) : chartData.length === 0 ? (
+          // 기간 내 기록이 없으면 빈 차트 대신 안내를 표시한다.
+          <p className="text-muted text-[13px]">표시할 순자산 기록이 없습니다.</p>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={CHART_MARGIN}>

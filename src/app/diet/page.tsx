@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Button as AstryxButton } from "@astryxdesign/core/Button";
 import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/care/ui/Card";
 import { Button } from "@/components/care/ui/Button";
@@ -320,11 +320,12 @@ export default function DietPage() {
             onChange={(e) => setSelectedDate(e.target.value)}
             className="w-full"
           />
-          <Link href="/food-settings" className="w-full shrink-0 sm:w-auto">
-            <Button type="button" variant="secondary" className="w-full">
-              음식 DB
-            </Button>
-          </Link>
+          <AstryxButton
+            href="/food-settings"
+            label="음식 DB"
+            variant="secondary"
+            className="min-h-11 w-full shrink-0 sm:min-h-0 sm:w-auto"
+          />
           <Button onClick={() => openCreate()} className="w-full shrink-0 sm:w-auto">
             + 기록 추가
           </Button>

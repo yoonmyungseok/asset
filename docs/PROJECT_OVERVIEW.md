@@ -14,7 +14,7 @@
 | 구분 | 기술 |
 |------|------|
 | 프레임워크 | Next.js 16 (App Router) |
-| UI | React 19, Tailwind CSS 4 |
+| UI | React 19, Tailwind CSS 4, Astryx (Neutral) |
 | DB | SQLite + Prisma 6 |
 | 검증 | Zod 4 |
 | 차트 | Recharts 3 |
@@ -45,7 +45,7 @@
 
 | 경로 | 영역 |
 |------|------|
-| `/` | 통합 대시보드 (자산 요약 + 건강 `CareDashboardSection`) |
+| `/` | 자산 대시보드 (총 순자산·추이 및 자산 비중, 이번 달·최근 6개월 현금흐름 및 투자 성과, 계좌별 자산, 부채, 보조 지표) |
 | `/ledger` | 가계부 |
 | `/investment` | 자산·투자 목록 |
 | `/weight` | 체중 |

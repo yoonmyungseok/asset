@@ -33,11 +33,13 @@ function ExpandToggle({
 export function DashboardAlerts({ overview }: { overview: DashboardOverview }) {
   const { limit_alerts } = overview;
 
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [limitExpanded, setLimitExpanded] = useState(false);
+
+  // 대시보드를 새로 조회해 알림이 생기거나 사라져도 훅 호출 순서는 유지한다.
   if (limit_alerts.length === 0) return null;
 
   const alertCount = limit_alerts.length;
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [limitExpanded, setLimitExpanded] = useState(false);
 
   const visibleLimits = limitExpanded ? limit_alerts : limit_alerts.slice(0, VISIBLE_MAX);
 

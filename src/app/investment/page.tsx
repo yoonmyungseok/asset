@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
@@ -102,22 +105,25 @@ export default function InvestmentPage() {
         title="자산"
         actions={
           <>
-            <button className="btn btn-secondary" onClick={handleRefreshPrices}>시세 갱신</button>
-            <button className="btn btn-primary" onClick={() => setShowForm(true)}>+ 계좌 추가</button>
+            <Button label="시세 갱신" className="min-h-11 sm:min-h-0" onClick={handleRefreshPrices} />
+            <Button label="+ 계좌 추가" variant="primary" className="min-h-11 sm:min-h-0" onClick={() => setShowForm(true)} />
           </>
         }
       />
 
+      {/* 선택된 필터는 시각적 상태와 함께 보조 기술에도 전달한다. */}
       <div className="filters">
         <div className="filter-chips">
           {['all', 'investment', 'pension', 'deposit', 'cash'].map((f) => (
-            <button
+            <Button
               key={f}
-              className={`btn btn-sm shrink-0 ${filter === f ? 'btn-primary' : 'btn-secondary'}`}
+              label={f === 'all' ? '전체' : CATEGORY_LABELS[f]}
+              className="shrink-0"
+              size="sm"
+              variant={filter === f ? 'primary' : 'secondary'}
+              aria-pressed={filter === f}
               onClick={() => setFilter(f)}
-            >
-              {f === 'all' ? '전체' : CATEGORY_LABELS[f]}
-            </button>
+            />
           ))}
         </div>
         <span className="filters-total">총 평가: <strong>{formatMoney(grandTotal)}</strong></span>
@@ -129,13 +135,13 @@ export default function InvestmentPage() {
         <div className="empty-state card">
           <h3>데이터를 불러오지 못했습니다</h3>
           <p>{error}</p>
-          <button className="btn btn-primary" onClick={load}>다시 시도</button>
+          <Button label="다시 시도" variant="primary" onClick={load} />
         </div>
       ) : accounts.length === 0 ? (
         <div className="empty-state card">
           <h3>등록된 계좌가 없습니다</h3>
           <p>ISA, IRP, 증권, 예적금, 입출금 계좌를 등록해보세요.</p>
-          <button className="btn btn-primary" onClick={() => setShowForm(true)}>+ 계좌 추가</button>
+          <Button label="+ 계좌 추가" variant="primary" className="min-h-11 sm:min-h-0" onClick={() => setShowForm(true)} />
         </div>
       ) : (
         groups.map((group) => (
@@ -143,7 +149,7 @@ export default function InvestmentPage() {
             <div className="group-header">
               <span>▼ {group.label} ({formatMoney(group.total)})</span>
             </div>
-            <div className="card p-0">
+            <Card padding={0} className="min-w-0">
               {group.accounts.map((account) => {
                 const perf = performance[account.id];
                 const typeInfo = accountTypes.find((t) => t.id === account.account_type_id);
@@ -171,7 +177,7 @@ export default function InvestmentPage() {
                   </div>
                 );
               })}
-            </div>
+            </Card>
           </div>
         ))
       )}
@@ -182,20 +188,8 @@ export default function InvestmentPage() {
         title="계좌 추가"
         footer={
           <div className="flex w-full items-center gap-2.5">
-            <button
-              type="button"
-              className="flex h-11 flex-1 items-center justify-center rounded-xl bg-gray-100 px-4 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-200 active:scale-95 touch-manipulation sm:h-10 sm:flex-initial sm:text-sm"
-              onClick={() => setShowForm(false)}
-            >
-              취소
-            </button>
-            <button
-              type="button"
-              className="flex h-11 flex-1 items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-md shadow-blue-600/30 transition-all hover:bg-blue-500 active:scale-95 touch-manipulation sm:h-10 sm:flex-initial sm:min-w-[100px] sm:text-sm"
-              onClick={handleCreate}
-            >
-              저장
-            </button>
+            <Button label="취소" className="min-h-11 flex-1 sm:flex-initial" onClick={() => setShowForm(false)} />
+            <Button label="저장" variant="primary" className="min-h-11 flex-1 sm:flex-initial sm:min-w-[100px]" onClick={handleCreate} />
           </div>
         }
       >
@@ -219,16 +213,14 @@ export default function InvestmentPage() {
             </div>
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-600">계좌명</label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="예: 키움 ISA, 토스 파킹통장"
-              className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
-            />
-          </div>
+          <TextInput
+            label="계좌명"
+            value={form.name}
+            onChange={(name) => setForm({ ...form, name })}
+            placeholder="예: 키움 ISA, 토스 파킹통장"
+            width="100%"
+            controlClassName="min-h-11"
+          />
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-gray-600">금융기관</label>

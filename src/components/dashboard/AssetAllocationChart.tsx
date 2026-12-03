@@ -5,6 +5,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type { DashboardOverview } from '@/types/api';
 import { CATEGORY_LABELS, formatMoney, formatMoneyCompact } from '@/lib/utils/format';
 import { ChartValueTooltip } from '@/components/charts/chart-ui';
+import styles from './AssetAllocationChart.module.css';
 
 const CATEGORY_ORDER = ['investment', 'crypto', 'pension', 'deposit', 'cash'] as const;
 
@@ -62,8 +63,7 @@ function buildCategorySummaryText(slices: AllocationSlice[], totalAssets: string
   const total = Number(totalAssets);
   if (slices.length === 0 || total <= 0) return '표시할 자산 비중이 없습니다.';
 
-  const ranked = [...slices].sort((a, b) => b.value - a.value);
-  const top = ranked.slice(0, 2);
+  const top = slices.slice(0, 2);
   return top
     .map((s) => {
       const pct = (s.value / total) * 100;
@@ -75,17 +75,14 @@ function buildCategorySummaryText(slices: AllocationSlice[], totalAssets: string
 type AssetAllocationChartProps = {
   accountsSummary: DashboardOverview['accounts_summary'];
   totalAssets: string;
-  isMobile: boolean;
 };
 
 export function AssetAllocationChart({
   accountsSummary,
   totalAssets,
-  isMobile,
 }: AssetAllocationChartProps) {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const slices = aggregateAccountsByCategory(accountsSummary);
-  const summaryText = buildCategorySummaryText(slices, totalAssets);
   const total = Number(totalAssets);
 
   const chartData = slices.map((slice, i) => ({
@@ -93,18 +90,21 @@ export function AssetAllocationChart({
     color: colorForCategory(slice.category, i),
     ratio: total > 0 ? (slice.value / total) * 100 : 0,
   }));
+  // 같은 총자산을 기준으로 계산하므로 평가액이 큰 순서가 비중이 큰 순서다.
+  const rankedChartData = [...chartData].sort((a, b) => b.value - a.value);
+  const summaryText = buildCategorySummaryText(rankedChartData, totalAssets);
 
   return (
     <div className="card">
       <h3 className="section-title mt-0">자산 비중</h3>
-      <div className="allocation-chart-wrap">
+      <div className={styles.content}>
         {slices.length === 0 ? (
           <div className="flex h-full items-center justify-center text-muted text-[13px]">
             계좌 데이터가 없습니다.
           </div>
         ) : (
           <>
-            <div className="allocation-chart">
+            <div className={styles.donut}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -113,8 +113,8 @@ export function AssetAllocationChart({
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={isMobile ? '52%' : '58%'}
-                    outerRadius={isMobile ? '78%' : '82%'}
+                    innerRadius="62%"
+                    outerRadius="88%"
                     paddingAngle={3}
                     stroke="none"
                     onMouseEnter={(_, index) => setActiveCategory(chartData[index].category)}
@@ -132,35 +132,44 @@ export function AssetAllocationChart({
                     ))}
                   </Pie>
                   <Tooltip content={<ChartValueTooltip />} />
-                  <text x="50%" y="46%" textAnchor="middle" className="allocation-donut-label">
+                  <text x="50%" y="46%" textAnchor="middle" className={styles.donutLabel}>
                     총 자산
                   </text>
-                  <text x="50%" y="56%" textAnchor="middle" className="allocation-donut-value">
+                  <text x="50%" y="56%" textAnchor="middle" className={styles.donutValue}>
                     {formatMoneyCompact(totalAssets)}
                   </text>
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <ul className="allocation-legend">
-              {chartData.map((slice) => {
-                const isActive = activeCategory === slice.category;
-                return (
-                  <li
+            {/* 도넛은 기존 분류 순서를 유지하고 표는 반올림 전 평가액 순으로 표시한다. */}
+            <table className={styles.legend} aria-label="자산 비중 목록">
+              <thead>
+                <tr>
+                  <th scope="col">항목명</th>
+                  <th scope="col">비중</th>
+                  <th scope="col">평가액</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rankedChartData.map((slice) => (
+                  <tr
                     key={slice.category}
-                    className={`allocation-legend-item${isActive ? ' is-active' : ''}`}
+                    className={activeCategory === slice.category ? styles.active : undefined}
                     onMouseEnter={() => setActiveCategory(slice.category)}
                     onMouseLeave={() => setActiveCategory(null)}
                   >
-                    <span className="allocation-legend-dot" style={{ backgroundColor: slice.color }} />
-                    <span className="allocation-legend-name">{slice.name}</span>
-                    <span className="allocation-legend-meta">
-                      <span className="allocation-legend-pct">{slice.ratio.toFixed(1)}%</span>
-                      <span className="allocation-legend-amount">{formatMoney(slice.value)}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+                    <th scope="row">
+                      <span className={styles.name}>
+                        <span className={styles.dot} style={{ backgroundColor: slice.color }} aria-hidden />
+                        <span>{slice.name}</span>
+                      </span>
+                    </th>
+                    <td>{slice.ratio.toFixed(1)}%</td>
+                    <td>{formatMoney(slice.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </>
         )}
       </div>

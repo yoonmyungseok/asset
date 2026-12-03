@@ -1,8 +1,9 @@
+// Astryx와 Tailwind의 CSS 레이어 순서를 루트에서 먼저 로드한다.
+import './globals.css';
+import { AstryxProvider } from '@/components/common/AstryxProvider';
 import type { Metadata, Viewport } from 'next';
 import AppInitializer from '@/components/layout/AppInitializer';
-import AppLayout from '@/components/layout/AppLayout';
 import { Providers } from '@/components/care/Providers';
-import './globals.css';
 
 export const metadata: Metadata = {
   title: '생활·자산 관리',
@@ -23,13 +24,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko">
+    <html lang="ko" data-theme="light" data-astryx-theme="neutral">
       <body>
-        <Providers>
-          <AppInitializer>
-            <AppLayout>{children}</AppLayout>
-          </AppInitializer>
-        </Providers>
+        <AstryxProvider>
+          <Providers>
+            <AppInitializer>{children}</AppInitializer>
+          </Providers>
+        </AstryxProvider>
       </body>
     </html>
   );

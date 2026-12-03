@@ -1,3 +1,4 @@
+import { Button as AstryxButton } from "@astryxdesign/core/Button";
 import { cn } from "@/lib/care/utils";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -10,31 +11,28 @@ export function Button({
   className,
   variant = "primary",
   size = "md",
+  disabled,
+  type,
+  "aria-label": ariaLabel,
   ...props
 }: ButtonProps) {
-  const variants = {
-    primary: "bg-blue-600 text-white hover:bg-blue-700",
-    secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-    danger: "bg-red-600 text-white hover:bg-red-700",
-    ghost: "text-slate-600 hover:bg-slate-100",
-  };
-
-  const sizes = {
-    sm: "min-h-0 px-3 py-1.5 text-sm",
-    md: "min-h-11 px-4 py-2.5 text-sm sm:min-h-0 sm:py-2",
-  };
+  // 기존 폼의 제출과 비활성 동작을 유지하면서 Astryx에 버튼 상태를 전달한다.
+  const nativeState = { disabled };
+  const label = ariaLabel ?? (typeof children === "string" ? children : "");
 
   return (
-    <button
-      className={cn(
-        "inline-flex items-center justify-center rounded-lg font-medium transition-colors disabled:opacity-50",
-        variants[variant],
-        sizes[size],
-        className,
-      )}
+    <AstryxButton
       {...props}
+      {...nativeState}
+      type={type ?? "submit"}
+      label={label}
+      aria-label={ariaLabel}
+      variant={variant === "danger" ? "destructive" : variant}
+      size={size}
+      isDisabled={disabled}
+      className={cn(size === "md" && "min-h-11 sm:min-h-0", className)}
     >
       {children}
-    </button>
+    </AstryxButton>
   );
 }

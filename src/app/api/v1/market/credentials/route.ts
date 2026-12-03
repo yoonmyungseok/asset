@@ -5,7 +5,7 @@ import { clearTokenCache } from "@/lib/external/toss-invest";
 import { handleRouteError, jsonOk, parseJsonBody } from "@/lib/api/route-utils";
 import { ServiceError } from "@/lib/service-error";
 import { tossCredentialsUpdateSchema } from "@/lib/validations/system";
-import { marketStatus } from "@/app/api/v1/market/status/route";
+import { marketStatus } from "@/lib/services/market-status";
 
 export async function PUT(request: NextRequest) {
   try {

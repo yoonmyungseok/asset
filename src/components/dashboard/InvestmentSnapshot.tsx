@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { DashboardPlaceholder, DashboardQueryError } from './DashboardLoadState';
 import type { AccountPerformance } from '@/types/api';
 import { formatMoney, formatPercent } from '@/lib/utils/format';
 
@@ -30,8 +31,8 @@ export function aggregatePerformanceTotals(items: AccountPerformance[]): {
 type InvestmentSnapshotProps = {
   items: AccountPerformance[] | null;
   loading: boolean;
-  error: string | null;
-  onRetry?: () => void;
+  error: boolean;
+  onRetry: () => void;
 };
 
 export function InvestmentSnapshot({ items, loading, error, onRetry }: InvestmentSnapshotProps) {
@@ -40,24 +41,19 @@ export function InvestmentSnapshot({ items, loading, error, onRetry }: Investmen
 
   return (
     <div className="card">
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="section-title mt-0">투자 성과</h3>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="section-title">투자 성과</h3>
         <Link href="/investment" className="text-[13px] font-medium text-primary">
           자산 전체 보기
         </Link>
       </div>
 
       {loading ? (
-        <div className="text-muted text-[13px]">로딩 중...</div>
-      ) : error ? (
-        <div className="empty-state py-4">
-          <p className="text-muted mb-2">{error}</p>
-          {onRetry ? (
-            <button type="button" className="btn btn-sm btn-secondary" onClick={onRetry}>
-              다시 시도
-            </button>
-          ) : null}
+        <div role="status" aria-label="투자 성과 조회 중">
+          <DashboardPlaceholder className="h-40" />
         </div>
+      ) : error ? (
+        <DashboardQueryError message="투자 성과를 불러오지 못했습니다." onRetry={onRetry} />
       ) : !items || items.length === 0 ? (
         <p className="text-muted text-[13px] mb-0">표시할 투자 성과가 없습니다</p>
       ) : (

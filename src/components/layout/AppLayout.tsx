@@ -86,7 +86,7 @@ function getActiveNavHref(pathname: string): string | null {
   return best?.href ?? null;
 }
 
-export default function AppLayout({ children }: { children: ReactNode }) {
+export default function AppLayout({ children, initializing }: { children: ReactNode; initializing: boolean }) {
   const pathname = usePathname();
   const [netWorth, setNetWorth] = useState<string>('—');
   const [refreshing, setRefreshing] = useState(false);
@@ -96,8 +96,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    loadNetWorth();
-  }, []);
+    if (!initializing) loadNetWorth();
+  }, [initializing]);
 
   const handleRefresh = async () => {
     setRefreshing(true);

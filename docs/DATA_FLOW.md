@@ -34,6 +34,8 @@ GET /api/v1/dashboard/account-performance?…
 
 `AppLayout`은 overview의 `net_worth`를 헤더에 표시한다.
 
+대시보드 페이지는 overview 조회 중 제목과 카드 자리에 자리표시자를 표시한다. 순자산 추이, 현금흐름 추이, 투자 성과, 부채 내역은 각각 조회하고, 실패하면 해당 카드에서 재시도한다.
+
 ## 가계부
 
 ```

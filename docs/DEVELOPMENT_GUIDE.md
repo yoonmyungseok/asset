@@ -63,6 +63,7 @@ npm run build
 ```
 
 - Vitest: `vitest.config.ts` — `environment: node`, `include: ["src/**/*.test.ts", "tests/**/*.test.ts"]`, `tests/setup.ts`, alias `@` → `src`.
+- 테스트 파일마다 임시 SQLite DB를 생성하고 `prisma/migrations`의 SQL을 이름 순으로 적용한다. 앱의 DB 마이그레이션은 Prisma CLI를 사용한다.
 - 자산 테스트: `tests/**/*.test.ts`
 - 건강 테스트: `src/lib/care/**/__tests__/**/*.test.ts`
 - Windows: dev 서버 실행 중 `prisma generate` EPERM 가능 → 서버 종료 후 재시도
@@ -75,6 +76,12 @@ npm run build
 3. [`AGENTS.md`](../AGENTS.md)
 
 도메인을 섞지 않는다: 자산 변경은 `/api/v1`·`lib/services`, 건강 변경은 `/api`·`lib/care`.
+
+## Astryx UI
+
+앱 루트에서 Astryx Neutral 라이트 테마와 한국어 메시지를 설정한다. `src/app/globals.css`에서 Tailwind와 Astryx의 계층 순서를 선언하며, 기존 Tailwind 토큰과 모바일 입력 스타일을 함께 사용한다.
+
+대시보드의 일부 카드, 자산 계좌 목록과 계좌 추가 화면, 건강 화면의 공용 버튼·카드·텍스트 입력에 Astryx를 사용한다. 숫자·날짜 입력과 선택 상자는 기존 HTML 컨트롤을 사용한다. Astryx 컴포넌트는 `@astryxdesign/core/Button`처럼 컴포넌트별 경로에서 가져온다.
 
 ## 문서 수정
 

@@ -2,10 +2,13 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import {
   ACCOUNT_SHEET_HEADERS,
+  DAILY_SUMMARY_NUMBER_FORMAT_RANGES,
   HOLDING_HISTORY_HEADERS,
+  HOLDING_NUMBER_FORMAT_RANGES,
   buildAccountExportRowValues,
   buildHoldingDetailItems,
   buildHoldingHeaderRows,
+  buildSummaryNumberFormatRanges,
   buildSummarySheetRows,
   formatHoldingTabName,
 } from "@/lib/services/account-sheets-export";
@@ -129,6 +132,34 @@ describe("account-sheets-export", () => {
     expect(summaryRows[0][0]).toContain("포트폴리오 종합 요약");
     expect(summaryRows.some((r) => r[0] === "ISA" && r[11] === "ISA_379800.KS")).toBe(true);
     expect(formatHoldingTabName("DC", "379800.KS")).toBe("DC_379800.KS");
+  });
+
+  it("builds comma number format ranges for Summary, holding, and Daily_Summary tabs", () => {
+    const summaryRanges = buildSummaryNumberFormatRanges(2, 3);
+    expect(summaryRanges).toContainEqual({
+      startRowIndex: 6,
+      endRowIndex: 8,
+      startColumnIndex: 3,
+      endColumnIndex: 7,
+      pattern: "#,##0",
+    });
+    expect(summaryRanges).toContainEqual({
+      startRowIndex: 11,
+      endRowIndex: 14,
+      startColumnIndex: 3,
+      endColumnIndex: 4,
+      pattern: "#,##0.####",
+    });
+    expect(summaryRanges).toContainEqual({
+      startRowIndex: 11,
+      endRowIndex: 14,
+      startColumnIndex: 4,
+      endColumnIndex: 9,
+      pattern: "#,##0",
+    });
+
+    expect(HOLDING_NUMBER_FORMAT_RANGES.some((r) => r.startRowIndex === 8 && r.pattern === "#,##0")).toBe(true);
+    expect(DAILY_SUMMARY_NUMBER_FORMAT_RANGES.some((r) => r.startRowIndex === 1 && r.pattern === "#,##0")).toBe(true);
   });
 });
 

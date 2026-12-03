@@ -1,4 +1,4 @@
-import { execSync } from "child_process";
+import Database from "better-sqlite3";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -10,42 +10,47 @@ import {
   teardownTestDatabase,
 } from "./helpers/test-db";
 
-function resetPrismaSingleton(): void {
-  const globalForPrisma = globalThis as typeof globalThis & {
-    prisma?: { $disconnect: () => Promise<void> };
-  };
-  if (globalForPrisma.prisma) {
-    void globalForPrisma.prisma.$disconnect();
-    globalForPrisma.prisma = undefined;
+function createTestDatabaseFile(): string {
+  const testDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "asset-test-"));
+  const testDbPath = path.join(testDbDir, "test.db");
+
+  try {
+    const migrationDir = path.resolve("prisma/migrations");
+    const migrations = fs.readdirSync(migrationDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+
+    // 테스트 파일마다 별도 SQLite DB에 저장소의 마이그레이션 SQL을 순서대로 적용한다.
+    const database = new Database(testDbPath);
+    try {
+      for (const migration of migrations) {
+        const sql = fs.readFileSync(path.join(migrationDir, migration, "migration.sql"), "utf8");
+        database.exec(sql);
+      }
+    } finally {
+      database.close();
+    }
+
+    process.env.DATABASE_URL = `file:${testDbPath}`;
+    setTestDbPath(testDbPath);
+    return testDbDir;
+  } catch (error) {
+    fs.rmSync(testDbDir, { recursive: true, force: true });
+    throw error;
   }
 }
 
-function createTestDatabaseFile(): void {
-  const testDbPath = path.join(os.tmpdir(), `asset-test-${process.pid}.db`);
-  if (fs.existsSync(testDbPath)) {
-    fs.unlinkSync(testDbPath);
-  }
-
-  const dbUrl = `file:${testDbPath}`;
-  process.env.DATABASE_URL = dbUrl;
-  process.env.NODE_ENV = "test";
-  resetPrismaSingleton();
-
-  execSync("npx prisma migrate deploy", {
-    env: { ...process.env, DATABASE_URL: dbUrl },
-    stdio: "pipe",
-    cwd: process.cwd(),
-  });
-
-  setTestDbPath(testDbPath);
-}
-
-createTestDatabaseFile();
+const testDbDir = createTestDatabaseFile();
 
 beforeEach(async () => {
   await resetTestDatabase();
 });
 
 afterAll(async () => {
-  await teardownTestDatabase();
+  try {
+    await teardownTestDatabase();
+  } finally {
+    fs.rmSync(testDbDir, { recursive: true, force: true });
+  }
 });

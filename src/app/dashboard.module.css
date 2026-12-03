@@ -1,0 +1,61 @@
+.dashboard {
+  min-width: 0;
+  background: var(--color-gray-50);
+  overflow-wrap: anywhere;
+}
+
+/* 그리드 열의 최소 너비를 0으로 두어 표와 차트가 카드 너비를 밀어내지 않게 한다. */
+.sections,
+.assetRow,
+.activityRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--spacing) * 4);
+}
+
+@media (min-width: 64rem) {
+  .assetRow {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .activityRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dashboard :global(.card),
+.dashboard .card {
+  min-width: 0;
+  padding: calc(var(--spacing) * 5);
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--radius-xl);
+  background: var(--color-white);
+}
+
+.assetRow > :first-child {
+  border-top: 3px solid var(--color-primary);
+}
+
+.dashboard :global(.section-title) {
+  margin: 0 0 calc(var(--spacing) * 3);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dashboard :global(.table-scroll) {
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.empty {
+  font-size: var(--text-sm);
+  color: var(--color-gray-500);
+}
+
+/* 초기 자리표시자와 카드 조회 자리는 모션 감소 설정에서도 같은 높이를 유지한다. */
+.placeholder {
+  border-radius: var(--radius-lg);
+  background: var(--color-gray-200);
+}
