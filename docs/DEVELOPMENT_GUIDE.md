@@ -43,6 +43,10 @@ http://localhost:4000
 | `db:import` | 레거시 자산 DB |
 | `db:migrate-care` | self-care → 통합 DB |
 
+## 시작 스크립트
+
+`scripts/start.sh`는 빌드된 프로덕션 서버를 포트 4000에서 실행한다. 먼저 `npm run build`를 실행하고, 코드 변경을 반영하려면 다시 빌드한다. 빌드가 없으면 기존 서버를 종료하지 않고 오류를 출력한다. 빌드가 있는 경우 포트 4000을 사용 중인 프로세스를 종료한 뒤 서버를 시작한다.
+
 ## 레거시 self-care DB
 
 ```bash

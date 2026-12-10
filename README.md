@@ -1,22 +1,20 @@
-# 생활·자산 관리 (Asset + Self Care)
+# 생활·자산 관리
 
-개인 **자산·가계부·투자**와 **건강(체중·러닝·식단)** 을 하나의 Next.js 앱에서 관리합니다.
+자산·가계부·투자와 체중·러닝·식단을 한곳에서 관리하는 개인용 로컬 웹 앱입니다. Next.js가 화면과 API를 함께 제공하며, 자산과 건강 데이터는 SQLite 데이터베이스를 공유합니다.
 
-## Tech Stack
+## 주요 기능
 
-| 영역 | 기술 |
-|------|------|
-| Framework | Next.js 16 (App Router) |
-| Language | TypeScript |
-| Database | SQLite + Prisma |
-| Styling | Tailwind CSS v4 |
-| Charts | Recharts v3 |
-| Testing | Vitest |
-| Validation | Zod |
-| 금액 연산 | decimal.js + Prisma.Decimal |
-| 건강 연동 | googleapis (Google Sheets 러닝 동기화, 선택) |
+- 대시보드: 순자산, 자산 비중, 현금흐름, 투자 성과와 건강 요약 조회
+- 자산·가계부: 계좌와 보유 자산, 투자 거래, 수입·지출, 카드와 부채 관리
+- 건강: 체중과 러닝 기록, 식단과 영양 목표 관리. 선택적으로 러닝 기록을 Google Sheets에 동기화
 
-## Quick Start
+## 기술 스택
+
+Next.js 16(App Router), React 19, TypeScript, Tailwind CSS 4, Prisma 6, SQLite, Zod, Recharts, Vitest를 사용합니다. 자산 금액 연산에는 decimal.js와 Prisma Decimal을 사용합니다.
+
+## 시작하기
+
+Node.js 20.9 이상과 npm이 필요합니다. 개발 가이드는 npm 10 이상을 안내합니다.
 
 ```bash
 npm install
@@ -26,67 +24,82 @@ npm run db:seed
 npm run dev
 ```
 
-브라우저: http://localhost:4000
+브라우저에서 [http://localhost:4000](http://localhost:4000)에 접속합니다. `npm install`의 postinstall 과정에서 Prisma 클라이언트가 생성됩니다.
 
-## 주요 경로
+**기존 데이터가 있다면** `.env`의 데이터베이스 경로를 확인하고 백업한 뒤 마이그레이션이나 시드를 실행하세요. 시드는 기본 설정뿐 아니라 건강 예시 기록도 추가할 수 있습니다. 기존 데이터를 가져오는 작업은 [데이터베이스 문서](docs/DATABASE.md)와 [개발 가이드](docs/DEVELOPMENT_GUIDE.md)를 먼저 확인하세요.
 
-| 영역 | 페이지 | API |
-|------|--------|-----|
-| 통합 대시보드 | `/` | 자산 `/api/v1/dashboard/*`, 건강 `/api/dashboard` |
-| 가계부·자산 | `/ledger`, `/ledger/analysis`, `/investment`, `/investment/accounts/[id]` | `/api/v1/*` |
-| 건강 | `/weight`, `/running`, `/running-settings`, `/diet`, `/food-settings` | `/api/weight`, `/api/running`, `/api/diet` 등 |
-| 설정 | `/settings`, `/settings/health` | 자산 UI + 건강 `/api/settings` |
+## 환경 설정
 
-설계 문서: [`docs/README.md`](docs/README.md) · Cursor Agent 규칙: [`.cursor/rules/`](.cursor/rules/)
+`.env.example`을 복사한 `.env`에서 필요한 값을 설정합니다. 실제 자격 증명은 저장소에 올리지 마세요.
 
-## self-care DB 이관
+| 변수 | 용도 |
+| --- | --- |
+| `DATABASE_URL` | SQLite 경로. 예제는 `file:./data/asset.db`이며 앱의 상대 경로는 프로젝트 루트 기준입니다. |
+| `PORT` | 예제값은 4000입니다. 제공된 `dev`와 `start` 스크립트는 `-p 4000`을 직접 지정합니다. |
+| `TOSS_CLIENT_ID`, `TOSS_CLIENT_SECRET`, `TOSS_BASE_URL` | 선택 사항인 Toss Invest 시세 연동 설정 |
+| `GOOGLE_APPLICATION_CREDENTIALS` 또는 `GOOGLE_SERVICE_ACCOUNT_EMAIL`과 `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, 또는 `GOOGLE_SERVICE_ACCOUNT_JSON` | 선택 사항인 Google Sheets 서비스 계정 설정. 시트 설정은 `/settings/health`에서 관리합니다. |
 
-기존 `self-care` SQLite(`prisma/dev.db`) 데이터를 통합 DB로 복사:
+## 명령어
+
+| 명령어 | 설명 |
+| --- | --- |
+| `npm run dev` | 개발 서버 실행 (포트 4000) |
+| `npm run build` | Prisma 클라이언트 생성 후 프로덕션 빌드 |
+| `npm start` | 빌드된 프로덕션 서버 실행 (포트 4000) |
+| `npm test` | Vitest 테스트 1회 실행 |
+| `npm run test:watch` | 테스트 감시 모드 실행 |
+| `npm run lint` | ESLint 검사 |
+| `npm run db:migrate` | Prisma 개발 마이그레이션 실행 |
+| `npm run db:seed` | 기본 데이터와 건강 시드 입력 |
+| `npm run db:studio` | Prisma Studio 실행 |
+
+## PM2로 실행하기
+
+PM2가 설치되어 있고 초기 데이터베이스 설정을 마친 상태에서 프로젝트 루트에서 프로덕션 빌드 후 실행합니다.
 
 ```bash
-npm run db:migrate-care
-# dry-run
-npx tsx scripts/migrate-self-care-db.ts --dry-run --source ../self-care/prisma/dev.db
-```
-
-## 레거시 자산 DB 이관
-
-```bash
-npm run db:import
-```
-
-## 테스트·빌드
-
-```bash
-npm test
-npm run test:watch
-npm run lint
 npm run build
+pm2 start npm --name asset -- start
 ```
 
-## 환경 변수
+브라우저에서 [http://localhost:4000](http://localhost:4000)에 접속합니다. 코드를 변경한 뒤에는 다시 빌드하고 프로세스를 재시작합니다.
 
-`.env.example` 참고:
+```bash
+npm run build
+pm2 restart asset
+```
 
-- `PORT` — 기본 4000 (`dev` / `start` 스크립트와 동일)
-- `DATABASE_URL` — 기본 `file:./data/asset.db`
-- `TOSS_*` — Toss Invest (선택)
-- `GOOGLE_*` — Google Sheets 서비스 계정 (선택)
+```bash
+pm2 status        # 실행 상태 확인
+pm2 logs asset    # 로그 확인
+pm2 stop asset    # 중지
+pm2 delete asset  # PM2 목록에서 제거
+```
 
-## npm scripts
+## 화면과 API
 
-| Script | 설명 |
-|--------|------|
-| `dev` | Next dev, 포트 4000 |
-| `start` | Next start, 포트 4000 |
-| `build` | `prisma generate` + Next 빌드 |
-| `test` | Vitest 1회 실행 |
-| `test:watch` | Vitest watch |
-| `lint` | ESLint |
-| `postinstall` | `prisma generate` |
-| `db:migrate` | Prisma migrate dev (`scripts/run-prisma.ts`) |
-| `db:push` | Prisma db push |
-| `db:seed` | 자산 + 건강 시드 |
-| `db:studio` | Prisma Studio |
-| `db:import` | 레거시 자산 DB 이관 |
-| `db:migrate-care` | self-care DB → 통합 DB |
+| 영역 | 주요 화면 | API |
+| --- | --- | --- |
+| 대시보드 | `/` | 자산 `/api/v1/dashboard/*`, 건강 `/api/dashboard` |
+| 자산·가계부 | `/ledger`, `/ledger/analysis`, `/investment` | `/api/v1/*` — [상세 문서](docs/API_V1.md) |
+| 건강 | `/weight`, `/running`, `/diet`, `/settings/health` | `/api/weight`, `/api/running`, `/api/diet` 등 — [상세 문서](docs/API_CARE.md) |
+
+## 프로젝트 구조
+
+| 경로 | 역할 |
+| --- | --- |
+| `src/app/` | 화면과 API 라우트 |
+| `src/components/` | 공통 UI 및 건강·대시보드 컴포넌트 |
+| `src/lib/services/`, `src/lib/api/` | 자산 서비스와 API 클라이언트 |
+| `src/lib/care/` | 건강 서비스, 계산 및 Google Sheets 연동 |
+| `prisma/` | 공유 스키마, 마이그레이션과 시드 |
+| `scripts/` | Prisma 실행과 데이터 이관 등 보조 스크립트 |
+| `tests/`, `src/**/*.test.ts` | Vitest 테스트 |
+| `docs/` | 설계와 개발 문서 |
+
+## 더 알아보기
+
+- [문서 안내와 읽는 순서](docs/README.md)
+- [프로젝트 개요](docs/PROJECT_OVERVIEW.md)와 [아키텍처](docs/ARCHITECTURE.md)
+- [데이터베이스](docs/DATABASE.md)와 [데이터 흐름](docs/DATA_FLOW.md)
+- [개발 가이드](docs/DEVELOPMENT_GUIDE.md)와 [API 개요](docs/API.md)
