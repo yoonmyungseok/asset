@@ -36,7 +36,6 @@ npm run dev
 | --- | --- |
 | `DATABASE_URL` | SQLite 경로. 예제는 `file:./data/asset.db`이며 앱의 상대 경로는 프로젝트 루트 기준입니다. |
 | `PORT` | 예제값은 4000입니다. 제공된 `dev`와 `start` 스크립트는 `-p 4000`을 직접 지정합니다. |
-| `TOSS_CLIENT_ID`, `TOSS_CLIENT_SECRET`, `TOSS_BASE_URL` | 선택 사항인 Toss Invest 시세 연동 설정 |
 | `GOOGLE_APPLICATION_CREDENTIALS` 또는 `GOOGLE_SERVICE_ACCOUNT_EMAIL`과 `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, 또는 `GOOGLE_SERVICE_ACCOUNT_JSON` | 선택 사항인 Google Sheets 서비스 계정 설정. 시트 설정은 `/settings/health`에서 관리합니다. |
 
 ## 명령어

@@ -6,7 +6,6 @@ import { ZodError } from "zod";
 import { apiError } from "@/lib/api-error";
 import { serializeDecimal } from "@/lib/decimal";
 import { RateLimitError } from "@/lib/external/market-data";
-import { TossApiError, TossRateLimitError } from "@/lib/external/toss-invest";
 import { ServiceError } from "@/lib/service-error";
 
 function jsonReplacer(_key: string, value: unknown): unknown {
@@ -66,12 +65,6 @@ export function handleRouteError(error: unknown): NextResponse {
   }
   if (error instanceof RateLimitError) {
     return apiError(429, error.message);
-  }
-  if (error instanceof TossRateLimitError) {
-    return apiError(429, error.message);
-  }
-  if (error instanceof TossApiError) {
-    return apiError(400, error.message);
   }
   if (error instanceof ZodError) {
     return apiError(422, error.issues.map((issue) => issue.message).join(", "));

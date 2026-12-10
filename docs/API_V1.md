@@ -100,14 +100,12 @@
 
 `institutions`는 DB가 아니라 `src/lib/data/institutions.ts` 정적 목록을 반환한다.
 
-## Market (Toss)
+## Market
 
 | Method | Path |
 |--------|------|
-| GET | `/api/v1/market/status` |
 | GET | `/api/v1/market/search` |
 | GET | `/api/v1/market/quote/[symbol]` |
-| PUT, DELETE | `/api/v1/market/credentials` |
 
 쿼리 파라미터·body 스키마는 각 `route.ts`와 `src/lib/validations`를 참고한다.
 

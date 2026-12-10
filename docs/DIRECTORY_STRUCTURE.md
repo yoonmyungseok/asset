@@ -40,11 +40,11 @@ asset/
 │   ├── lib/
 │   │   ├── db.ts
 │   │   ├── database-path.ts
-│   │   ├── decimal.ts, config.ts, api-error.ts, service-error.ts
+│   │   ├── decimal.ts, api-error.ts, service-error.ts
 │   │   ├── api/                # client.ts, route-utils, serializers
 │   │   ├── services/           # 자산 도메인 서비스 (*.ts)
 │   │   ├── validations/        # 자산 Zod
-│   │   ├── external/           # toss-invest, market-data
+│   │   ├── external/           # market-data
 │   │   ├── data/               # institutions (정적 목록)
 │   │   ├── utils/              # format, ledger, account-*
 │   │   └── care/

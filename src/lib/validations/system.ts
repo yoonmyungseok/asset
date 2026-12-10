@@ -30,18 +30,6 @@ export const marketSearchItemSchema = z.object({
   name: z.string(),
 });
 
-export const marketProviderStatusSchema = z.object({
-  provider: z.string(),
-  configured: z.boolean(),
-  connected: z.boolean(),
-  message: z.string().nullable().optional(),
-});
-
-export const tossCredentialsUpdateSchema = z.object({
-  client_id: z.string(),
-  client_secret: z.string(),
-});
-
 export const healthResponseSchema = z.object({
   status: z.string(),
   db: z.string(),

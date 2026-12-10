@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { PageHeader } from '@/components/layout/AppLayout';
-import type { Account, Card, CategoryTree, Liability, MarketProviderStatus, PaymentMethod, RecurringItem } from '@/types/api';
+import type { Account, Card, CategoryTree, Liability, PaymentMethod, RecurringItem } from '@/types/api';
 import { formatMoney, CARD_TYPES, LIABILITY_TYPES } from '@/lib/utils/format';
 import { formatRecurringItemLabel, formatRecurringPayment, sumRecurringTotals } from '@/lib/utils/ledger';
 import Modal from '@/components/common/Modal';
@@ -822,87 +822,6 @@ function LiabilitiesPanel() {
   );
 }
 
-function MarketPanel() {
-  const [status, setStatus] = useState<MarketProviderStatus | null>(null);
-  const [form, setForm] = useState({ client_id: '', client_secret: '' });
-  const [saving, setSaving] = useState(false);
-
-  const load = () => api.getMarketStatus().then(setStatus);
-  useEffect(() => { load(); }, []);
-
-  const handleSave = async () => {
-    if (!form.client_id.trim() || !form.client_secret.trim()) return;
-    setSaving(true);
-    try {
-      const next = await api.saveMarketCredentials({
-        client_id: form.client_id.trim(),
-        client_secret: form.client_secret.trim(),
-      });
-      setStatus(next);
-      setForm({ client_id: '', client_secret: '' });
-    } catch (e) {
-      alert(e instanceof Error ? e.message : '저장 실패');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!confirm('토스증권 API 설정을 삭제하시겠습니까?')) return;
-    const next = await api.deleteMarketCredentials();
-    setStatus(next);
-  };
-
-  return (
-    <div className="card">
-      <h3 className="section-title" style={{ marginTop: 0 }}>증권 시세 API</h3>
-      <p className="text-muted" style={{ marginBottom: 16 }}>
-        종목명·현재가 조회에 토스증권 Open API를 사용합니다.
-        {' '}<a href="https://developers.tossinvest.com" target="_blank" rel="noreferrer">개발자 콘솔</a>에서 Client ID/Secret을 발급받으세요.
-      </p>
-
-      {status && (
-        <div className={`market-status market-status--${status.connected ? 'ok' : status.configured ? 'warn' : 'off'}`}>
-          <strong>{status.provider === 'toss' ? '토스증권 API' : '폴백 모드'}</strong>
-          <span>{status.message}</span>
-        </div>
-      )}
-
-      <div className="form-group">
-        <label>Client ID</label>
-        <input
-          value={form.client_id}
-          onChange={(e) => setForm({ ...form, client_id: e.target.value })}
-          placeholder="토스증권 Client ID"
-          autoComplete="off"
-        />
-      </div>
-      <div className="form-group">
-        <label>Client Secret</label>
-        <input
-          type="password"
-          value={form.client_secret}
-          onChange={(e) => setForm({ ...form, client_secret: e.target.value })}
-          placeholder="토스증권 Client Secret"
-          autoComplete="new-password"
-        />
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:gap-2">
-        <button className="btn btn-primary w-full sm:w-auto" onClick={handleSave} disabled={saving}>
-          {saving ? '연결 확인 중...' : '저장 및 연결 테스트'}
-        </button>
-        {status?.configured && (
-          <button className="btn btn-danger w-full sm:w-auto" onClick={handleDelete}>설정 삭제</button>
-        )}
-      </div>
-      <p className="text-muted" style={{ marginTop: 16, fontSize: 13, marginBottom: 0 }}>
-        환경변수 <code>TOSS_CLIENT_ID</code>, <code>TOSS_CLIENT_SECRET</code>로도 설정할 수 있습니다.
-        API 미설정 시 네이버/야후 폴백을 사용합니다.
-      </p>
-    </div>
-  );
-}
-
 function BackupPanel() {
   const [restoring, setRestoring] = useState(false);
 
@@ -1131,7 +1050,6 @@ const SETTINGS_NAV = [
   { href: '/settings/recurring', label: '정기 항목' },
   { href: '/settings/cards', label: '내 카드' },
   { href: '/settings/liabilities', label: '부채' },
-  { href: '/settings/market', label: '증권 API' },
   { href: '/settings/sheets', label: '구글 시트' },
   { href: '/settings/backup', label: '백업' },
 ];
@@ -1142,7 +1060,6 @@ function SettingsContent() {
   if (pathname === '/settings/recurring') return <RecurringPanel />;
   if (pathname === '/settings/cards') return <CardsPanel />;
   if (pathname === '/settings/liabilities') return <LiabilitiesPanel />;
-  if (pathname === '/settings/market') return <MarketPanel />;
   if (pathname === '/settings/sheets') return <AccountSheetsPanel />;
   if (pathname === '/settings/backup') return <BackupPanel />;
   return <CategoriesPanel />;

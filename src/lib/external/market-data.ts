@@ -1,7 +1,6 @@
 import Decimal from "decimal.js";
 
 import { toDecimal } from "@/lib/decimal";
-import * as tossInvest from "@/lib/external/toss-invest";
 import type { MarketQuoteResponse, MarketSearchItem } from "@/lib/validations/system";
 
 const YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}";
@@ -9,6 +8,7 @@ const NAVER_BASIC_URL = "https://m.stock.naver.com/api/stock/{code}/basic";
 const USER_AGENT = "Mozilla/5.0 (compatible; AssetApp/1.0)";
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const MIN_REQUEST_INTERVAL_MS = 300;
+const KOREAN_SYMBOL_RE = /^([A-Z0-9]{6})(?:\.(KS|KQ))?$/;
 
 type ChartCacheEntry = {
   expiresAt: number;
@@ -27,12 +27,9 @@ export class RateLimitError extends Error {
   }
 }
 
-export function getProviderName(): string {
-  return tossInvest.isTossConfigured() ? "toss" : "fallback";
-}
-
 export function extractKoreanCode(symbol: string): string | null {
-  return tossInvest.extractKoreanCode(symbol);
+  const match = KOREAN_SYMBOL_RE.exec(symbol.trim().toUpperCase());
+  return match ? match[1] : null;
 }
 
 export function normalizeSymbolQuery(query: string): string {
@@ -230,56 +227,11 @@ async function quoteFallback(symbol: string): Promise<MarketQuoteResponse> {
   };
 }
 
-async function lookupSymbol(symbol: string): Promise<MarketSearchItem | null> {
-  if (tossInvest.isTossConfigured()) {
-    try {
-      const results = await tossInvest.searchStocks(symbol);
-      return results[0] ?? null;
-    } catch (error) {
-      if (error instanceof tossInvest.TossRateLimitError) {
-        throw new RateLimitError(String(error.message));
-      }
-      if (!(error instanceof tossInvest.TossApiError)) {
-        throw error;
-      }
-    }
-  }
-  return lookupSymbolFallback(symbol);
-}
-
 export async function getQuote(symbol: string): Promise<MarketQuoteResponse> {
-  if (tossInvest.isTossConfigured()) {
-    try {
-      return await tossInvest.getQuote(symbol);
-    } catch (error) {
-      if (error instanceof tossInvest.TossRateLimitError) {
-        throw new RateLimitError(String(error.message));
-      }
-      if (!(error instanceof tossInvest.TossApiError)) {
-        throw error;
-      }
-    }
-  }
   return quoteFallback(symbol);
 }
 
 export async function searchMarket(query: string): Promise<MarketSearchItem[]> {
-  if (tossInvest.isTossConfigured()) {
-    try {
-      const results = await tossInvest.searchStocks(query);
-      if (results.length > 0) {
-        return results;
-      }
-    } catch (error) {
-      if (error instanceof tossInvest.TossRateLimitError) {
-        throw new RateLimitError(String(error.message));
-      }
-      if (!(error instanceof tossInvest.TossApiError)) {
-        throw error;
-      }
-    }
-  }
-
   const normalized = normalizeSymbolQuery(query);
   if (/^[A-Z0-9]{6}$/.test(normalized)) {
     if (/^\d{6}$/.test(normalized)) {
@@ -301,7 +253,7 @@ export async function searchMarket(query: string): Promise<MarketSearchItem[]> {
 
   for (const symbol of candidates) {
     try {
-      const item = await lookupSymbol(symbol);
+      const item = await lookupSymbolFallback(symbol);
       if (item) {
         results.push(item);
         break;

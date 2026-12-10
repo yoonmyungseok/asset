@@ -54,13 +54,6 @@ export interface MarketQuote {
   updated_at: string | null;
 }
 
-export interface MarketProviderStatus {
-  provider: 'toss' | 'fallback';
-  configured: boolean;
-  connected: boolean;
-  message: string | null;
-}
-
 export interface Holding {
   id: number;
   account_id: number;

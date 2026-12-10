@@ -21,7 +21,7 @@
 | 테스트 | Vitest 3 |
 | 자산 금액 | `decimal.js` + `Prisma.Decimal` |
 | 건강 연동 | `googleapis` (서비스 계정, 선택) |
-| 시장 데이터 | Toss Invest Open API + Yahoo chart (`src/lib/external/market-data.ts`, 선택·env) |
+| 시장 데이터 | Naver stock / Yahoo chart (`src/lib/external/market-data.ts`) |
 
 ## npm scripts
 

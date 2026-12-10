@@ -24,7 +24,6 @@ http://localhost:4000
 |------|------|
 | `PORT` | 4000 (Next scripts에도 반영) |
 | `DATABASE_URL` | `file:./data/asset.db` |
-| `TOSS_*` | Toss Invest (선택) |
 | `GOOGLE_*` | Sheets 서비스 계정 (건강, 선택) |
 
 ## npm scripts

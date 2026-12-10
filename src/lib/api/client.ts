@@ -164,15 +164,6 @@ export const api = {
     request<import('@/types/api').MarketSearchItem[]>(`/market/search${qs({ q })}`),
   getMarketQuote: (symbol: string) =>
     request<import('@/types/api').MarketQuote>(`/market/quote/${encodeURIComponent(symbol)}`),
-  getMarketStatus: () =>
-    request<import('@/types/api').MarketProviderStatus>('/market/status'),
-  saveMarketCredentials: (data: { client_id: string; client_secret: string }) =>
-    request<import('@/types/api').MarketProviderStatus>('/market/credentials', {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
-  deleteMarketCredentials: () =>
-    request<import('@/types/api').MarketProviderStatus>('/market/credentials', { method: 'DELETE' }),
 
   getAccountSnapshots: (accountId: number) =>
     request<import('@/types/api').AccountSnapshotPoint[]>(`/snapshots/accounts/${accountId}`),
