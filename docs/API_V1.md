@@ -77,7 +77,6 @@
 |--------|------|
 | GET, POST | `/api/v1/cards` |
 | PATCH, DELETE | `/api/v1/cards/[cardId]` |
-| POST | `/api/v1/cards/process-settlements` |
 | GET, POST | `/api/v1/cards/[cardId]/benefits` |
 | PATCH, DELETE | `/api/v1/cards/[cardId]/benefits/[benefitId]` |
 | POST | `/api/v1/cards/seed-benefits` |

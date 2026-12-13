@@ -12,7 +12,7 @@
 
 - Next 전환 후에도 `/api/v1` 응답·`detail` 오류 형식 유지 ([MIGRATION.md](MIGRATION.md)).
 - 금액은 `Decimal` + API 문자열 직렬화.
-- 서버 기동 시 `instrumentation.ts`에서 초기화·카드 정산 처리.
+- 서버 기동 시 `instrumentation.ts`에서 초기화 처리.
 
 ## 건강: self-care 계승
 

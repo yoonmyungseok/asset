@@ -133,7 +133,6 @@ describe("card benefits API & presets", () => {
         name: "현대카드ZERO Edition3(포인트형)",
         card_type: "credit",
         settlement_account_id: account.id,
-        due_day: 12,
       },
     });
 

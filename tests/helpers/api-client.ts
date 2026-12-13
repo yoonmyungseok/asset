@@ -145,11 +145,6 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
     importPath: "@/app/api/v1/cards/[cardId]/route",
     paramNames: ["cardId"],
   },
-  {
-    pattern: /^\/api\/v1\/cards\/process-settlements$/,
-    importPath: "@/app/api/v1/cards/process-settlements/route",
-    paramNames: [],
-  },
 ];
 
 const routeModuleCache = new Map<string, Record<string, RouteHandler>>();

@@ -159,7 +159,6 @@ export interface Card {
   linked_liability_name: string | null;
   settlement_account_id: number | null;
   settlement_account_name: string | null;
-  due_day: number | null;
   is_active: boolean;
   benefits?: CardBenefit[];
 }
@@ -238,16 +237,6 @@ export interface Liability {
   due_day: number | null;
   notes: string | null;
   is_active: boolean;
-}
-
-export interface CardSettlement {
-  id: number;
-  card_id: number;
-  card_name: string;
-  year: number;
-  month: number;
-  amount: string;
-  settlement_date: string;
 }
 
 export interface DashboardOverview {

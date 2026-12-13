@@ -64,8 +64,8 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      if (!payload.settlement_account_id || !payload.due_day) {
-        throw new ServiceError(400, "신용카드는 결제 계좌와 결제일이 필요합니다.");
+      if (!payload.settlement_account_id) {
+        throw new ServiceError(400, "신용카드는 결제 계좌가 필요합니다.");
       }
       await validateCheckingAccount(tx, payload.settlement_account_id);
 
@@ -75,7 +75,6 @@ export async function POST(request: NextRequest) {
           name: payload.name,
           institution: payload.institution ?? null,
           current_balance: 0,
-          due_day: payload.due_day,
         },
       });
 
@@ -87,7 +86,6 @@ export async function POST(request: NextRequest) {
           last_four: payload.last_four ?? null,
           linked_liability_id: liability.id,
           settlement_account_id: payload.settlement_account_id,
-          due_day: payload.due_day,
         },
         include: CARD_INCLUDE,
       });

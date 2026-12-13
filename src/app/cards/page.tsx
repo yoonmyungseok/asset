@@ -441,9 +441,7 @@ export default function CardsPage() {
                   <div className="mt-1 text-xs text-gray-500">
                     {card.card_type === 'debit'
                       ? `연결 계좌: ${card.linked_account_name || '-'}`
-                      : `결제 계좌: ${card.settlement_account_name || '-'}${
-                          card.due_day ? ` · 매월 ${card.due_day}일 결제` : ''
-                        }`}
+                      : `결제 계좌: ${card.settlement_account_name || '-'}`}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">

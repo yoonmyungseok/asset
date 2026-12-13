@@ -886,7 +886,6 @@ describe("API integration", () => {
           name: "신용카드 B",
           card_type: "credit",
           settlement_account_id: account.id,
-          due_day: 15,
         },
       })
     ).json<{ id: number }>();
@@ -989,7 +988,6 @@ describe("API integration", () => {
           card_type: "credit",
           institution: "KB국민은행",
           settlement_account_id: account.id,
-          due_day: 10,
         },
       })
     ).json<{ id: number }>();
@@ -1042,62 +1040,5 @@ describe("API integration", () => {
     expect(patchRes.status).toBe(200);
     const updated = await patchRes.json<{ name: string }>();
     expect(updated.name).toBe("수정 후 카드");
-  });
-
-  it("test_credit_card_auto_settlement", async () => {
-    const checkingTypeId = await getAccountTypeId("CHECKING");
-    const expenseCategoryId = await getCategoryId("외식", "식비");
-    const cardPaymentId = await getPaymentMethodId("카드");
-
-    const account = await (
-      await apiClient.post("/api/v1/accounts", {
-        json: {
-          account_type_id: checkingTypeId,
-          name: "자동결제 계좌",
-          cash_balance: 200000,
-        },
-      })
-    ).json<{ id: number }>();
-
-    const card = await (
-      await apiClient.post("/api/v1/cards", {
-        json: {
-          name: "삼성카드",
-          card_type: "credit",
-          settlement_account_id: account.id,
-          due_day: 1,
-        },
-      })
-    ).json<{ id: number }>();
-
-    await apiClient.post("/api/v1/ledger-transactions", {
-      json: {
-        transaction_date: today,
-        type: "expense",
-        amount: 50000,
-        category_id: expenseCategoryId,
-        payment_method_id: cardPaymentId,
-        card_id: card.id,
-      },
-    });
-
-    const settlementRes = await apiClient.post(
-      `/api/v1/cards/process-settlements?as_of=${today}`,
-    );
-    expect(settlementRes.status).toBe(200);
-    const settlements = await settlementRes.json<Array<{ amount: string }>>();
-    expect(settlements).toHaveLength(1);
-    expect(Number(settlements[0].amount)).toBe(50000);
-
-    const updated = await (
-      await apiClient.get(`/api/v1/accounts/${account.id}`)
-    ).json<{ cash_balance: string }>();
-    expect(Number(updated.cash_balance)).toBe(150000);
-
-    const liabilities = await (
-      await apiClient.get("/api/v1/liabilities")
-    ).json<Array<{ name: string; current_balance: string }>>();
-    const credit = liabilities.find((item) => item.name === "삼성카드")!;
-    expect(Number(credit.current_balance)).toBe(0);
   });
 });

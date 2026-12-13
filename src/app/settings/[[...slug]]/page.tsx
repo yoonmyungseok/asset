@@ -511,7 +511,6 @@ function CardsPanel() {
     name: '',
     linked_account_id: '',
     settlement_account_id: '',
-    due_day: '10',
   });
 
   const load = () => {
@@ -527,7 +526,6 @@ function CardsPanel() {
       name: '',
       linked_account_id: '',
       settlement_account_id: '',
-      due_day: '10',
     });
   };
 
@@ -543,7 +541,6 @@ function CardsPanel() {
       name: card.name,
       linked_account_id: card.linked_account_id ? String(card.linked_account_id) : '',
       settlement_account_id: card.settlement_account_id ? String(card.settlement_account_id) : '',
-      due_day: card.due_day ? String(card.due_day) : '10',
     });
     setShowForm(true);
   };
@@ -560,12 +557,11 @@ function CardsPanel() {
       }
       payload.linked_account_id = Number(form.linked_account_id);
     } else {
-      if (!form.settlement_account_id || !form.due_day) {
-        alert('결제 계좌와 결제일을 입력해 주세요.');
+      if (!form.settlement_account_id) {
+        alert('결제 계좌를 선택해 주세요.');
         return;
       }
       payload.settlement_account_id = Number(form.settlement_account_id);
-      payload.due_day = Number(form.due_day);
     }
     if (editingId) {
       await api.updateCard(editingId, payload);
@@ -589,9 +585,6 @@ function CardsPanel() {
           카드 혜택 보기 →
         </Link>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-secondary" onClick={async () => { await api.processCardSettlements(); load(); }}>
-            결제일 처리
-          </button>
           <button className="btn btn-primary" onClick={openCreate}>+ 카드 추가</button>
         </div>
       </div>
@@ -605,7 +598,6 @@ function CardsPanel() {
                 <th>이름</th>
                 <th>유형</th>
                 <th>연결</th>
-                <th>결제일</th>
                 <th></th>
               </tr>
             </thead>
@@ -619,7 +611,6 @@ function CardsPanel() {
                       ? card.linked_account_name
                       : `${card.settlement_account_name || '-'} → 부채`}
                   </td>
-                  <td>{card.card_type === 'credit' && card.due_day ? `매월 ${card.due_day}일` : '-'}</td>
                   <td>
                     <button className="btn btn-sm btn-secondary" onClick={() => openEdit(card)}>수정</button>
                     {' '}
@@ -709,18 +700,8 @@ function CardsPanel() {
                 ))}
               </select>
             </div>
-            <div className="form-group">
-              <label>결제일 (매월)</label>
-              <input
-                type="number"
-                min={1}
-                max={31}
-                value={form.due_day}
-                onChange={(e) => setForm({ ...form, due_day: e.target.value })}
-              />
-            </div>
             <p className="text-muted" style={{ fontSize: 13 }}>
-              신용카드 지출은 부채로 누적되며, 결제일에 결제 계좌에서 자동 차감됩니다.
+              신용카드 지출은 부채로 누적되며, 카드 대금은 수동으로 입력합니다.
             </p>
           </>
         )}

@@ -110,8 +110,6 @@ export const api = {
     request<import('@/types/api').Card>(`/cards/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteCard: (id: number) =>
     request(`/cards/${id}`, { method: 'DELETE' }),
-  processCardSettlements: () =>
-    request<import('@/types/api').CardSettlement[]>('/cards/process-settlements', { method: 'POST' }),
   getCardBenefits: (cardId: number) =>
     request<import('@/types/api').CardBenefit[]>(`/cards/${cardId}/benefits`),
   createCardBenefit: (cardId: number, data: object) =>

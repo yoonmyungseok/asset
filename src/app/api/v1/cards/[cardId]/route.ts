@@ -43,7 +43,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           data: {
             ...(payload.name !== undefined ? { name: payload.name } : {}),
             ...(payload.institution !== undefined ? { institution: payload.institution } : {}),
-            ...(payload.due_day !== undefined ? { due_day: payload.due_day } : {}),
           },
         });
       }

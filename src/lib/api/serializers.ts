@@ -1,7 +1,6 @@
 import type {
   Card,
   CardBenefit,
-  CardSettlement,
   Category,
   Holding,
   InvestmentTransaction,
@@ -26,7 +25,6 @@ import type {
   CardBenefitResponse,
   CardBrief,
   CardResponse,
-  CardSettlementResponse,
 } from "@/lib/validations/card";
 import type {
   CategoryBrief,
@@ -115,23 +113,8 @@ export function serializeCard(card: CardWithRelations): CardResponse {
     linked_liability_name: card.linked_liability?.name ?? null,
     settlement_account_id: card.settlement_account_id,
     settlement_account_name: card.settlement_account?.name ?? null,
-    due_day: card.due_day,
     is_active: card.is_active,
     ...(card.benefits ? { benefits: card.benefits.map(serializeCardBenefit) } : {}),
-  };
-}
-
-export function serializeCardSettlement(
-  item: CardSettlement & { card: { name: string } },
-): CardSettlementResponse {
-  return {
-    id: item.id,
-    card_id: item.card_id,
-    card_name: item.card.name,
-    year: item.year,
-    month: item.month,
-    amount: toDecimal(item.amount),
-    settlement_date: item.settlement_date,
   };
 }
 

@@ -44,7 +44,7 @@ PATCH/DELETE /api/v1/ledger-transactions/[transactionId]
 GET /api/v1/ledger-transactions/summary
 ```
 
-생성·수정 시 `bank-transfers`, `card-payments` 등이 잔액·카드 정산과 연동된다.
+생성·수정 시 `bank-transfers`, `card-payments` 등이 잔액·카드 부채와 연동된다.
 
 ### 가계부 분석 `/ledger/analysis`
 
@@ -75,7 +75,7 @@ ledger/analysis/page.tsx
 
 ## 카드·부채
 
-- `/api/v1/cards`, `cards/process-settlements`
+- `/api/v1/cards`
 - `/api/v1/liabilities`, `…/transactions`
 
 ---

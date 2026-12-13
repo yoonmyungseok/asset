@@ -1,41 +1,10 @@
-import type { Card, Category, PaymentMethod, Prisma } from "@prisma/client";
+import type { Card, Prisma } from "@prisma/client";
 import Decimal from "decimal.js";
 
-import { prisma } from "@/lib/db";
 import { toDecimal } from "@/lib/decimal";
 import { ServiceError } from "@/lib/service-error";
 
 type TxClient = Prisma.TransactionClient;
-
-export async function getCardPaymentCategory(tx?: TxClient): Promise<Category> {
-  const run = async (client: TxClient) => {
-    const category = await client.category.findFirst({
-      where: {
-        name: "카드대금",
-        type: "expense",
-        is_active: true,
-      },
-    });
-    if (!category) {
-      throw new ServiceError(500, "카드대금 카테고리가 없습니다. 초기 설정을 실행해 주세요.");
-    }
-    return category;
-  };
-  return tx ? run(tx) : prisma.$transaction(run);
-}
-
-export async function getCardPaymentMethod(tx?: TxClient): Promise<PaymentMethod> {
-  const run = async (client: TxClient) => {
-    const method = await client.paymentMethod.findFirst({
-      where: { name: "카드" },
-    });
-    if (!method) {
-      throw new ServiceError(500, "카드 결제수단이 없습니다. 초기 설정을 실행해 주세요.");
-    }
-    return method;
-  };
-  return tx ? run(tx) : prisma.$transaction(run);
-}
 
 export async function validateCardForExpense(tx: TxClient, cardId: number): Promise<Card> {
   const card = await tx.card.findUnique({ where: { id: cardId } });
@@ -147,104 +116,6 @@ export function resolveAccountIdForCard(card: Card | null): number | null {
     return card.linked_account_id;
   }
   return null;
-}
-
-export async function processDueCardPayments(asOf?: Date) {
-  const today = asOf ?? new Date();
-
-  return prisma.$transaction(async (tx) => {
-    const processed: Awaited<ReturnType<typeof tx.cardSettlement.create>>[] = [];
-
-    const cards = await tx.card.findMany({
-      where: {
-        card_type: "credit",
-        is_active: true,
-        due_day: { not: null },
-        settlement_account_id: { not: null },
-        linked_liability_id: { not: null },
-      },
-    });
-
-    for (const card of cards) {
-      if (!card.due_day || today.getDate() < card.due_day) {
-        continue;
-      }
-
-      const existing = await tx.cardSettlement.findFirst({
-        where: {
-          card_id: card.id,
-          year: today.getFullYear(),
-          month: today.getMonth() + 1,
-        },
-      });
-      if (existing) {
-        continue;
-      }
-
-      const liability = await tx.liability.findUnique({ where: { id: card.linked_liability_id! } });
-      const account = await tx.account.findUnique({ where: { id: card.settlement_account_id! } });
-      if (!liability || !account) {
-        continue;
-      }
-
-      const amount = toDecimal(liability.current_balance);
-      if (amount.lte(0)) {
-        continue;
-      }
-      if (toDecimal(account.cash_balance).lt(amount)) {
-        continue;
-      }
-
-      await tx.account.update({
-        where: { id: account.id },
-        data: { cash_balance: toDecimal(account.cash_balance).minus(amount) },
-      });
-      await tx.liability.update({
-        where: { id: liability.id },
-        data: { current_balance: toDecimal(liability.current_balance).minus(amount) },
-      });
-
-      await tx.liabilityTransaction.create({
-        data: {
-          liability_id: liability.id,
-          transaction_date: today,
-          type: "payment",
-          amount,
-          memo: `${card.name} 자동 결제`,
-        },
-      });
-
-      const category = await getCardPaymentCategory(tx);
-      const paymentMethod = await getCardPaymentMethod(tx);
-      await tx.ledgerTransaction.create({
-        data: {
-          transaction_date: today,
-          type: "expense",
-          amount,
-          category_id: category.id,
-          payment_method_id: paymentMethod.id,
-          account_id: card.settlement_account_id,
-          card_id: card.id,
-          merchant: card.name,
-          memo: `${card.name} 카드대금 자동 결제`,
-          is_fixed: true,
-        },
-      });
-
-      const settlement = await tx.cardSettlement.create({
-        data: {
-          card_id: card.id,
-          year: today.getFullYear(),
-          month: today.getMonth() + 1,
-          amount,
-          settlement_date: today,
-        },
-      });
-      processed.push(settlement);
-    }
-
-    return processed;
-  });
 }
 
 export async function validateCheckingAccount(tx: TxClient, accountId: number) {
