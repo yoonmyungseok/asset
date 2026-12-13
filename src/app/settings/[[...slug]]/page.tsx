@@ -207,7 +207,6 @@ function RecurringPanel() {
     payment_method_id: '',
     card_id: '',
     account_id: '',
-    day_of_month: '1',
     merchant: '',
     memo: '',
   });
@@ -244,7 +243,6 @@ function RecurringPanel() {
       payment_method_id: '',
       card_id: '',
       account_id: '',
-      day_of_month: '1',
       merchant: '',
       memo: '',
     });
@@ -264,7 +262,6 @@ function RecurringPanel() {
       payment_method_id: item.type === 'income' ? '' : (item.payment_method ? String(item.payment_method.id) : ''),
       card_id: item.card ? String(item.card.id) : '',
       account_id: item.account_id ? String(item.account_id) : '',
-      day_of_month: String(item.day_of_month),
       merchant: item.merchant ?? '',
       memo: item.memo ?? '',
     });
@@ -278,7 +275,6 @@ function RecurringPanel() {
     payment_method_id: form.type === 'income' ? null : (form.payment_method_id ? Number(form.payment_method_id) : null),
     card_id: isCardPayment && form.card_id ? Number(form.card_id) : null,
     account_id: needsAccount && form.account_id ? Number(form.account_id) : null,
-    day_of_month: Number(form.day_of_month),
     merchant: form.merchant || null,
     memo: form.memo || null,
   });
@@ -342,7 +338,6 @@ function RecurringPanel() {
                 <th>유형</th>
                 <th>결제</th>
                 <th>금액</th>
-                <th>일자</th>
                 <th></th>
               </tr>
             </thead>
@@ -353,7 +348,6 @@ function RecurringPanel() {
                   <td>{item.type === 'income' ? '수입' : '지출'}</td>
                   <td>{formatRecurringPayment(item)}</td>
                   <td>{formatMoney(item.amount)}</td>
-                  <td>매월 {item.day_of_month}일</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button className="btn btn-sm btn-secondary" onClick={() => openEdit(item)}>수정</button>
                     {' '}
@@ -484,10 +478,6 @@ function RecurringPanel() {
             )}
           </div>
         )}
-        <div className="form-group">
-          <label>매월 며칠</label>
-          <input type="number" min={1} max={28} value={form.day_of_month} onChange={(e) => setForm({ ...form, day_of_month: e.target.value })} />
-        </div>
         <div className="form-group">
           <label>가맹점/적요</label>
           <input value={form.merchant} onChange={(e) => setForm({ ...form, merchant: e.target.value })} placeholder="예: 넷플릭스, 월세" />
@@ -723,6 +713,7 @@ function LiabilitiesPanel() {
     name: '',
     total_months: '3',
     remaining_months: '3',
+    total_amount: '',
     remaining_amount: '',
     memo: '',
   });
@@ -749,6 +740,7 @@ function LiabilitiesPanel() {
       name: '',
       total_months: '3',
       remaining_months: '3',
+      total_amount: '',
       remaining_amount: '',
       memo: '',
     });
@@ -760,6 +752,7 @@ function LiabilitiesPanel() {
       name: inst.name,
       total_months: String(inst.total_months),
       remaining_months: String(inst.remaining_months),
+      total_amount: String(Number(inst.total_amount)),
       remaining_amount: String(Number(inst.remaining_amount)),
       memo: inst.memo || '',
     });
@@ -769,6 +762,7 @@ function LiabilitiesPanel() {
     if (!installmentModal) return;
     const totalMonths = Number(installmentForm.total_months);
     const remainingMonths = Number(installmentForm.remaining_months);
+    const totalAmount = Number(installmentForm.total_amount);
     const remainingAmount = Number(installmentForm.remaining_amount);
     if (!installmentForm.name.trim() || !Number.isFinite(totalMonths) || totalMonths < 1) {
       alert('할부명과 총 할부 개월을 입력해 주세요.');
@@ -776,6 +770,10 @@ function LiabilitiesPanel() {
     }
     if (!Number.isFinite(remainingMonths) || remainingMonths < 0 || remainingMonths > totalMonths) {
       alert('남은 횟수는 0 이상, 총 할부 개월 이하여야 합니다.');
+      return;
+    }
+    if (!Number.isFinite(totalAmount) || totalAmount < 0) {
+      alert('총 금액을 올바르게 입력해 주세요.');
       return;
     }
     if (!Number.isFinite(remainingAmount) || remainingAmount < 0) {
@@ -787,6 +785,7 @@ function LiabilitiesPanel() {
       name: installmentForm.name.trim(),
       total_months: totalMonths,
       remaining_months: remainingMonths,
+      total_amount: totalAmount,
       remaining_amount: remainingAmount,
       memo: installmentForm.memo.trim() || null,
     };
@@ -894,9 +893,16 @@ function LiabilitiesPanel() {
                                 )}
                               </div>
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-gray-900">
-                                  {formatMoney(inst.remaining_amount)}
-                                </span>
+                                <div className="text-right">
+                                  <span className="font-semibold text-gray-900">
+                                    {formatMoney(inst.remaining_amount)}
+                                  </span>
+                                  {Number(inst.total_amount) > 0 && (
+                                    <span className="ml-1 text-xs text-gray-400">
+                                      / {formatMoney(inst.total_amount)}
+                                    </span>
+                                  )}
+                                </div>
                                 <button
                                   className="btn btn-sm btn-primary"
                                   disabled={isPaidOff}
@@ -1049,17 +1055,39 @@ function LiabilitiesPanel() {
             />
           </div>
         </div>
-        <div className="form-group">
-          <label>남은 금액</label>
-          <input
-            type="number"
-            min={0}
-            value={installmentForm.remaining_amount}
-            onChange={(e) =>
-              setInstallmentForm({ ...installmentForm, remaining_amount: e.target.value })
-            }
-            placeholder="300000"
-          />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="form-group">
+            <label>총 금액</label>
+            <input
+              type="number"
+              min={0}
+              value={installmentForm.total_amount}
+              onChange={(e) => {
+                const nextTotal = e.target.value;
+                setInstallmentForm((prev) => ({
+                  ...prev,
+                  total_amount: nextTotal,
+                  ...(!installmentModal?.editing &&
+                  (prev.remaining_amount === '' || prev.remaining_amount === prev.total_amount)
+                    ? { remaining_amount: nextTotal }
+                    : {}),
+                }));
+              }}
+              placeholder="300000"
+            />
+          </div>
+          <div className="form-group">
+            <label>남은 금액</label>
+            <input
+              type="number"
+              min={0}
+              value={installmentForm.remaining_amount}
+              onChange={(e) =>
+                setInstallmentForm({ ...installmentForm, remaining_amount: e.target.value })
+              }
+              placeholder="300000"
+            />
+          </div>
         </div>
         <div className="form-group">
           <label>메모 (선택)</label>
