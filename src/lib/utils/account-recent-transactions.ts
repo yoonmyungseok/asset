@@ -11,10 +11,70 @@ export type AccountRecentTransactionWithBalance = AccountRecentTransaction & {
   balanceAfter: string;
 };
 
+export const ACCOUNT_TRANSACTION_PAGE_SIZE = 20;
+export const API_MAX_PAGE_SIZE = 200;
+
+export interface PaginatedTransactionsResult<T> {
+  items: T[];
+  total: number;
+}
+
+/**
+ * 계좌 거래 목록을 `targetCount`건(또는 전체 `total`건)까지 페이지 단위로 이어서 조회한다.
+ * `existing`이 주어지면 이미 불러온 항목을 유지한 채 부족한 만큼 다음 페이지를 추가 조회한다.
+ */
+export async function fetchTransactionsUpTo<T extends { id: number }>(
+  fetchPage: (page: number, pageSize: number) => Promise<PaginatedTransactionsResult<T>>,
+  targetCount: number,
+  existing?: PaginatedTransactionsResult<T>,
+): Promise<PaginatedTransactionsResult<T>> {
+  const seen = new Set<number>();
+  const collected: T[] = [];
+
+  const appendUnique = (items: T[]) => {
+    for (const item of items) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        collected.push(item);
+      }
+    }
+  };
+
+  if (existing) {
+    appendUnique(existing.items);
+    if (collected.length >= targetCount || collected.length >= existing.total) {
+      return { items: collected, total: existing.total };
+    }
+  }
+
+  let total = existing?.total ?? Infinity;
+  // 기존 항목이 있는 경우 20건 단위 페이지 번호를 이어서 사용하고, 처음부터 조회할 때는 최대 200건씩 묶어 요청한다.
+  const pageSize = existing
+    ? ACCOUNT_TRANSACTION_PAGE_SIZE
+    : Math.min(API_MAX_PAGE_SIZE, Math.max(ACCOUNT_TRANSACTION_PAGE_SIZE, targetCount));
+  let page = existing ? Math.floor(existing.items.length / pageSize) + 1 : 1;
+
+  while (collected.length < targetCount && collected.length < total) {
+    const res = await fetchPage(page, pageSize);
+    total = res.total;
+    if (res.items.length === 0) {
+      break;
+    }
+    const prevLength = collected.length;
+    appendUnique(res.items);
+    if (collected.length === prevLength) {
+      break;
+    }
+    page += 1;
+  }
+
+  return { items: collected, total: Number.isFinite(total) ? total : collected.length };
+}
+
 export function mergeAccountRecentTransactions(
   investmentTransactions: InvestmentTransaction[],
   ledgerTransactions: LedgerTransaction[],
-  limit = 20,
+  limit = ACCOUNT_TRANSACTION_PAGE_SIZE,
 ): AccountRecentTransaction[] {
   const merged: AccountRecentTransaction[] = [
     ...investmentTransactions.map((data) => ({ source: 'investment' as const, data })),

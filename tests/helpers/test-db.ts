@@ -14,6 +14,7 @@ const USER_TABLES = [
   "account_yearly_limits",
   "account_snapshots",
   "card_settlements",
+  "card_benefits",
   "cards",
   "recurring_items",
   "liability_transactions",

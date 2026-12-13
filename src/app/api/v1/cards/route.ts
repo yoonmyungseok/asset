@@ -19,10 +19,20 @@ export async function GET(request: NextRequest) {
   try {
     const isActiveParam = parseQueryBool(request.nextUrl.searchParams.get("is_active"));
     const isActive = isActiveParam === undefined ? true : isActiveParam;
+    const includeBenefits = parseQueryBool(request.nextUrl.searchParams.get("include_benefits")) === true;
 
     const cards = await prisma.card.findMany({
       where: isActive == null ? undefined : { is_active: isActive },
-      include: CARD_INCLUDE,
+      include: {
+        ...CARD_INCLUDE,
+        ...(includeBenefits
+          ? {
+              benefits: {
+                orderBy: [{ sort_order: "asc" }, { id: "asc" }],
+              },
+            }
+          : {}),
+      },
       orderBy: { id: "asc" },
     });
 

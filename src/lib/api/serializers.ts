@@ -1,5 +1,6 @@
 import type {
   Card,
+  CardBenefit,
   CardSettlement,
   Category,
   Holding,
@@ -22,6 +23,7 @@ import type {
   InvestmentTransactionResponse,
 } from "@/lib/validations/account";
 import type {
+  CardBenefitResponse,
   CardBrief,
   CardResponse,
   CardSettlementResponse,
@@ -41,6 +43,7 @@ type CardWithRelations = Card & {
   linked_account?: { name: string } | null;
   settlement_account?: { name: string } | null;
   linked_liability?: { name: string } | null;
+  benefits?: CardBenefit[];
 };
 type LedgerTxWithRelations = LedgerTransaction & {
   category: CategoryWithParent;
@@ -76,6 +79,29 @@ export function serializeCardBrief(card: Card): CardBrief {
   };
 }
 
+export function serializeCardBenefit(benefit: CardBenefit): CardBenefitResponse {
+  const benefitType =
+    benefit.benefit_type === "discount" ||
+    benefit.benefit_type === "cashback" ||
+    benefit.benefit_type === "point" ||
+    benefit.benefit_type === "other"
+      ? benefit.benefit_type
+      : "other";
+  return {
+    id: benefit.id,
+    card_id: benefit.card_id,
+    category: benefit.category,
+    title: benefit.title,
+    benefit_type: benefitType,
+    rate_or_amount: benefit.rate_or_amount,
+    monthly_limit: benefit.monthly_limit,
+    min_spending: benefit.min_spending,
+    condition_text: benefit.condition_text,
+    is_active: benefit.is_active,
+    sort_order: benefit.sort_order,
+  };
+}
+
 export function serializeCard(card: CardWithRelations): CardResponse {
   return {
     id: card.id,
@@ -91,6 +117,7 @@ export function serializeCard(card: CardWithRelations): CardResponse {
     settlement_account_name: card.settlement_account?.name ?? null,
     due_day: card.due_day,
     is_active: card.is_active,
+    ...(card.benefits ? { benefits: card.benefits.map(serializeCardBenefit) } : {}),
   };
 }
 

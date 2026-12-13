@@ -102,7 +102,8 @@ export const api = {
   getPaymentMethods: () =>
     request<import('@/types/api').PaymentMethod[]>('/payment-methods'),
 
-  getCards: () => request<import('@/types/api').Card[]>('/cards'),
+  getCards: (params?: { is_active?: boolean; include_benefits?: boolean }) =>
+    request<import('@/types/api').Card[]>(`/cards${qs(params || {})}`),
   createCard: (data: object) =>
     request<import('@/types/api').Card>('/cards', { method: 'POST', body: JSON.stringify(data) }),
   updateCard: (id: number, data: object) =>
@@ -111,6 +112,25 @@ export const api = {
     request(`/cards/${id}`, { method: 'DELETE' }),
   processCardSettlements: () =>
     request<import('@/types/api').CardSettlement[]>('/cards/process-settlements', { method: 'POST' }),
+  getCardBenefits: (cardId: number) =>
+    request<import('@/types/api').CardBenefit[]>(`/cards/${cardId}/benefits`),
+  createCardBenefit: (cardId: number, data: object) =>
+    request<import('@/types/api').CardBenefit>(`/cards/${cardId}/benefits`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateCardBenefit: (cardId: number, benefitId: number, data: object) =>
+    request<import('@/types/api').CardBenefit>(`/cards/${cardId}/benefits/${benefitId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteCardBenefit: (cardId: number, benefitId: number) =>
+    request(`/cards/${cardId}/benefits/${benefitId}`, { method: 'DELETE' }),
+  seedCardBenefits: (data?: { card_id?: number; overwrite?: boolean }) =>
+    request<{ seeded_cards: number; created_benefits: number }>('/cards/seed-benefits', {
+      method: 'POST',
+      body: JSON.stringify(data || {}),
+    }),
 
   getLedgerTransactions: (params?: Record<string, string | number | boolean>) =>
     request<import('@/types/api').Paginated<import('@/types/api').LedgerTransaction>>(

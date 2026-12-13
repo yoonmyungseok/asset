@@ -173,8 +173,29 @@ model Card {
   ledger_transactions LedgerTransaction[]
   recurring_items     RecurringItem[]
   settlements         CardSettlement[]
+  benefits            CardBenefit[]
 
   @@map("cards")
+}
+
+model CardBenefit {
+  id             Int      @id @default(autoincrement())
+  card_id        Int
+  category       String
+  title          String
+  benefit_type   String   @default("discount")
+  rate_or_amount String
+  monthly_limit  String?
+  min_spending   Int?
+  condition_text String?
+  is_active      Boolean  @default(true)
+  sort_order     Int      @default(0)
+  created_at     DateTime @default(now())
+
+  card Card @relation(fields: [card_id], references: [id], onDelete: Cascade)
+
+  @@index([card_id])
+  @@map("card_benefits")
 }
 
 model CardSettlement {

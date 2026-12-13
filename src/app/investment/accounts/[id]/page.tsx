@@ -26,7 +26,9 @@ import TransactionFormModal from '@/components/ledger/TransactionFormModal';
 import InstitutionSelect from '@/components/common/InstitutionSelect';
 import type { Account, AccountLimit, AccountType, Holding, InvestmentTransaction, LedgerTransaction } from '@/types/api';
 import {
+  ACCOUNT_TRANSACTION_PAGE_SIZE,
   attachRecentTransactionBalances,
+  fetchTransactionsUpTo,
   mergeAccountRecentTransactions,
   recentTransactionDetailLabel,
   recentTransactionKey,
@@ -46,7 +48,12 @@ export default function AccountDetailPage() {
   const [accountTypes, setAccountTypes] = useState<AccountType[]>([]);
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [priceFailures, setPriceFailures] = useState<string[]>([]);
-  const [recentTransactions, setRecentTransactions] = useState<AccountRecentTransaction[]>([]);
+  const [investmentTransactions, setInvestmentTransactions] = useState<InvestmentTransaction[]>([]);
+  const [investmentTxTotal, setInvestmentTxTotal] = useState(0);
+  const [ledgerTransactions, setLedgerTransactions] = useState<LedgerTransaction[]>([]);
+  const [ledgerTxTotal, setLedgerTxTotal] = useState(0);
+  const [visibleTxCount, setVisibleTxCount] = useState(ACCOUNT_TRANSACTION_PAGE_SIZE);
+  const [loadingMoreTx, setLoadingMoreTx] = useState(false);
   const [limit, setLimit] = useState<AccountLimit | null>(null);
   const [snapshots, setSnapshots] = useState<{ snapshot_date: string; balance_value: string }[]>([]);
   const [showTxForm, setShowTxForm] = useState(false);
@@ -69,12 +76,18 @@ export default function AccountDetailPage() {
   const [holdingForm, setHoldingForm] = useState<HoldingFormValues>(emptyHoldingFormValues());
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
-  const load = async () => {
+  const load = async (targetTxCount = visibleTxCount) => {
     const [acc, types, investmentTx, ledgerTx, limits, snaps] = await Promise.all([
       api.getAccount(accountId),
       api.getAccountTypes(),
-      api.getInvestmentTransactions({ account_id: accountId, page_size: 20 }),
-      api.getLedgerTransactions({ account_id: accountId, page_size: 20 }),
+      fetchTransactionsUpTo(
+        (page, pageSize) => api.getInvestmentTransactions({ account_id: accountId, page, page_size: pageSize }),
+        targetTxCount,
+      ),
+      fetchTransactionsUpTo(
+        (page, pageSize) => api.getLedgerTransactions({ account_id: accountId, page, page_size: pageSize }),
+        targetTxCount,
+      ),
       api.getAccountLimits(new Date().getFullYear()),
       api.getAccountSnapshots(accountId),
     ]);
@@ -98,12 +111,79 @@ export default function AccountDetailPage() {
     setAccount(acc);
     setAccountTypes(types);
     setHoldings(holdings);
-    setRecentTransactions(mergeAccountRecentTransactions(investmentTx.items, ledgerTx.items));
+    setInvestmentTransactions(investmentTx.items);
+    setInvestmentTxTotal(investmentTx.total);
+    setLedgerTransactions(ledgerTx.items);
+    setLedgerTxTotal(ledgerTx.total);
     setLimit(limits.find((l) => l.account_id === accountId) ?? null);
     setSnapshots(dedupeByChartDate(snaps, (snap) => snap.snapshot_date));
   };
 
-  useEffect(() => { if (accountId) load(); }, [accountId]);
+  useEffect(() => {
+    if (!accountId) return;
+    setVisibleTxCount(ACCOUNT_TRANSACTION_PAGE_SIZE);
+    load(ACCOUNT_TRANSACTION_PAGE_SIZE);
+  }, [accountId]);
+
+  const recentTransactions = useMemo(
+    () => mergeAccountRecentTransactions(investmentTransactions, ledgerTransactions, visibleTxCount),
+    [investmentTransactions, ledgerTransactions, visibleTxCount],
+  );
+
+  const totalTxCount = investmentTxTotal + ledgerTxTotal;
+  const remainingTxCount = Math.max(0, totalTxCount - recentTransactions.length);
+
+  const handleLoadMoreTransactions = async () => {
+    if (loadingMoreTx || remainingTxCount === 0) return;
+    const nextCount = visibleTxCount + ACCOUNT_TRANSACTION_PAGE_SIZE;
+    setLoadingMoreTx(true);
+    try {
+      const [nextInvestmentTx, nextLedgerTx] = await Promise.all([
+        fetchTransactionsUpTo(
+          (page, pageSize) => api.getInvestmentTransactions({ account_id: accountId, page, page_size: pageSize }),
+          nextCount,
+          { items: investmentTransactions, total: investmentTxTotal },
+        ),
+        fetchTransactionsUpTo(
+          (page, pageSize) => api.getLedgerTransactions({ account_id: accountId, page, page_size: pageSize }),
+          nextCount,
+          { items: ledgerTransactions, total: ledgerTxTotal },
+        ),
+      ]);
+      setInvestmentTransactions(nextInvestmentTx.items);
+      setInvestmentTxTotal(nextInvestmentTx.total);
+      setLedgerTransactions(nextLedgerTx.items);
+      setLedgerTxTotal(nextLedgerTx.total);
+      setVisibleTxCount(nextCount);
+    } finally {
+      setLoadingMoreTx(false);
+    }
+  };
+
+  const handleLoadAllTransactions = async () => {
+    if (loadingMoreTx || remainingTxCount === 0) return;
+    const targetCount = totalTxCount;
+    setLoadingMoreTx(true);
+    try {
+      const [allInvestmentTx, allLedgerTx] = await Promise.all([
+        fetchTransactionsUpTo(
+          (page, pageSize) => api.getInvestmentTransactions({ account_id: accountId, page, page_size: pageSize }),
+          targetCount,
+        ),
+        fetchTransactionsUpTo(
+          (page, pageSize) => api.getLedgerTransactions({ account_id: accountId, page, page_size: pageSize }),
+          targetCount,
+        ),
+      ]);
+      setInvestmentTransactions(allInvestmentTx.items);
+      setInvestmentTxTotal(allInvestmentTx.total);
+      setLedgerTransactions(allLedgerTx.items);
+      setLedgerTxTotal(allLedgerTx.total);
+      setVisibleTxCount(allInvestmentTx.total + allLedgerTx.total);
+    } finally {
+      setLoadingMoreTx(false);
+    }
+  };
 
   const balanceChartData = useMemo(
     () =>
@@ -599,7 +679,14 @@ export default function AccountDetailPage() {
       )}
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>최근 거래</h3>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="section-title" style={{ marginTop: 0, marginBottom: 0 }}>거래 내역</h3>
+          {totalTxCount > 0 && (
+            <span className="text-muted text-sm">
+              총 {totalTxCount}건 중 {recentTransactions.length}건 표시
+            </span>
+          )}
+        </div>
         {recentTransactions.length === 0 ? (
           <p className="text-muted">거래 내역이 없습니다.</p>
         ) : (
@@ -642,6 +729,30 @@ export default function AccountDetailPage() {
                 </table>
               </div>
             </div>
+            {remainingTxCount > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-4 pt-3 border-t border-white/10">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={loadingMoreTx}
+                  onClick={handleLoadMoreTransactions}
+                >
+                  {loadingMoreTx
+                    ? '불러오는 중...'
+                    : `이전 거래 더 보기 (+${Math.min(ACCOUNT_TRANSACTION_PAGE_SIZE, remainingTxCount)}건)`}
+                </button>
+                {remainingTxCount > ACCOUNT_TRANSACTION_PAGE_SIZE && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={loadingMoreTx}
+                    onClick={handleLoadAllTransactions}
+                  >
+                    전체 보기 ({totalTxCount}건)
+                  </button>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

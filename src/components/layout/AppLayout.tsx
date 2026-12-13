@@ -34,6 +34,7 @@ const NAV_ITEMS = [
   { href: '/', label: '대시보드', exact: true },
   { href: '/ledger', label: '가계부' },
   { href: '/investment', label: '자산' },
+  { href: '/cards', label: '카드 혜택' },
   { href: '/running', label: '러닝' },
   { href: '/weight', label: '체중' },
   { href: '/diet', label: '식단' },
@@ -50,7 +51,7 @@ interface MobileNavItem {
 
 const MOBILE_NAV_ITEMS: MobileNavItem[] = [
   { href: '/', label: '홈', exact: true, icon: HomeIcon },
-  { href: '/investment', label: '자산', icon: InvestmentIcon },
+  { href: '/investment', label: '자산', matchPrefixes: ['/investment', '/cards'], icon: InvestmentIcon },
   { href: '/ledger', label: '가계부', icon: LedgerIcon },
   {
     href: '/running',

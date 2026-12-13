@@ -584,11 +584,16 @@ function CardsPanel() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 12 }}>
-        <button className="btn btn-secondary" onClick={async () => { await api.processCardSettlements(); load(); }}>
-          결제일 처리
-        </button>
-        <button className="btn btn-primary" onClick={openCreate}>+ 카드 추가</button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+        <Link href="/cards" className="btn btn-secondary">
+          카드 혜택 보기 →
+        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-secondary" onClick={async () => { await api.processCardSettlements(); load(); }}>
+            결제일 처리
+          </button>
+          <button className="btn btn-primary" onClick={openCreate}>+ 카드 추가</button>
+        </div>
       </div>
       {items.length === 0 ? (
         <p className="text-muted">등록된 카드가 없습니다.</p>

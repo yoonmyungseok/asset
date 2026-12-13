@@ -31,6 +31,7 @@
 | `Tag` | 거래 태그 |
 | `LedgerTransactionTag` | 거래–태그 M:N |
 | `Card` | 카드 |
+| `CardBenefit` | 카드 혜택 |
 | `CardSettlement` | 카드 월별 정산 기록 |
 | `Liability` | 부채 |
 | `LiabilityTransaction` | 부채 거래 |
@@ -69,6 +70,7 @@ npm run db:migrate
 | `20260912000000_add_investment_transaction_tax` | `InvestmentTransaction.tax` |
 | `20260912100000_add_holding_book_cost` | `Holding.book_cost` |
 | `20260924100000_add_self_care_tables` | 건강(Self Care) 테이블 |
+| `20261212000000_add_card_benefits` | `CardBenefit` 테이블 |
 
 개발 중 스키마만 맞출 때: `npm run db:push` (팀 정책에 따름).
 

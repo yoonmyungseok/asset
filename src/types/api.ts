@@ -131,6 +131,22 @@ export interface PaymentMethod {
   is_system: boolean;
 }
 
+export type CardBenefitType = 'discount' | 'cashback' | 'point' | 'other';
+
+export interface CardBenefit {
+  id: number;
+  card_id: number;
+  category: string;
+  title: string;
+  benefit_type: CardBenefitType;
+  rate_or_amount: string;
+  monthly_limit: string | null;
+  min_spending: number | null;
+  condition_text: string | null;
+  is_active: boolean;
+  sort_order: number;
+}
+
 export interface Card {
   id: number;
   name: string;
@@ -145,6 +161,7 @@ export interface Card {
   settlement_account_name: string | null;
   due_day: number | null;
   is_active: boolean;
+  benefits?: CardBenefit[];
 }
 
 export interface LedgerTransaction {

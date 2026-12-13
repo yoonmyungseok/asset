@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   attachRecentTransactionBalances,
+  fetchTransactionsUpTo,
   mergeAccountRecentTransactions,
   recentTransactionCashDelta,
   recentTransactionDetailLabel,
@@ -141,5 +142,72 @@ describe('attachRecentTransactionBalances', () => {
       '224788', // 2026-11-21 입금이체 +50,000원 직후
       '174788', // 2026-11-20 입금 +100,000원 직후
     ]);
+  });
+});
+
+describe('fetchTransactionsUpTo', () => {
+  it('fetches multiple pages when targetCount exceeds API max page size', async () => {
+    const allItems = Array.from({ length: 230 }, (_, idx) =>
+      investmentTx({ id: 230 - idx, transaction_date: '2026-12-01' }),
+    );
+    const calls: Array<{ page: number; pageSize: number }> = [];
+
+    const result = await fetchTransactionsUpTo(async (page, pageSize) => {
+      calls.push({ page, pageSize });
+      const start = (page - 1) * pageSize;
+      return {
+        items: allItems.slice(start, start + pageSize),
+        total: allItems.length,
+      };
+    }, 230);
+
+    expect(calls).toEqual([
+      { page: 1, pageSize: 200 },
+      { page: 2, pageSize: 200 },
+    ]);
+    expect(result.total).toBe(230);
+    expect(result.items).toHaveLength(230);
+  });
+
+  it('appends next page from existing items without refetching prior pages', async () => {
+    const allItems = Array.from({ length: 45 }, (_, idx) =>
+      investmentTx({ id: 45 - idx, transaction_date: '2026-12-01' }),
+    );
+    const calls: Array<{ page: number; pageSize: number }> = [];
+
+    const result = await fetchTransactionsUpTo(
+      async (page, pageSize) => {
+        calls.push({ page, pageSize });
+        const start = (page - 1) * pageSize;
+        return {
+          items: allItems.slice(start, start + pageSize),
+          total: allItems.length,
+        };
+      },
+      40,
+      { items: allItems.slice(0, 20), total: 45 },
+    );
+
+    expect(calls).toEqual([{ page: 2, pageSize: 20 }]);
+    expect(result.total).toBe(45);
+    expect(result.items).toHaveLength(40);
+    expect(result.items[0].id).toBe(45);
+    expect(result.items[39].id).toBe(6);
+  });
+
+  it('skips fetching when existing items already cover total', async () => {
+    let called = false;
+    const result = await fetchTransactionsUpTo(
+      async () => {
+        called = true;
+        return { items: [], total: 0 };
+      },
+      40,
+      { items: [investmentTx({ id: 1, transaction_date: '2026-12-01' })], total: 1 },
+    );
+
+    expect(called).toBe(false);
+    expect(result.items).toHaveLength(1);
+    expect(result.total).toBe(1);
   });
 });
