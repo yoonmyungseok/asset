@@ -3,6 +3,37 @@ import { z } from "zod";
 
 import { dateSchema, decimalSchema } from "@/lib/validations/account";
 
+export const liabilityInstallmentResponseSchema = z.object({
+  id: z.number().int(),
+  liability_id: z.number().int(),
+  name: z.string(),
+  total_amount: decimalSchema,
+  remaining_amount: decimalSchema,
+  total_months: z.number().int(),
+  remaining_months: z.number().int(),
+  memo: z.string().nullable(),
+  is_active: z.boolean(),
+});
+
+export const liabilityInstallmentCreateSchema = z.object({
+  name: z.string().trim().min(1),
+  total_amount: decimalSchema.optional(),
+  remaining_amount: decimalSchema,
+  total_months: z.number().int().min(1).max(120),
+  remaining_months: z.number().int().min(0).max(120).optional(),
+  memo: z.string().nullable().optional(),
+});
+
+export const liabilityInstallmentUpdateSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  total_amount: decimalSchema.optional(),
+  remaining_amount: decimalSchema.optional(),
+  total_months: z.number().int().min(1).max(120).optional(),
+  remaining_months: z.number().int().min(0).max(120).optional(),
+  memo: z.string().nullable().optional(),
+  is_active: z.boolean().optional(),
+});
+
 export const liabilityResponseSchema = z.object({
   id: z.number().int(),
   type: z.string(),
@@ -14,6 +45,7 @@ export const liabilityResponseSchema = z.object({
   due_day: z.number().int().nullable(),
   notes: z.string().nullable(),
   is_active: z.boolean(),
+  installments: z.array(liabilityInstallmentResponseSchema).optional(),
 });
 
 export const liabilityCreateSchema = z.object({
@@ -57,3 +89,4 @@ export const liabilityTransactionCreateSchema = z.object({
 
 export type LiabilityResponse = z.infer<typeof liabilityResponseSchema>;
 export type LiabilityTransactionResponse = z.infer<typeof liabilityTransactionResponseSchema>;
+export type LiabilityInstallmentResponse = z.infer<typeof liabilityInstallmentResponseSchema>;

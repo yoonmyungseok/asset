@@ -6,6 +6,7 @@ import type {
   InvestmentTransaction,
   LedgerTransaction,
   Liability,
+  LiabilityInstallment,
   LiabilityTransaction,
   PaymentMethod,
   RecurringItem,
@@ -32,6 +33,7 @@ import type {
   RecurringItemResponse,
 } from "@/lib/validations/ledger";
 import type {
+  LiabilityInstallmentResponse,
   LiabilityResponse,
   LiabilityTransactionResponse,
 } from "@/lib/validations/liability";
@@ -164,7 +166,25 @@ export function serializeRecurringItem(item: RecurringItemWithRelations): Recurr
   };
 }
 
-export function serializeLiability(liability: Liability): LiabilityResponse {
+export function serializeLiabilityInstallment(
+  item: LiabilityInstallment,
+): LiabilityInstallmentResponse {
+  return {
+    id: item.id,
+    liability_id: item.liability_id,
+    name: item.name,
+    total_amount: toDecimal(item.total_amount),
+    remaining_amount: toDecimal(item.remaining_amount),
+    total_months: item.total_months,
+    remaining_months: item.remaining_months,
+    memo: item.memo,
+    is_active: item.is_active,
+  };
+}
+
+export function serializeLiability(
+  liability: Liability & { installments?: LiabilityInstallment[] },
+): LiabilityResponse {
   return {
     id: liability.id,
     type: liability.type,
@@ -176,6 +196,9 @@ export function serializeLiability(liability: Liability): LiabilityResponse {
     due_day: liability.due_day,
     notes: liability.notes,
     is_active: liability.is_active,
+    ...(liability.installments
+      ? { installments: liability.installments.map(serializeLiabilityInstallment) }
+      : {}),
   };
 }
 
@@ -189,6 +212,13 @@ export function serializeLiabilityTransaction(tx: LiabilityTransaction): Liabili
     memo: tx.memo,
   };
 }
+
+export const LIABILITY_INCLUDE = {
+  installments: {
+    where: { is_active: true },
+    orderBy: [{ remaining_months: "asc" as const }, { id: "asc" as const }],
+  },
+};
 
 export const CARD_INCLUDE = {
   linked_account: { select: { name: true } },

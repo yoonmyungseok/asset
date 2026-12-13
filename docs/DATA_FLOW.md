@@ -76,7 +76,7 @@ ledger/analysis/page.tsx
 ## 카드·부채
 
 - `/api/v1/cards`
-- `/api/v1/liabilities`, `…/transactions`
+- `/api/v1/liabilities`, `…/transactions`, `…/installments`
 
 ---
 

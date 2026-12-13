@@ -226,6 +226,18 @@ export interface RecurringItem {
   is_active: boolean;
 }
 
+export interface LiabilityInstallment {
+  id: number;
+  liability_id: number;
+  name: string;
+  total_amount: string;
+  remaining_amount: string;
+  total_months: number;
+  remaining_months: number;
+  memo: string | null;
+  is_active: boolean;
+}
+
 export interface Liability {
   id: number;
   type: string;
@@ -237,6 +249,7 @@ export interface Liability {
   due_day: number | null;
   notes: string | null;
   is_active: boolean;
+  installments?: LiabilityInstallment[];
 }
 
 export interface DashboardOverview {

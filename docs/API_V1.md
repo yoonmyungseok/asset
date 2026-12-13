@@ -83,6 +83,9 @@
 | GET, POST | `/api/v1/liabilities` |
 | PATCH, DELETE | `/api/v1/liabilities/[liabilityId]` |
 | GET, POST | `/api/v1/liabilities/[liabilityId]/transactions` |
+| GET, POST | `/api/v1/liabilities/[liabilityId]/installments` |
+| PATCH, DELETE | `/api/v1/liabilities/[liabilityId]/installments/[installmentId]` |
+| POST | `/api/v1/liabilities/[liabilityId]/installments/[installmentId]/pay` |
 
 ## Recurring items
 

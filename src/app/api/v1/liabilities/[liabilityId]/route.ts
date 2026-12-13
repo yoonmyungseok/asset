@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { serializeLiability } from "@/lib/api/serializers";
+import { LIABILITY_INCLUDE, serializeLiability } from "@/lib/api/serializers";
 import { handleRouteError, jsonOk, parseJsonBody } from "@/lib/api/route-utils";
 import { prisma } from "@/lib/db";
 import { ServiceError } from "@/lib/service-error";
@@ -22,6 +22,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     const liability = await prisma.liability.update({
       where: { id: liabilityId },
       data: payload,
+      include: LIABILITY_INCLUDE,
     });
 
     return jsonOk(serializeLiability(liability));

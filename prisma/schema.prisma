@@ -148,10 +148,29 @@ model Liability {
   created_at      DateTime @default(now())
 
   transactions        LiabilityTransaction[]
+  installments        LiabilityInstallment[]
   linked_cards        Card[]
   liability_snapshots LiabilitySnapshot[]
 
   @@map("liabilities")
+}
+
+model LiabilityInstallment {
+  id               Int      @id @default(autoincrement())
+  liability_id     Int
+  name             String
+  total_amount     Decimal  @default(0)
+  remaining_amount Decimal  @default(0)
+  total_months     Int
+  remaining_months Int
+  memo             String?
+  is_active        Boolean  @default(true)
+  created_at       DateTime @default(now())
+
+  liability Liability @relation(fields: [liability_id], references: [id], onDelete: Cascade)
+
+  @@index([liability_id])
+  @@map("liability_installments")
 }
 
 model Card {

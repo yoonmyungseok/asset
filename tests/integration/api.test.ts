@@ -1041,4 +1041,108 @@ describe("API integration", () => {
     const updated = await patchRes.json<{ name: string }>();
     expect(updated.name).toBe("수정 후 카드");
   });
+
+  it("test_credit_card_multiple_installments_and_pay", async () => {
+    const checkingTypeId = await getAccountTypeId("CHECKING");
+    const account = await (
+      await apiClient.post("/api/v1/accounts", {
+        json: {
+          account_type_id: checkingTypeId,
+          name: "할부 결제 계좌",
+          cash_balance: 500000,
+        },
+      })
+    ).json<{ id: number }>();
+
+    const card = await (
+      await apiClient.post("/api/v1/cards", {
+        json: {
+          name: "현대카드",
+          card_type: "credit",
+          settlement_account_id: account.id,
+        },
+      })
+    ).json<{ id: number; linked_liability_id: number }>();
+
+    const liabilityId = card.linked_liability_id;
+
+    // 3개월 할부 + 12개월 할부 동시 등록
+    const inst3Res = await apiClient.post(`/api/v1/liabilities/${liabilityId}/installments`, {
+      json: {
+        name: "모니터",
+        total_months: 3,
+        remaining_months: 3,
+        remaining_amount: 300000,
+      },
+    });
+    expect(inst3Res.status).toBe(201);
+    const inst3 = await inst3Res.json<{ id: number }>();
+
+    const inst12Res = await apiClient.post(`/api/v1/liabilities/${liabilityId}/installments`, {
+      json: {
+        name: "노트북",
+        total_months: 12,
+        remaining_months: 12,
+        remaining_amount: 1200000,
+      },
+    });
+    expect(inst12Res.status).toBe(201);
+    const inst12 = await inst12Res.json<{ id: number }>();
+
+    const listRes = await apiClient.get("/api/v1/liabilities");
+    expect(listRes.status).toBe(200);
+    const liabilities = await listRes.json<
+      Array<{
+        id: number;
+        current_balance: string;
+        installments: Array<{
+          id: number;
+          name: string;
+          total_months: number;
+          remaining_months: number;
+          remaining_amount: string;
+        }>;
+      }>
+    >();
+    const target = liabilities.find((item) => item.id === liabilityId)!;
+    expect(Number(target.current_balance)).toBe(1500000);
+    expect(target.installments).toHaveLength(2);
+    expect(target.installments.map((i) => i.total_months)).toEqual([3, 12]);
+
+    // 3개월 할부 1회 납부
+    const payRes = await apiClient.post(
+      `/api/v1/liabilities/${liabilityId}/installments/${inst3.id}/pay`,
+    );
+    expect(payRes.status).toBe(200);
+    const paid = await payRes.json<{ remaining_months: number; remaining_amount: string }>();
+    expect(paid.remaining_months).toBe(2);
+    expect(Number(paid.remaining_amount)).toBe(200000);
+
+    // 12개월 할부 금액 수정 (1,200,000 -> 1,000,000)
+    const patchRes = await apiClient.patch(
+      `/api/v1/liabilities/${liabilityId}/installments/${inst12.id}`,
+      { json: { remaining_amount: 1000000, remaining_months: 10 } },
+    );
+    expect(patchRes.status).toBe(200);
+
+    const afterEditList = await (await apiClient.get("/api/v1/liabilities")).json<
+      Array<{ id: number; current_balance: string }>
+    >();
+    expect(Number(afterEditList.find((item) => item.id === liabilityId)!.current_balance)).toBe(
+      1200000,
+    );
+
+    // 3개월 할부 삭제 시 남은 200,000 차감
+    const delRes = await apiClient.delete(
+      `/api/v1/liabilities/${liabilityId}/installments/${inst3.id}`,
+    );
+    expect(delRes.status).toBe(204);
+
+    const finalList = await (await apiClient.get("/api/v1/liabilities")).json<
+      Array<{ id: number; current_balance: string; installments: Array<{ id: number }> }>
+    >();
+    const finalTarget = finalList.find((item) => item.id === liabilityId)!;
+    expect(Number(finalTarget.current_balance)).toBe(1000000);
+    expect(finalTarget.installments).toHaveLength(1);
+  });
 });

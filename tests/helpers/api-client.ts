@@ -145,6 +145,21 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
     importPath: "@/app/api/v1/cards/[cardId]/route",
     paramNames: ["cardId"],
   },
+  {
+    pattern: /^\/api\/v1\/liabilities\/(\d+)\/installments$/,
+    importPath: "@/app/api/v1/liabilities/[liabilityId]/installments/route",
+    paramNames: ["liabilityId"],
+  },
+  {
+    pattern: /^\/api\/v1\/liabilities\/(\d+)\/installments\/(\d+)$/,
+    importPath: "@/app/api/v1/liabilities/[liabilityId]/installments/[installmentId]/route",
+    paramNames: ["liabilityId", "installmentId"],
+  },
+  {
+    pattern: /^\/api\/v1\/liabilities\/(\d+)\/installments\/(\d+)\/pay$/,
+    importPath: "@/app/api/v1/liabilities/[liabilityId]/installments/[installmentId]/pay/route",
+    paramNames: ["liabilityId", "installmentId"],
+  },
 ];
 
 const routeModuleCache = new Map<string, Record<string, RouteHandler>>();

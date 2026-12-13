@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { serializeLiability } from "@/lib/api/serializers";
+import { LIABILITY_INCLUDE, serializeLiability } from "@/lib/api/serializers";
 import {
   handleRouteError,
   jsonOk,
@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
         ...(isActive == null ? {} : { is_active: isActive }),
         ...(type ? { type } : {}),
       },
+      include: LIABILITY_INCLUDE,
       orderBy: { id: "asc" },
     });
 

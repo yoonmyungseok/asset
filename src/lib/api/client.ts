@@ -160,6 +160,23 @@ export const api = {
     request('/liabilities', { method: 'POST', body: JSON.stringify(data) }),
   deleteLiability: (id: number) =>
     request(`/liabilities/${id}`, { method: 'DELETE' }),
+  createLiabilityInstallment: (liabilityId: number, data: object) =>
+    request<import('@/types/api').LiabilityInstallment>(
+      `/liabilities/${liabilityId}/installments`,
+      { method: 'POST', body: JSON.stringify(data) },
+    ),
+  updateLiabilityInstallment: (liabilityId: number, installmentId: number, data: object) =>
+    request<import('@/types/api').LiabilityInstallment>(
+      `/liabilities/${liabilityId}/installments/${installmentId}`,
+      { method: 'PATCH', body: JSON.stringify(data) },
+    ),
+  deleteLiabilityInstallment: (liabilityId: number, installmentId: number) =>
+    request(`/liabilities/${liabilityId}/installments/${installmentId}`, { method: 'DELETE' }),
+  payLiabilityInstallment: (liabilityId: number, installmentId: number) =>
+    request<import('@/types/api').LiabilityInstallment>(
+      `/liabilities/${liabilityId}/installments/${installmentId}/pay`,
+      { method: 'POST' },
+    ),
 
   getDashboardOverview: () =>
     request<import('@/types/api').DashboardOverview>('/dashboard/overview'),

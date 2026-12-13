@@ -17,6 +17,7 @@ const USER_TABLES = [
   "card_benefits",
   "cards",
   "recurring_items",
+  "liability_installments",
   "liability_transactions",
   "liability_snapshots",
   "daily_snapshots",

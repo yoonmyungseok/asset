@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { PageHeader } from '@/components/layout/AppLayout';
-import type { Account, Card, CategoryTree, Liability, PaymentMethod, RecurringItem } from '@/types/api';
+import type { Account, Card, CategoryTree, Liability, LiabilityInstallment, PaymentMethod, RecurringItem } from '@/types/api';
 import { formatMoney, CARD_TYPES, LIABILITY_TYPES } from '@/lib/utils/format';
 import { formatRecurringItemLabel, formatRecurringPayment, sumRecurringTotals } from '@/lib/utils/ledger';
 import Modal from '@/components/common/Modal';
@@ -714,6 +714,18 @@ function LiabilitiesPanel() {
   const [items, setItems] = useState<Liability[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ type: 'loan', name: '', institution: '', current_balance: '', interest_rate: '' });
+  const [installmentModal, setInstallmentModal] = useState<{
+    liabilityId: number;
+    liabilityName: string;
+    editing: LiabilityInstallment | null;
+  } | null>(null);
+  const [installmentForm, setInstallmentForm] = useState({
+    name: '',
+    total_months: '3',
+    remaining_months: '3',
+    remaining_amount: '',
+    memo: '',
+  });
 
   const load = () => api.getLiabilities().then(setItems);
   useEffect(() => { load(); }, []);
@@ -727,6 +739,68 @@ function LiabilitiesPanel() {
       interest_rate: form.interest_rate ? Number(form.interest_rate) : null,
     });
     setShowForm(false);
+    setForm({ type: 'loan', name: '', institution: '', current_balance: '', interest_rate: '' });
+    load();
+  };
+
+  const openAddInstallment = (liability: Liability) => {
+    setInstallmentModal({ liabilityId: liability.id, liabilityName: liability.name, editing: null });
+    setInstallmentForm({
+      name: '',
+      total_months: '3',
+      remaining_months: '3',
+      remaining_amount: '',
+      memo: '',
+    });
+  };
+
+  const openEditInstallment = (liability: Liability, inst: LiabilityInstallment) => {
+    setInstallmentModal({ liabilityId: liability.id, liabilityName: liability.name, editing: inst });
+    setInstallmentForm({
+      name: inst.name,
+      total_months: String(inst.total_months),
+      remaining_months: String(inst.remaining_months),
+      remaining_amount: String(Number(inst.remaining_amount)),
+      memo: inst.memo || '',
+    });
+  };
+
+  const handleSaveInstallment = async () => {
+    if (!installmentModal) return;
+    const totalMonths = Number(installmentForm.total_months);
+    const remainingMonths = Number(installmentForm.remaining_months);
+    const remainingAmount = Number(installmentForm.remaining_amount);
+    if (!installmentForm.name.trim() || !Number.isFinite(totalMonths) || totalMonths < 1) {
+      alert('할부명과 총 할부 개월을 입력해 주세요.');
+      return;
+    }
+    if (!Number.isFinite(remainingMonths) || remainingMonths < 0 || remainingMonths > totalMonths) {
+      alert('남은 횟수는 0 이상, 총 할부 개월 이하여야 합니다.');
+      return;
+    }
+    if (!Number.isFinite(remainingAmount) || remainingAmount < 0) {
+      alert('남은 금액을 올바르게 입력해 주세요.');
+      return;
+    }
+
+    const payload = {
+      name: installmentForm.name.trim(),
+      total_months: totalMonths,
+      remaining_months: remainingMonths,
+      remaining_amount: remainingAmount,
+      memo: installmentForm.memo.trim() || null,
+    };
+
+    if (installmentModal.editing) {
+      await api.updateLiabilityInstallment(
+        installmentModal.liabilityId,
+        installmentModal.editing.id,
+        payload,
+      );
+    } else {
+      await api.createLiabilityInstallment(installmentModal.liabilityId, payload);
+    }
+    setInstallmentModal(null);
     load();
   };
 
@@ -738,23 +812,128 @@ function LiabilitiesPanel() {
       {items.length === 0 ? (
         <p className="text-muted">등록된 부채가 없습니다.</p>
       ) : (
-        <div className="table-scroll">
-          <table className="table">
-            <thead><tr><th>이름</th><th>유형</th><th>기관</th><th>잔액</th><th></th></tr></thead>
-            <tbody>
-              {items.map((l) => (
-                <tr key={l.id}>
-                  <td>{l.name}</td>
-                  <td>{LIABILITY_TYPES[l.type] || l.type}</td>
-                  <td>{l.institution}</td>
-                  <td className="text-danger">{formatMoney(l.current_balance)}</td>
-                  <td>
-                    <button className="btn btn-sm btn-danger" onClick={async () => { await api.deleteLiability(l.id); load(); }}>삭제</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="flex flex-col gap-3">
+          {items.map((l) => {
+            const installments = l.installments ?? [];
+            const installmentSum = installments.reduce(
+              (sum, inst) => sum + Number(inst.remaining_amount),
+              0,
+            );
+            return (
+              <div key={l.id} className="rounded-xl border border-gray-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-gray-900">{l.name}</span>
+                    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                      {LIABILITY_TYPES[l.type] || l.type}
+                    </span>
+                    {l.institution && (
+                      <span className="text-xs text-gray-500">{l.institution}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <div className="text-danger font-bold">{formatMoney(l.current_balance)}</div>
+                      {installments.length > 0 && (
+                        <div className="text-[11px] text-gray-500">
+                          할부 {installments.length}건 ({formatMoney(installmentSum)})
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {l.type === 'credit_card' && (
+                        <button
+                          className="btn btn-sm btn-secondary"
+                          onClick={() => openAddInstallment(l)}
+                        >
+                          + 할부 추가
+                        </button>
+                      )}
+                      <button
+                        className="btn btn-sm btn-danger"
+                        onClick={async () => {
+                          if (!confirm(`"${l.name}" 부채를 삭제하시겠습니까?`)) return;
+                          await api.deleteLiability(l.id);
+                          load();
+                        }}
+                      >
+                        삭제
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {(l.type === 'credit_card' || installments.length > 0) && (
+                  <div className="mt-3 border-t border-gray-100 pt-3">
+                    {installments.length === 0 ? (
+                      <p className="text-xs text-gray-400">등록된 할부가 없습니다.</p>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        {installments.map((inst) => {
+                          const isPaidOff =
+                            inst.remaining_months <= 0 || Number(inst.remaining_amount) <= 0;
+                          return (
+                            <div
+                              key={inst.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-medium text-gray-900">{inst.name}</span>
+                                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                                    {inst.total_months}개월 할부
+                                  </span>
+                                  <span className="text-xs text-gray-600">
+                                    {isPaidOff
+                                      ? '완납'
+                                      : `남은 ${inst.remaining_months}회 (총 ${inst.total_months}회)`}
+                                  </span>
+                                </div>
+                                {inst.memo && (
+                                  <div className="mt-0.5 text-xs text-gray-500">{inst.memo}</div>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-gray-900">
+                                  {formatMoney(inst.remaining_amount)}
+                                </span>
+                                <button
+                                  className="btn btn-sm btn-primary"
+                                  disabled={isPaidOff}
+                                  onClick={async () => {
+                                    await api.payLiabilityInstallment(l.id, inst.id);
+                                    load();
+                                  }}
+                                >
+                                  1회 납부
+                                </button>
+                                <button
+                                  className="btn btn-sm btn-secondary"
+                                  onClick={() => openEditInstallment(l, inst)}
+                                >
+                                  수정
+                                </button>
+                                <button
+                                  className="btn btn-sm btn-danger"
+                                  onClick={async () => {
+                                    if (!confirm(`"${inst.name}" 할부를 삭제하시겠습니까?`)) return;
+                                    await api.deleteLiabilityInstallment(l.id, inst.id);
+                                    load();
+                                  }}
+                                >
+                                  삭제
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
       <Modal
@@ -802,6 +981,92 @@ function LiabilitiesPanel() {
         <div className="form-group">
           <label>현재 잔액</label>
           <input type="number" value={form.current_balance} onChange={(e) => setForm({ ...form, current_balance: e.target.value })} />
+        </div>
+      </Modal>
+      <Modal
+        open={installmentModal !== null}
+        onClose={() => setInstallmentModal(null)}
+        title={
+          installmentModal
+            ? `${installmentModal.liabilityName} — ${installmentModal.editing ? '할부 수정' : '할부 추가'}`
+            : '할부'
+        }
+        footer={
+          <div className="flex w-full items-center gap-2.5">
+            <button
+              type="button"
+              className="flex h-11 flex-1 items-center justify-center rounded-xl bg-gray-100 px-4 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-200 active:scale-95 touch-manipulation sm:h-10 sm:flex-initial sm:text-sm"
+              onClick={() => setInstallmentModal(null)}
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              className="flex h-11 flex-1 items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-md shadow-blue-600/30 transition-all hover:bg-blue-500 active:scale-95 touch-manipulation sm:h-10 sm:flex-initial sm:min-w-[100px] sm:text-sm"
+              onClick={handleSaveInstallment}
+            >
+              저장
+            </button>
+          </div>
+        }
+      >
+        <div className="form-group">
+          <label>할부명</label>
+          <input
+            value={installmentForm.name}
+            onChange={(e) => setInstallmentForm({ ...installmentForm, name: e.target.value })}
+            placeholder="노트북, 가전 등"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="form-group">
+            <label>총 할부 개월</label>
+            <input
+              type="number"
+              min={1}
+              max={120}
+              value={installmentForm.total_months}
+              onChange={(e) => {
+                const nextTotal = e.target.value;
+                setInstallmentForm((prev) => ({
+                  ...prev,
+                  total_months: nextTotal,
+                  ...(installmentModal?.editing ? {} : { remaining_months: nextTotal }),
+                }));
+              }}
+            />
+          </div>
+          <div className="form-group">
+            <label>남은 횟수</label>
+            <input
+              type="number"
+              min={0}
+              max={120}
+              value={installmentForm.remaining_months}
+              onChange={(e) =>
+                setInstallmentForm({ ...installmentForm, remaining_months: e.target.value })
+              }
+            />
+          </div>
+        </div>
+        <div className="form-group">
+          <label>남은 금액</label>
+          <input
+            type="number"
+            min={0}
+            value={installmentForm.remaining_amount}
+            onChange={(e) =>
+              setInstallmentForm({ ...installmentForm, remaining_amount: e.target.value })
+            }
+            placeholder="300000"
+          />
+        </div>
+        <div className="form-group">
+          <label>메모 (선택)</label>
+          <input
+            value={installmentForm.memo}
+            onChange={(e) => setInstallmentForm({ ...installmentForm, memo: e.target.value })}
+          />
         </div>
       </Modal>
     </div>
