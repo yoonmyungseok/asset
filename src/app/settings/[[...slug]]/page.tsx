@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/AppLayout';
 import type { Account, Card, CategoryTree, Liability, LiabilityInstallment, PaymentMethod, RecurringItem } from '@/types/api';
 import { formatMoney, CARD_TYPES, LIABILITY_TYPES } from '@/lib/utils/format';
 import { formatRecurringItemLabel, formatRecurringPayment, sumRecurringTotals } from '@/lib/utils/ledger';
+import { getLiabilityPaymentSummary, getMonthlyInstallmentAmount } from '@/lib/utils/liability';
 import Modal from '@/components/common/Modal';
 import InstitutionSelect from '@/components/common/InstitutionSelect';
 import { HealthSettingsPanel } from '@/components/care/HealthSettingsPanel';
@@ -814,10 +815,7 @@ function LiabilitiesPanel() {
         <div className="flex flex-col gap-3">
           {items.map((l) => {
             const installments = l.installments ?? [];
-            const installmentSum = installments.reduce(
-              (sum, inst) => sum + Number(inst.remaining_amount),
-              0,
-            );
+            const summary = getLiabilityPaymentSummary(l);
             return (
               <div key={l.id} className="rounded-xl border border-gray-200 bg-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -833,9 +831,15 @@ function LiabilitiesPanel() {
                   <div className="flex items-center gap-3">
                     <div className="text-right">
                       <div className="text-danger font-bold">{formatMoney(l.current_balance)}</div>
+                      {(l.type === 'credit_card' || installments.length > 0) && (
+                        <div className="text-xs font-semibold text-blue-700">
+                          이번 달 총 납부 {formatMoney(summary.monthlyTotalDue)}
+                        </div>
+                      )}
                       {installments.length > 0 && (
                         <div className="text-[11px] text-gray-500">
-                          할부 {installments.length}건 ({formatMoney(installmentSum)})
+                          할부 {installments.length}건 (잔액 {formatMoney(summary.installmentRemainingSum)} · 월 {formatMoney(summary.monthlyInstallmentSum)})
+                          {summary.nonInstallmentBalance > 0 && ` · 일시불 ${formatMoney(summary.nonInstallmentBalance)}`}
                         </div>
                       )}
                     </div>
@@ -871,6 +875,7 @@ function LiabilitiesPanel() {
                         {installments.map((inst) => {
                           const isPaidOff =
                             inst.remaining_months <= 0 || Number(inst.remaining_amount) <= 0;
+                          const monthlyAmount = getMonthlyInstallmentAmount(inst);
                           return (
                             <div
                               key={inst.id}
@@ -887,6 +892,11 @@ function LiabilitiesPanel() {
                                       ? '완납'
                                       : `남은 ${inst.remaining_months}회 (총 ${inst.total_months}회)`}
                                   </span>
+                                  {!isPaidOff && (
+                                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700">
+                                      월 {formatMoney(monthlyAmount)}
+                                    </span>
+                                  )}
                                 </div>
                                 {inst.memo && (
                                   <div className="mt-0.5 text-xs text-gray-500">{inst.memo}</div>
