@@ -1145,4 +1145,154 @@ describe("API integration", () => {
     expect(Number(finalTarget.current_balance)).toBe(1000000);
     expect(finalTarget.installments).toHaveLength(1);
   });
+
+  it("test_recurring_transfer_sort_and_generate_without_balance_effect", async () => {
+    const checkingTypeId = await getAccountTypeId("CHECKING");
+    const savingsTypeId = await getAccountTypeId("SAVINGS");
+
+    const fromRes = await apiClient.post("/api/v1/accounts", {
+      json: { account_type_id: checkingTypeId, name: "정기출금통장", cash_balance: 2000000 },
+    });
+    const toARes = await apiClient.post("/api/v1/accounts", {
+      json: { account_type_id: savingsTypeId, name: "청년적금A", cash_balance: 500000 },
+    });
+    const toBRes = await apiClient.post("/api/v1/accounts", {
+      json: { account_type_id: savingsTypeId, name: "청년적금B", cash_balance: 300000 },
+    });
+    const fromAccount = await fromRes.json<{ id: number }>();
+    const toAccountA = await toARes.json<{ id: number }>();
+    const toAccountB = await toBRes.json<{ id: number }>();
+
+    // 동일 계좌·누락 계좌 검증
+    const sameRes = await apiClient.post("/api/v1/recurring-items", {
+      json: {
+        type: "transfer",
+        amount: 300000,
+        account_id: fromAccount.id,
+        to_account_id: fromAccount.id,
+        day_of_month: 10,
+      },
+    });
+    expect(sameRes.status).toBe(400);
+
+    const missingToRes = await apiClient.post("/api/v1/recurring-items", {
+      json: {
+        type: "transfer",
+        amount: 300000,
+        account_id: fromAccount.id,
+        day_of_month: 10,
+      },
+    });
+    expect(missingToRes.status).toBe(400);
+
+    // 같은 금액·메모 없는 정기 이체 2건을 역순 day_of_month로 등록
+    const item31Res = await apiClient.post("/api/v1/recurring-items", {
+      json: {
+        type: "transfer",
+        amount: 300000,
+        account_id: fromAccount.id,
+        to_account_id: toAccountB.id,
+        merchant: "청년적금B",
+        day_of_month: 31,
+      },
+    });
+    expect(item31Res.status).toBe(201);
+    const item31 = await item31Res.json<{
+      id: number;
+      type: string;
+      category: { name: string };
+      payment_method: { name: string } | null;
+      account_name: string | null;
+      to_account_name: string | null;
+      day_of_month: number;
+    }>();
+    expect(item31.type).toBe("transfer");
+    expect(item31.category.name).toBe("내부이체");
+    expect(item31.payment_method?.name).toBe("계좌이체");
+    expect(item31.account_name).toBe("정기출금통장");
+    expect(item31.to_account_name).toBe("청년적금B");
+    expect(item31.day_of_month).toBe(31);
+
+    const item5Res = await apiClient.post("/api/v1/recurring-items", {
+      json: {
+        type: "transfer",
+        amount: 300000,
+        account_id: fromAccount.id,
+        to_account_id: toAccountA.id,
+        merchant: "청년적금A",
+        day_of_month: 5,
+      },
+    });
+    expect(item5Res.status).toBe(201);
+    const item5 = await item5Res.json<{ id: number }>();
+
+    // 목록이 day_of_month 오름차순으로 정렬됨
+    const listRes = await apiClient.get("/api/v1/recurring-items");
+    const list = await listRes.json<Array<{ id: number; day_of_month: number }>>();
+    const transferDays = list
+      .filter((item) => item.id === item5.id || item.id === item31.id)
+      .map((item) => item.day_of_month);
+    expect(transferDays).toEqual([5, 31]);
+
+    // 2026년 2월 기준으로 생성 시 두 건 모두 생성되고 31일은 28일로 보정됨
+    const firstGen = await apiClient.post("/api/v1/recurring-items/generate", {
+      json: { year: 2026, month: 2 },
+    });
+    expect(firstGen.status).toBe(200);
+    const firstData = await firstGen.json<{
+      generated: number;
+      items: Array<{ recurring_item_id: number; status: string }>;
+    }>();
+    expect(firstData.items.find((i) => i.recurring_item_id === item5.id)?.status).toBe("created");
+    expect(firstData.items.find((i) => i.recurring_item_id === item31.id)?.status).toBe("created");
+
+    const febTxs = await (
+      await apiClient.get("/api/v1/ledger-transactions?from_date=2026-02-01&to_date=2026-02-28&type=transfer")
+    ).json<{
+      items: Array<{ transaction_date: string; to_account_id: number | null; memo: string | null }>;
+    }>();
+    const febA = febTxs.items.find((tx) => tx.to_account_id === toAccountA.id);
+    const febB = febTxs.items.find((tx) => tx.to_account_id === toAccountB.id);
+    expect(febA?.transaction_date.slice(0, 10)).toBe("2026-02-05");
+    expect(febB?.transaction_date.slice(0, 10)).toBe("2026-02-28");
+    expect(febA?.memo).toBe("정기 이체");
+
+    // 재실행 시 중복 생성되지 않음
+    const secondGen = await apiClient.post("/api/v1/recurring-items/generate", {
+      json: { year: 2026, month: 2 },
+    });
+    const secondData = await secondGen.json<{
+      items: Array<{ recurring_item_id: number; status: string }>;
+    }>();
+    expect(secondData.items.find((i) => i.recurring_item_id === item5.id)?.status).toBe(
+      "already_exists",
+    );
+    expect(secondData.items.find((i) => i.recurring_item_id === item31.id)?.status).toBe(
+      "already_exists",
+    );
+
+    // 월간 지출 요약에서는 제외됨
+    const summary = await (
+      await apiClient.get("/api/v1/ledger-transactions/summary?year=2026&month=2")
+    ).json<{ total_expense: string }>();
+    expect(Number(summary.total_expense)).toBe(0);
+
+    // 계좌 잔액은 변경되지 않음
+    const fromAfter = await (await apiClient.get(`/api/v1/accounts/${fromAccount.id}`)).json<{
+      cash_balance: string;
+    }>();
+    const toAAfter = await (await apiClient.get(`/api/v1/accounts/${toAccountA.id}`)).json<{
+      cash_balance: string;
+    }>();
+    expect(Number(fromAfter.cash_balance)).toBe(2000000);
+    expect(Number(toAAfter.cash_balance)).toBe(500000);
+
+    // PATCH로 이체일 수정 확인
+    const patchRes = await apiClient.patch(`/api/v1/recurring-items/${item31.id}`, {
+      json: { day_of_month: 2 },
+    });
+    expect(patchRes.status).toBe(200);
+    const patched = await patchRes.json<{ day_of_month: number }>();
+    expect(patched.day_of_month).toBe(2);
+  });
 });

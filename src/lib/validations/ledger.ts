@@ -180,7 +180,7 @@ export const recurringItemResponseSchema = z.object({
 export const recurringItemCreateSchema = z.object({
   type: z.string(),
   amount: decimalSchema,
-  category_id: z.number().int(),
+  category_id: z.number().int().nullable().optional(),
   payment_method_id: z.number().int().nullable().optional(),
   account_id: z.number().int().nullable().optional(),
   to_account_id: z.number().int().nullable().optional(),
@@ -188,13 +188,13 @@ export const recurringItemCreateSchema = z.object({
   merchant: z.string().nullable().optional(),
   memo: z.string().nullable().optional(),
   frequency: z.string().default("monthly"),
-  day_of_month: z.number().int().default(1),
+  day_of_month: z.number().int().min(1).max(31).default(1),
 });
 
 export const recurringItemUpdateSchema = z.object({
   type: z.string().optional(),
   amount: decimalSchema.optional(),
-  category_id: z.number().int().optional(),
+  category_id: z.number().int().nullable().optional(),
   payment_method_id: z.number().int().nullable().optional(),
   account_id: z.number().int().nullable().optional(),
   to_account_id: z.number().int().nullable().optional(),
@@ -202,7 +202,7 @@ export const recurringItemUpdateSchema = z.object({
   merchant: z.string().nullable().optional(),
   memo: z.string().nullable().optional(),
   frequency: z.string().optional(),
-  day_of_month: z.number().int().optional(),
+  day_of_month: z.number().int().min(1).max(31).optional(),
   is_active: z.boolean().optional(),
 });
 

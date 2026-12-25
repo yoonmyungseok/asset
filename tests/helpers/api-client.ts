@@ -111,6 +111,11 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
     paramNames: [],
   },
   {
+    pattern: /^\/api\/v1\/recurring-items\/(\d+)$/,
+    importPath: "@/app/api/v1/recurring-items/[itemId]/route",
+    paramNames: ["itemId"],
+  },
+  {
     pattern: /^\/api\/v1\/recurring-items\/generate$/,
     importPath: "@/app/api/v1/recurring-items/generate/route",
     paramNames: [],

@@ -7,7 +7,13 @@ import { api } from '@/lib/api/client';
 import { PageHeader } from '@/components/layout/AppLayout';
 import type { Account, Card, CategoryTree, Liability, LiabilityInstallment, PaymentMethod, RecurringItem } from '@/types/api';
 import { formatMoney, CARD_TYPES, LIABILITY_TYPES } from '@/lib/utils/format';
-import { formatRecurringItemLabel, formatRecurringPayment, sumRecurringTotals } from '@/lib/utils/ledger';
+import {
+  formatRecurringDay,
+  formatRecurringItemLabel,
+  formatRecurringPayment,
+  sortRecurringItems,
+  sumRecurringTotals,
+} from '@/lib/utils/ledger';
 import { getLiabilityPaymentSummary, getMonthlyInstallmentAmount } from '@/lib/utils/liability';
 import Modal from '@/components/common/Modal';
 import InstitutionSelect from '@/components/common/InstitutionSelect';
@@ -203,11 +209,13 @@ function RecurringPanel() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [form, setForm] = useState({
     type: 'expense',
+    day_of_month: '1',
     amount: '',
     category_id: '',
     payment_method_id: '',
     card_id: '',
     account_id: '',
+    to_account_id: '',
     merchant: '',
     memo: '',
   });
@@ -229,21 +237,24 @@ function RecurringPanel() {
     });
   }, []);
 
+  const isTransfer = form.type === 'transfer';
   const selectedPaymentMethod = paymentMethods.find((m) => m.id === Number(form.payment_method_id));
   const isCardPayment = form.type === 'expense' && selectedPaymentMethod?.name === '카드';
   const isBankTransfer = form.type === 'expense' && selectedPaymentMethod?.name === '계좌이체';
-  const needsAccount = isBankTransfer || form.type === 'income';
+  const needsAccount = isBankTransfer || form.type === 'income' || isTransfer;
   const filteredCategories = categories.filter((c) => c.type === form.type);
 
   const resetForm = () => {
     setEditingId(null);
     setForm({
       type: 'expense',
+      day_of_month: '1',
       amount: '',
       category_id: '',
       payment_method_id: '',
       card_id: '',
       account_id: '',
+      to_account_id: '',
       merchant: '',
       memo: '',
     });
@@ -258,11 +269,16 @@ function RecurringPanel() {
     setEditingId(item.id);
     setForm({
       type: item.type,
+      day_of_month: String(item.day_of_month ?? 1),
       amount: String(Number(item.amount)),
-      category_id: String(item.category.id),
-      payment_method_id: item.type === 'income' ? '' : (item.payment_method ? String(item.payment_method.id) : ''),
+      category_id: item.type === 'transfer' ? '' : String(item.category.id),
+      payment_method_id:
+        item.type === 'income' || item.type === 'transfer'
+          ? ''
+          : (item.payment_method ? String(item.payment_method.id) : ''),
       card_id: item.card ? String(item.card.id) : '',
       account_id: item.account_id ? String(item.account_id) : '',
+      to_account_id: item.to_account_id ? String(item.to_account_id) : '',
       merchant: item.merchant ?? '',
       memo: item.memo ?? '',
     });
@@ -271,18 +287,32 @@ function RecurringPanel() {
 
   const buildPayload = () => ({
     type: form.type,
+    day_of_month: Number(form.day_of_month),
     amount: Number(form.amount),
-    category_id: Number(form.category_id),
-    payment_method_id: form.type === 'income' ? null : (form.payment_method_id ? Number(form.payment_method_id) : null),
+    category_id: isTransfer ? null : Number(form.category_id),
+    payment_method_id:
+      form.type === 'income' || isTransfer
+        ? null
+        : (form.payment_method_id ? Number(form.payment_method_id) : null),
     card_id: isCardPayment && form.card_id ? Number(form.card_id) : null,
     account_id: needsAccount && form.account_id ? Number(form.account_id) : null,
-    merchant: form.merchant || null,
-    memo: form.memo || null,
+    to_account_id: isTransfer && form.to_account_id ? Number(form.to_account_id) : null,
+    merchant: form.merchant.trim() || null,
+    memo: form.memo.trim() || null,
   });
 
   const handleSave = async () => {
-    if (!form.amount || !form.category_id) {
-      alert('금액과 카테고리를 입력해 주세요.');
+    const day = Number(form.day_of_month);
+    if (!Number.isInteger(day) || day < 1 || day > 31) {
+      alert('매월 이체/결제일은 1~31 사이의 숫자로 입력해 주세요.');
+      return;
+    }
+    if (!form.amount || Number(form.amount) <= 0) {
+      alert('금액을 올바르게 입력해 주세요.');
+      return;
+    }
+    if (!isTransfer && !form.category_id) {
+      alert('카테고리를 선택해 주세요.');
       return;
     }
     if (isCardPayment && !form.card_id) {
@@ -293,15 +323,27 @@ function RecurringPanel() {
       alert(form.type === 'income' ? '입금 계좌를 선택해 주세요.' : '출금 계좌를 선택해 주세요.');
       return;
     }
-    const payload = buildPayload();
-    if (editingId) {
-      await api.updateRecurringItem(editingId, payload);
-    } else {
-      await api.createRecurringItem(payload);
+    if (isTransfer && !form.to_account_id) {
+      alert('입금 계좌를 선택해 주세요.');
+      return;
     }
-    setShowForm(false);
-    resetForm();
-    load();
+    if (isTransfer && form.account_id === form.to_account_id) {
+      alert('출금·입금 계좌가 같을 수 없습니다.');
+      return;
+    }
+    try {
+      const payload = buildPayload();
+      if (editingId) {
+        await api.updateRecurringItem(editingId, payload);
+      } else {
+        await api.createRecurringItem(payload);
+      }
+      setShowForm(false);
+      resetForm();
+      load();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : '저장 실패');
+    }
   };
 
   const closeForm = () => {
@@ -309,12 +351,18 @@ function RecurringPanel() {
     resetForm();
   };
 
-  const totals = sumRecurringTotals(items);
+  const sortedItems = sortRecurringItems(items);
+  const totals = sumRecurringTotals(sortedItems);
+  const typeLabel = (type: string) => {
+    if (type === 'income') return '수입';
+    if (type === 'transfer') return '이체';
+    return '지출';
+  };
 
   return (
     <div>
-      {items.length > 0 && (
-        <div className="card-grid card-grid-2" style={{ marginBottom: 16 }}>
+      {sortedItems.length > 0 && (
+        <div className="card-grid card-grid-3" style={{ marginBottom: 16 }}>
           <div className="card stat-card">
             <div className="stat-label">월 정기 수입</div>
             <div className="stat-value text-success">{formatMoney(totals.income)}</div>
@@ -323,30 +371,36 @@ function RecurringPanel() {
             <div className="stat-label">월 정기 지출</div>
             <div className="stat-value text-danger">{formatMoney(totals.expense)}</div>
           </div>
+          <div className="card stat-card">
+            <div className="stat-label">월 정기 이체</div>
+            <div className="stat-value text-primary">{formatMoney(totals.transfer)}</div>
+          </div>
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
         <button className="btn btn-primary" onClick={openCreate}>+ 정기 항목 추가</button>
       </div>
-      {items.length === 0 ? (
+      {sortedItems.length === 0 ? (
         <p className="text-muted">등록된 정기 항목이 없습니다.</p>
       ) : (
         <div className="table-scroll">
           <table className="table">
             <thead>
               <tr>
+                <th>일자</th>
                 <th>항목</th>
                 <th>유형</th>
-                <th>결제</th>
+                <th>결제 / 계좌</th>
                 <th>금액</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {sortedItems.map((item) => (
                 <tr key={item.id}>
+                  <td style={{ whiteSpace: 'nowrap' }}>{formatRecurringDay(item.day_of_month)}</td>
                   <td>{formatRecurringItemLabel(item)}</td>
-                  <td>{item.type === 'income' ? '수입' : '지출'}</td>
+                  <td>{typeLabel(item.type)}</td>
                   <td>{formatRecurringPayment(item)}</td>
                   <td>{formatMoney(item.amount)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
@@ -391,36 +445,64 @@ function RecurringPanel() {
             <button
               type="button"
               className={form.type === 'income' ? 'active-income' : ''}
-              onClick={() => setForm({ ...form, type: 'income', category_id: '', card_id: '', account_id: '', payment_method_id: '' })}
+              onClick={() => setForm({ ...form, type: 'income', category_id: '', card_id: '', account_id: '', to_account_id: '', payment_method_id: '' })}
             >
               수입
             </button>
             <button
               type="button"
               className={form.type === 'expense' ? 'active-expense' : ''}
-              onClick={() => setForm({ ...form, type: 'expense', category_id: '' })}
+              onClick={() => setForm({ ...form, type: 'expense', category_id: '', to_account_id: '' })}
             >
               지출
             </button>
+            <button
+              type="button"
+              className={form.type === 'transfer' ? 'active-transfer' : ''}
+              onClick={() => setForm({ ...form, type: 'transfer', category_id: '', card_id: '', payment_method_id: '' })}
+            >
+              이체
+            </button>
           </div>
+        </div>
+        {isTransfer && (
+          <p className="text-muted" style={{ fontSize: 13, marginTop: -4, marginBottom: 12 }}>
+            내 계좌 간 이체(적금·저축 등)는 월간 지출 합계에서 제외되며, 자동 생성 시 거래 내역만 기록됩니다.
+          </p>
+        )}
+        <div className="form-group">
+          <label>매월 이체/결제일</label>
+          <input
+            type="number"
+            min={1}
+            max={31}
+            value={form.day_of_month}
+            onChange={(e) => setForm({ ...form, day_of_month: e.target.value })}
+            placeholder="1"
+          />
+          <p className="text-muted" style={{ fontSize: 12, marginTop: 4, marginBottom: 0 }}>
+            29~31일은 해당 월에 없는 경우 말일로 처리됩니다.
+          </p>
         </div>
         <div className="form-group">
           <label>금액</label>
           <input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" />
         </div>
-        <div className="form-group">
-          <label>카테고리</label>
-          <select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
-            <option value="">선택</option>
-            {filteredCategories.map((parent) => (
-              <optgroup key={parent.id} label={`[대분류] ${parent.name}`}>
-                {parent.children.map((child) => (
-                  <option key={child.id} value={child.id}>{parent.name} › {child.name}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
+        {!isTransfer && (
+          <div className="form-group">
+            <label>카테고리</label>
+            <select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
+              <option value="">선택</option>
+              {filteredCategories.map((parent) => (
+                <optgroup key={parent.id} label={`[대분류] ${parent.name}`}>
+                  {parent.children.map((child) => (
+                    <option key={child.id} value={child.id}>{parent.name} › {child.name}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+        )}
         {form.type === 'expense' && (
           <div className="form-group">
             <label>결제 수단</label>
@@ -467,7 +549,17 @@ function RecurringPanel() {
                 등록된 계좌가 없습니다. 자산 화면에서 계좌를 추가해 주세요.
               </p>
             ) : (
-              <select value={form.account_id} onChange={(e) => setForm({ ...form, account_id: e.target.value })}>
+              <select
+                value={form.account_id}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setForm({
+                    ...form,
+                    account_id: nextId,
+                    to_account_id: form.to_account_id === nextId ? '' : form.to_account_id,
+                  });
+                }}
+              >
                 <option value="">선택</option>
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
@@ -479,9 +571,35 @@ function RecurringPanel() {
             )}
           </div>
         )}
+        {isTransfer && (
+          <div className="form-group">
+            <label>입금 계좌 (적금·저축 등)</label>
+            {accounts.length < 2 ? (
+              <p className="text-muted" style={{ fontSize: 13, margin: 0 }}>
+                이체하려면 출금·입금 계좌가 2개 이상 등록되어 있어야 합니다.
+              </p>
+            ) : (
+              <select value={form.to_account_id} onChange={(e) => setForm({ ...form, to_account_id: e.target.value })}>
+                <option value="">선택</option>
+                {accounts
+                  .filter((account) => String(account.id) !== form.account_id)
+                  .map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.name}
+                      {account.institution ? ` · ${account.institution}` : ''}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </div>
+        )}
         <div className="form-group">
           <label>가맹점/적요</label>
-          <input value={form.merchant} onChange={(e) => setForm({ ...form, merchant: e.target.value })} placeholder="예: 넷플릭스, 월세" />
+          <input
+            value={form.merchant}
+            onChange={(e) => setForm({ ...form, merchant: e.target.value })}
+            placeholder={isTransfer ? '예: 청년적금, 주택청약' : '예: 넷플릭스, 월세'}
+          />
         </div>
         <div className="form-group">
           <label>메모</label>

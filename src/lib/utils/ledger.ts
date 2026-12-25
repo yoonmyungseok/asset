@@ -31,12 +31,28 @@ export function buildCalendarDays(year: number, month: number): (number | null)[
   return cells;
 }
 
+export function formatRecurringDay(dayOfMonth: number): string {
+  return `매월 ${dayOfMonth}일`;
+}
+
+export function sortRecurringItems(items: RecurringItem[]): RecurringItem[] {
+  return [...items].sort((a, b) => a.day_of_month - b.day_of_month || a.id - b.id);
+}
+
 export function formatRecurringCategory(item: RecurringItem): string {
   const { category } = item;
   return category.parent_name ? `${category.parent_name} › ${category.name}` : category.name;
 }
 
 export function formatRecurringPayment(item: RecurringItem): string {
+  if (item.type === 'transfer') {
+    if (item.account_name && item.to_account_name) {
+      return `${item.account_name} → ${item.to_account_name}`;
+    }
+    if (item.account_name) return `${item.account_name} →`;
+    if (item.to_account_name) return `→ ${item.to_account_name}`;
+    return '내 계좌 간 이체';
+  }
   if (!item.payment_method) return '—';
   const { name } = item.payment_method;
   if (name === '카드' && item.card) return `카드 · ${item.card.name}`;
@@ -48,20 +64,28 @@ export function formatRecurringPayment(item: RecurringItem): string {
 }
 
 export function formatRecurringItemLabel(item: RecurringItem): string {
-  const category = formatRecurringCategory(item);
   const detail = item.merchant || item.memo;
+  if (item.type === 'transfer') {
+    return detail || '내 계좌 간 이체';
+  }
+  const category = formatRecurringCategory(item);
   return detail ? `${category} (${detail})` : category;
 }
 
-export function sumRecurringTotals(items: RecurringItem[]): { income: number; expense: number } {
+export function sumRecurringTotals(items: RecurringItem[]): {
+  income: number;
+  expense: number;
+  transfer: number;
+} {
   return items.reduce(
     (acc, item) => {
       if (!item.is_active) return acc;
       const amount = Number(item.amount);
       if (item.type === 'income') acc.income += amount;
       else if (item.type === 'expense') acc.expense += amount;
+      else if (item.type === 'transfer') acc.transfer += amount;
       return acc;
     },
-    { income: 0, expense: 0 },
+    { income: 0, expense: 0, transfer: 0 },
   );
 }

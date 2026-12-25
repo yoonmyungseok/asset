@@ -95,6 +95,8 @@
 | PATCH, DELETE | `/api/v1/recurring-items/[itemId]` |
 | POST | `/api/v1/recurring-items/generate` |
 
+정기 항목은 `income` / `expense` / `transfer`(내 계좌 간 이체) 유형을 지원하며, `day_of_month` 오름차순으로 조회한다. `transfer` 항목은 시스템 `내부이체` 카테고리와 `계좌이체` 결제수단을 자동 연결하고, `generate`는 계좌 잔액을 변경하지 않고 가계부 거래 내역만 생성한다(29~31일은 짧은 달에서 말일로 보정).
+
 ## Snapshots & reference
 
 | Method | Path |

@@ -178,6 +178,10 @@ textarea:focus-visible {
     @apply grid-cols-2 lg:grid-cols-4;
   }
 
+  .card-grid-3 {
+    @apply grid-cols-1 sm:grid-cols-3;
+  }
+
   .card-grid-2 {
     @apply grid-cols-1 lg:grid-cols-2;
   }
@@ -389,6 +393,10 @@ textarea:focus-visible {
   }
 
   .type-toggle button.active-reimbursement-in {
+    @apply border-primary bg-blue-50 text-primary;
+  }
+
+  .type-toggle button.active-transfer {
     @apply border-primary bg-blue-50 text-primary;
   }
 
