@@ -185,6 +185,9 @@ export interface LedgerSummary {
   period: { year: number; month: number };
   total_income: string;
   total_expense: string;
+  reimbursement_out_total: string;
+  reimbursement_in_total: string;
+  net_expense: string;
   net_cashflow: string;
   by_category: {
     category_id: number;

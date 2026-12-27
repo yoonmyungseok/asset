@@ -261,9 +261,102 @@ describe("API integration", () => {
       await apiClient.get(
         `/api/v1/ledger-transactions/summary?year=${year}&month=${month}&group_by=category`,
       )
-    ).json<{ total_income: string; total_expense: string }>();
+    ).json<{
+      total_income: string;
+      total_expense: string;
+      reimbursement_out_total: string;
+      reimbursement_in_total: string;
+      net_expense: string;
+    }>();
     expect(Number(summary.total_income)).toBe(0);
     expect(Number(summary.total_expense)).toBe(0);
+    expect(Number(summary.reimbursement_out_total)).toBe(50000);
+    expect(Number(summary.reimbursement_in_total)).toBe(50000);
+    expect(Number(summary.net_expense)).toBe(0);
+  });
+
+  it("test_summary_net_expense_handles_mixed_reimbursement", async () => {
+    const checkingTypeId = await getAccountTypeId("CHECKING");
+    const expenseCategoryId = await getCategoryId("외식", "식비");
+    const cardPaymentId = await getPaymentMethodId("카드");
+
+    const accountRes = await apiClient.post("/api/v1/accounts", {
+      json: {
+        account_type_id: checkingTypeId,
+        name: "정산 혼재 계좌",
+        cash_balance: 200000,
+      },
+    });
+    const { id: accountId } = await accountRes.json<{ id: number }>();
+
+    const cardRes = await apiClient.post("/api/v1/cards", {
+      json: {
+        name: "정산 테스트 신용카드",
+        card_type: "credit",
+        settlement_account_id: accountId,
+      },
+    });
+    expect(cardRes.status).toBe(201);
+    const { id: cardId } = await cardRes.json<{ id: number }>();
+
+    // 패턴 B: 카드 결제 100,000원
+    const expenseRes = await apiClient.post("/api/v1/ledger-transactions", {
+      json: {
+        transaction_date: today,
+        type: "expense",
+        amount: 100000,
+        category_id: expenseCategoryId,
+        payment_method_id: cardPaymentId,
+        card_id: cardId,
+        merchant: "더치페이 저녁식사",
+      },
+    });
+    expect(expenseRes.status).toBe(201);
+
+    // 패턴 A: 왕복 대납 출금 50,000원 + 정산 입금(왕복 50,000 + 더치페이 30,000 = 80,000원)
+    const outRes = await apiClient.post("/api/v1/ledger-transactions", {
+      json: {
+        transaction_date: today,
+        type: "reimbursement_out",
+        amount: 50000,
+        account_id: accountId,
+        merchant: "팀 회의비 대납",
+      },
+    });
+    expect(outRes.status).toBe(201);
+
+    const inRes = await apiClient.post("/api/v1/ledger-transactions", {
+      json: {
+        transaction_date: today,
+        type: "reimbursement_in",
+        amount: 80000,
+        account_id: accountId,
+        merchant: "회의비+더치페이 정산",
+      },
+    });
+    expect(inRes.status).toBe(201);
+
+    const summary = await (
+      await apiClient.get(
+        `/api/v1/ledger-transactions/summary?year=${year}&month=${month}&group_by=category`,
+      )
+    ).json<{
+      total_income: string;
+      total_expense: string;
+      reimbursement_out_total: string;
+      reimbursement_in_total: string;
+      net_expense: string;
+      by_card: { card_id: number; amount: string }[];
+    }>();
+
+    expect(Number(summary.total_income)).toBe(0);
+    // total_expense와 by_card는 결제 총액 기준 유지
+    expect(Number(summary.total_expense)).toBe(100000);
+    expect(summary.by_card.find((row) => row.card_id === cardId)?.amount).toBe("100000");
+    // 반환예정 50,000원을 먼저 상계한 잔여 30,000원만 실소비에서 차감
+    expect(Number(summary.reimbursement_out_total)).toBe(50000);
+    expect(Number(summary.reimbursement_in_total)).toBe(80000);
+    expect(Number(summary.net_expense)).toBe(70000);
   });
 
   it("test_checking_account_investment_tx_policy", async () => {

@@ -12,7 +12,10 @@ import {
   monthSqliteDateBounds,
 } from "@/lib/sqlite-date-filter";
 import { toDecimal } from "@/lib/decimal";
-import { getCashflowMonthComparison } from "@/lib/services/ledger-comparison";
+import {
+  aggregateMonthExpenseBreakdown,
+  getCashflowMonthComparison,
+} from "@/lib/services/ledger-comparison";
 import { getCategoryDescendantIds } from "@/lib/services/core";
 
 export async function GET(request: NextRequest) {
@@ -27,13 +30,10 @@ export async function GET(request: NextRequest) {
       where: await applySqliteDateRange({ type: "income" }, "ledger_transactions", from, to),
       _sum: { amount: true },
     });
-    const expenseAgg = await prisma.ledgerTransaction.aggregate({
-      where: await applySqliteDateRange({ type: "expense" }, "ledger_transactions", from, to),
-      _sum: { amount: true },
-    });
+    const expenseBreakdown = await aggregateMonthExpenseBreakdown(prisma, year, month);
 
     const incomeTotal = toDecimal(incomeAgg._sum.amount);
-    const expenseTotal = toDecimal(expenseAgg._sum.amount);
+    const expenseTotal = expenseBreakdown.gross_expense;
 
     const byCategory = [];
     if (groupBy === "category") {
@@ -128,6 +128,9 @@ export async function GET(request: NextRequest) {
       period: { year, month },
       total_income: incomeTotal,
       total_expense: expenseTotal,
+      reimbursement_out_total: expenseBreakdown.reimbursement_out_total,
+      reimbursement_in_total: expenseBreakdown.reimbursement_in_total,
+      net_expense: expenseBreakdown.net_expense,
       net_cashflow: incomeTotal.minus(expenseTotal),
       by_category: byCategory,
       by_card: byCard,

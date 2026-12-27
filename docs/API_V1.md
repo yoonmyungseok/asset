@@ -60,6 +60,9 @@
 | PATCH, DELETE | `/api/v1/ledger-transactions/[transactionId]` |
 | GET | `/api/v1/ledger-transactions/summary` |
 
+`GET /api/v1/ledger-transactions/summary?year=&month=&group_by=category`는 기존 결제 총액(`total_expense`, `by_category`, `by_card`)을 유지하고, 정산(반환) 거래 분리 집계 필드 `reimbursement_out_total`, `reimbursement_in_total`, `net_expense`를 함께 반환한다.
+실소비는 `net_expense = max(0, total_expense - max(0, reimbursement_in_total - reimbursement_out_total))`로 계산한다(같은 달 왕복 대납인 `reimbursement_out`과 `reimbursement_in`을 먼저 상계해 이중 차감을 방지하고 하한을 0원으로 유지). 원거래 연결 FK가 없는 스키마 기준이라 전월 대납분 당월 정산처럼 월 경계를 넘는 경우의 초과분은 내부 서비스(`computeNetExpenseBreakdown`)의 `unapplied_reimbursement_excess`로 분리된다. 연말정산 카드 트래커(`GET /api/v1/tax/card-tracker`)는 기존과 동일하게 결제 총액(`type=expense`) 기준이며 `reimbursement_in`을 차감하지 않는다.
+
 ## Categories, tags, payment methods
 
 | Method | Path |

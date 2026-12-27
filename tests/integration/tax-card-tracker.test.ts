@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
+import { GET as getSummary } from "@/app/api/v1/ledger-transactions/summary/route";
 import { GET as getTracker } from "@/app/api/v1/tax/card-tracker/route";
 import { PUT as updateProfile } from "@/app/api/v1/tax/profile/route";
 import { prisma } from "@/lib/db";
@@ -602,5 +603,72 @@ describe("tax card tracker API", () => {
     const body2 = (await res2.json()) as { base_limit: number; expected_deduction: string };
     expect(body2.base_limit).toBe(4_000_000);
     expect(Number(body2.expected_deduction)).toBeLessThanOrEqual(4_000_000 + 2_000_000);
+  });
+
+  it("정산 입금(reimbursement_in)은 분석 실소비에서만 차감되고 카드공제는 결제 총액 기준을 유지한다", async () => {
+    await runTaxCardSeed(prisma);
+
+    const food = await findOrCreateCategory("외식");
+    const reimbursementInCat = await prisma.category.create({
+      data: { name: "반환입금", type: "income", is_system: true, sort_order: 998, is_active: true },
+    });
+    const payMethod = await prisma.paymentMethod.upsert({
+      where: { name: "카드" },
+      update: {},
+      create: { name: "카드" },
+    });
+    const credit = await prisma.card.create({
+      data: { name: "테스트신용", card_type: "credit" },
+    });
+
+    await prisma.ledgerTransaction.create({
+      data: {
+        transaction_date: new Date(`${YEAR}-03-10T00:00:00.000Z`),
+        type: "expense",
+        amount: 100_000,
+        category_id: food.id,
+        payment_method_id: payMethod.id,
+        card_id: credit.id,
+      },
+    });
+    await prisma.ledgerTransaction.create({
+      data: {
+        transaction_date: new Date(`${YEAR}-03-12T00:00:00.000Z`),
+        type: "reimbursement_in",
+        amount: 40_000,
+        category_id: reimbursementInCat.id,
+      },
+    });
+
+    const summaryRes = await getSummary(
+      new NextRequest(
+        `http://localhost:4000/api/v1/ledger-transactions/summary?year=${YEAR}&month=3&group_by=category`,
+      ),
+    );
+    expect(summaryRes.status).toBe(200);
+    const summary = (await summaryRes.json()) as {
+      total_expense: string;
+      reimbursement_out_total: string;
+      reimbursement_in_total: string;
+      net_expense: string;
+      by_card: { card_id: number; amount: string }[];
+    };
+    expect(Number(summary.total_expense)).toBe(100_000);
+    expect(Number(summary.reimbursement_out_total)).toBe(0);
+    expect(Number(summary.reimbursement_in_total)).toBe(40_000);
+    expect(Number(summary.net_expense)).toBe(60_000);
+    expect(summary.by_card.find((row) => row.card_id === credit.id)?.amount).toBe("100000");
+
+    const trackerRes = await getTracker(
+      new NextRequest(`http://localhost:4000/api/v1/tax/card-tracker?year=${YEAR}`),
+    );
+    expect(trackerRes.status).toBe(200);
+    const tracker = (await trackerRes.json()) as {
+      eligible_total: string;
+      by_code: { code: string; amount: string }[];
+    };
+    // 연말정산 공제 대상액은 정산 입금 차감 전 결제 총액(100,000원)을 그대로 유지한다.
+    expect(Number(tracker.eligible_total)).toBe(100_000);
+    expect(tracker.by_code.find((row) => row.code === "CREDIT")?.amount).toBe("100000");
   });
 });
