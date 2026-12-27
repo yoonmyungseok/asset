@@ -26,8 +26,17 @@ export default function LedgerAnalysisPage() {
   }, [year, month]);
 
   useEffect(() => {
-    setLoading(true);
-    loadData();
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연하고,
+    // 의존성이 바뀌거나 언마운트되면 예약된 호출을 취소한다.
+    let cancelled = false;
+    void Promise.resolve().then(async () => {
+      if (cancelled) return;
+      setLoading(true);
+      await loadData();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   const handleRefresh = async () => {

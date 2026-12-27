@@ -23,10 +23,10 @@ export default function Modal({
   maxWidthClass = 'max-w-[480px]',
 }: ModalProps) {
   const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
+  // 포털 마운트 여부는 렌더 단계에서 확정한다(effect 동기 setState 금지 규칙).
+  if (!mounted) {
     setMounted(true);
-  }, []);
+  }
 
   useEffect(() => {
     if (!open) return;

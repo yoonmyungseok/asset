@@ -3,7 +3,16 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import type { Account, Card, CategoryTree, LedgerTransaction, PaymentMethod } from '@/types/api';
-import { CARD_TYPES, type LedgerFormType, formatMoney, todayISO } from '@/lib/utils/format';
+import { CARD_TYPES, type LedgerFormType, todayISO } from '@/lib/utils/format';
+import {
+  TAX_DEDUCTION_TAGS,
+  extractTaxDeductionTags,
+  getHighlightedTaxDeductionTag,
+  mergeTaxDeductionTags,
+  shouldShowNonEligiblePaymentHint,
+  toggleTaxDeductionTag,
+  type TaxDeductionTagName,
+} from '@/lib/utils/tax-deduction-tags';
 import Modal from '@/components/common/Modal';
 
 interface Props {
@@ -48,6 +57,8 @@ function resetForm(
     setMerchant: (v: string) => void;
     setMemo: (v: string) => void;
     setIsFixed: (v: boolean) => void;
+    setInitialTags: (v: string[]) => void;
+    setSelectedTaxTags: (v: TaxDeductionTagName[]) => void;
   },
   defaultDate: string,
 ) {
@@ -63,6 +74,8 @@ function resetForm(
   setters.setMerchant('');
   setters.setMemo('');
   setters.setIsFixed(false);
+  setters.setInitialTags([]);
+  setters.setSelectedTaxTags([]);
 }
 
 function isReimbursementType(type: LedgerFormType | LedgerTransaction['type']) {
@@ -109,6 +122,8 @@ export default function TransactionFormModal({
   const [merchant, setMerchant] = useState('');
   const [memo, setMemo] = useState('');
   const [isFixed, setIsFixed] = useState(false);
+  const [initialTags, setInitialTags] = useState<string[]>([]);
+  const [selectedTaxTags, setSelectedTaxTags] = useState<TaxDeductionTagName[]>([]);
   const [categories, setCategories] = useState<CategoryTree[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
@@ -145,6 +160,8 @@ export default function TransactionFormModal({
         setMerchant,
         setMemo,
         setIsFixed,
+        setInitialTags,
+        setSelectedTaxTags,
       };
 
       if (transaction) {
@@ -159,6 +176,9 @@ export default function TransactionFormModal({
         setMerchant(transaction.merchant ?? '');
         setMemo(transaction.memo ?? '');
         setIsFixed(transaction.is_fixed);
+        const existingTags = transaction.tags ?? [];
+        setInitialTags(existingTags);
+        setSelectedTaxTags(extractTaxDeductionTags(existingTags));
         setPaymentMethodId(transaction.payment_method?.id ?? '');
         setCardId(transaction.card?.id ?? '');
         setFromAccountId(transaction.account_id ?? '');
@@ -204,10 +224,37 @@ export default function TransactionFormModal({
   const isCardPayment = type === 'expense' && selectedPaymentMethod?.name === '카드';
   const isBankTransfer = type === 'expense' && selectedPaymentMethod?.name === '계좌이체';
   const isInternalTransfer = isBankTransfer && transferMode === 'internal';
+  const isTaxTagEligibleForm = type === 'expense' && !isInternalTransfer;
   const needsCategory = !isInternalTransfer && !isReimbursement;
   const showCategory = needsCategory;
   const needsDepositAccount = type === 'income' || type === 'reimbursement_in';
   const needsWithdrawAccount = isBankTransfer || type === 'reimbursement_out';
+
+  // 선택된 카테고리의 부모/자식 경로로 강조할 연말정산 공제 태그를 결정한다.
+  let selectedCategoryParentName: string | null = null;
+  let selectedCategoryName: string | null = null;
+  if (categoryId !== '') {
+    for (const parent of filteredCategories) {
+      const child = parent.children.find((c) => c.id === categoryId);
+      if (child) {
+        selectedCategoryParentName = parent.name;
+        selectedCategoryName = child.name;
+        break;
+      }
+    }
+  }
+  const highlightedTaxTag = isTaxTagEligibleForm
+    ? getHighlightedTaxDeductionTag(selectedCategoryParentName, selectedCategoryName)
+    : null;
+  const highlightedTaxMeta = highlightedTaxTag
+    ? TAX_DEDUCTION_TAGS.find((item) => item.tag === highlightedTaxTag) ?? null
+    : null;
+  const secondaryTaxMeta = highlightedTaxTag
+    ? TAX_DEDUCTION_TAGS.find((item) => item.tag !== highlightedTaxTag) ?? null
+    : null;
+  const showPaymentHint =
+    isTaxTagEligibleForm &&
+    shouldShowNonEligiblePaymentHint(selectedTaxTags, selectedPaymentMethod?.name);
 
   const switchType = (nextType: LedgerFormType) => {
     setType(nextType);
@@ -217,6 +264,11 @@ export default function TransactionFormModal({
     setToAccountId('');
     setPaymentMethodId('');
     setTransferMode('external');
+    setSelectedTaxTags([]);
+  };
+
+  const handleToggleTaxTag = (tag: TaxDeductionTagName) => {
+    setSelectedTaxTags((prev) => toggleTaxDeductionTag(prev, tag));
   };
 
   const handleAddQuickAmount = (increment: number) => {
@@ -242,6 +294,11 @@ export default function TransactionFormModal({
       merchant: merchant.trim() || null,
       memo: memo.trim() || null,
       is_fixed: isReimbursement || isInternalTransfer ? false : isFixed,
+      // 기존 일반 태그는 보존하고 연말정산 공제 태그만 현재 선택값으로 동기화한다.
+      tag_names: mergeTaxDeductionTags(
+        initialTags,
+        isTaxTagEligibleForm ? selectedTaxTags : [],
+      ),
     };
   };
 
@@ -532,6 +589,125 @@ export default function TransactionFormModal({
                 ▼
               </div>
             </div>
+          </div>
+        )}
+
+        {/* 연말정산 공제 태그 (지출·비내부이체 전용, 장보기/문화 선택 시 문맥 강조) */}
+        {isTaxTagEligibleForm && (
+          <div className="space-y-2">
+            {highlightedTaxMeta ? (
+              <div
+                className={`rounded-2xl border p-3 transition-colors ${
+                  highlightedTaxMeta.tag === '전통시장'
+                    ? 'border-amber-500/35 bg-amber-950/15'
+                    : 'border-violet-500/35 bg-violet-950/15'
+                }`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-gray-200">연말정산 공제 태그 (선택)</span>
+                  {secondaryTaxMeta && (
+                    <button
+                      type="button"
+                      aria-pressed={selectedTaxTags.includes(secondaryTaxMeta.tag)}
+                      onClick={() => handleToggleTaxTag(secondaryTaxMeta.tag)}
+                      className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all active:scale-95 touch-manipulation ${
+                        selectedTaxTags.includes(secondaryTaxMeta.tag)
+                          ? secondaryTaxMeta.tag === '전통시장'
+                            ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                            : 'border-violet-400/60 bg-violet-500/20 text-violet-200'
+                          : 'border-[#2f3340] bg-[#16181f] text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      <span>{secondaryTaxMeta.icon}</span>
+                      <span>{secondaryTaxMeta.label}</span>
+                      <span className="opacity-75">{secondaryTaxMeta.ratePercent}%</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  aria-pressed={selectedTaxTags.includes(highlightedTaxMeta.tag)}
+                  onClick={() => handleToggleTaxTag(highlightedTaxMeta.tag)}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
+                    selectedTaxTags.includes(highlightedTaxMeta.tag)
+                      ? highlightedTaxMeta.tag === '전통시장'
+                        ? 'border-amber-400/70 bg-amber-500/20 text-amber-100 shadow-sm'
+                        : 'border-violet-400/70 bg-violet-500/20 text-violet-100 shadow-sm'
+                      : 'border-[#323644] bg-[#13151a] text-gray-200 hover:border-gray-500'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="text-lg shrink-0">{highlightedTaxMeta.icon}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-sm font-bold">
+                        <span>{highlightedTaxMeta.label}</span>
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                            highlightedTaxMeta.tag === '전통시장'
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : 'bg-violet-500/20 text-violet-300'
+                          }`}
+                        >
+                          {highlightedTaxMeta.ratePercent}%
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-gray-400">{highlightedTaxMeta.guide}</p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+                      selectedTaxTags.includes(highlightedTaxMeta.tag)
+                        ? highlightedTaxMeta.tag === '전통시장'
+                          ? 'border-amber-300/60 bg-amber-400/25 text-amber-100'
+                          : 'border-violet-300/60 bg-violet-400/25 text-violet-100'
+                        : 'border-[#363b4a] bg-[#1d2028] text-gray-400'
+                    }`}
+                  >
+                    {selectedTaxTags.includes(highlightedTaxMeta.tag) ? '선택됨' : '선택'}
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#232630] bg-[#15171d] px-3 py-2">
+                <span className="text-[11px] font-semibold text-gray-400">연말정산 공제 태그</span>
+                <div className="flex items-center gap-1.5">
+                  {TAX_DEDUCTION_TAGS.map((item) => {
+                    const active = selectedTaxTags.includes(item.tag);
+                    return (
+                      <button
+                        key={item.tag}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleToggleTaxTag(item.tag)}
+                        className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all active:scale-95 touch-manipulation ${
+                          active
+                            ? item.tag === '전통시장'
+                              ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                              : 'border-violet-400/60 bg-violet-500/20 text-violet-200'
+                            : 'border-[#2b2f3b] bg-[#1c1f27] text-gray-400 hover:text-gray-200'
+                        }`}
+                      >
+                        <span>{item.icon}</span>
+                        <span>{item.label}</span>
+                        <span className="text-[10px] opacity-75">{item.ratePercent}%</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {showPaymentHint && (
+              <p className="px-1 text-[11px] text-amber-300/90">
+                카드 또는 현금(현금영수증) 결제일 때 연말정산에 반영됩니다.
+              </p>
+            )}
+            {selectedTaxTags.length > 1 && (
+              <p className="px-1 text-[11px] text-gray-400">
+                두 공제 태그가 함께 선택되면 집계 시 한 유형만 적용됩니다.
+              </p>
+            )}
           </div>
         )}
 

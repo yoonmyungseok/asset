@@ -186,9 +186,9 @@ async function loadRouteModule(importPath: string): Promise<Record<string, Route
     return cached;
   }
 
-  const module = await import(importPath);
-  routeModuleCache.set(importPath, module);
-  return module;
+  const routeModule = await import(importPath);
+  routeModuleCache.set(importPath, routeModule);
+  return routeModule;
 }
 
 async function resolveRoute(
@@ -203,8 +203,8 @@ async function resolveRoute(
       continue;
     }
 
-    const module = await loadRouteModule(route.importPath);
-    const handler = module[method];
+    const routeModule = await loadRouteModule(route.importPath);
+    const handler = routeModule[method];
     if (!handler) {
       throw new Error(`Method ${method} not supported for ${pathname}`);
     }

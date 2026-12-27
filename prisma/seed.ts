@@ -83,16 +83,44 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
   }
 
   // EXCLUDED는 priority와 무관하게 항상 우선한다(집계 서비스 규칙).
-  // 보험·월세·통신기기할부 제외분은 확정 후 분류하므로 시드하지 않는다.
+  // 통신비 기기할부 제외분만 확정 후 분류 대상으로 남기고, 나머지 제외 카테고리는
+  // docs/TAX_DEDUCTION_MAPPING_DRAFT.md 초안에 따라 시드한다.
+  //
+  // `category`(잎 이름) 행은 이미 시드된 DB와의 하위 호환용으로 유지한다.
+  // 집계는 `category_path`(전체 경로, `부모/잎`)를 더 높은 priority로 먼저
+  // 매칭하므로, 잎 이름이 중복되는 기타·식비·문화도 경로로 구분된다.
   const mappings = [
     { source_kind: "card_type", source_value: "credit", deduction_code: "CREDIT", priority: 10, reason: "기본 매핑" },
     { source_kind: "card_type", source_value: "debit", deduction_code: "DEBIT_CASH", priority: 10, reason: "기본 매핑" },
     { source_kind: "payment_method", source_value: "현금", deduction_code: "DEBIT_CASH", priority: 20, reason: "현금영수증 전제" },
     { source_kind: "category", source_value: "대중교통", deduction_code: "TRANSIT", priority: 30, reason: "CATEGORY_SEEDS 교통/대중교통" },
+    { source_kind: "category", source_value: "따릉이", deduction_code: "TRANSIT", priority: 30, reason: "공공자전거 대중교통 가정" },
+    { source_kind: "category_path", source_value: "교통/대중교통", deduction_code: "TRANSIT", priority: 40, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "교통/따릉이", deduction_code: "TRANSIT", priority: 40, reason: "전체 경로 기준" },
     { source_kind: "tag", source_value: "도서공연", deduction_code: "BOOK_PERF", priority: 30, reason: "수동 태그 필요" },
     { source_kind: "tag", source_value: "전통시장", deduction_code: "MARKET", priority: 30, reason: "수동 태그 필요" },
     { source_kind: "category", source_value: "관리비", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
     { source_kind: "category", source_value: "공과금", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "월세", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "보험", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "카드대금", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "로또", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "김포페이충전", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "반환예정", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "지방세", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "세금", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "코인", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category_path", source_value: "주거/월세", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "주거/관리비", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "주거/공과금", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "생활/보험", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "생활/카드대금", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "생활/로또", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "생활/김포페이충전", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "반환예정", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "기타/지방세", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "기타/세금", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
+    { source_kind: "category_path", source_value: "투자/코인", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
     { source_kind: "transaction_type", source_value: "transfer", deduction_code: "EXCLUDED", priority: 100, reason: "지출이 아닌 이동" },
   ] as const;
 

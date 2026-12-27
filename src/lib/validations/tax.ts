@@ -26,6 +26,7 @@ export const taxTrackerResponseSchema = z.object({
   threshold: decimalSchema,
   eligible_total: decimalSchema,
   unmapped_total: decimalSchema,
+  unmapped_count: z.number().int().min(0),
   over_threshold: decimalSchema,
   progress_rate: decimalSchema,
   base_limit: z.number().int().nullable(),

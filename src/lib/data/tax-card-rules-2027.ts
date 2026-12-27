@@ -107,10 +107,11 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
     note: "가정치. 항목별 세분 한도는 확정안 확인 후 분리한다.",
   },
   exclusions: [
-    "세금·공과금(주거/관리비·공과금)",
-    "보험료(생활/의료와 분리 필요 — 확정 후 분류)",
+    "세금·공과금(주거/관리비·공과금, 기타/지방세·세금)",
+    "보험료(생활/보험)",
     "월세(별도 월세액 공제와 중복 불가 가정)",
     "내부이체·카드대금 정산(지출이 아닌 이동)",
+    "로또·김포페이충전·반환예정·투자/코인(공제 대상 아님)",
     "통신비 중 기기할부금 등 공제 제외분(확정 후 분류)",
   ],
   defaultMappings: [
@@ -118,14 +119,16 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
     { source: "Card.card_type = debit", deductionCode: "DEBIT_CASH", reason: "기본 매핑" },
     { source: "PaymentMethod = 현금", deductionCode: "DEBIT_CASH", reason: "현금영수증 전제, 미발급분은 제외 처리" },
     { source: "Category = 교통/대중교통", deductionCode: "TRANSIT", reason: "CATEGORY_SEEDS와 일치" },
+    { source: "Category = 교통/따릉이", deductionCode: "TRANSIT", reason: "공공자전거 대중교통 가정" },
     { source: "Category = 문화 + 태그 도서공연", deductionCode: "BOOK_PERF", reason: "수동 태그 필요" },
     { source: "태그 전통시장", deductionCode: "MARKET", reason: "수동 태그 필요" },
-    { source: "Category = 주거/관리비·공과금, 생활/카드대금, type = transfer", deductionCode: "EXCLUDED", reason: "지출이 아닌 이동 또는 제외 항목" },
+    { source: "Category = 주거/월세·관리비·공과금, 생활/보험·카드대금·로또·김포페이충전, 반환예정, 기타/지방세·세금, 투자/코인, type = transfer", deductionCode: "EXCLUDED", reason: "지출이 아닌 이동 또는 제외 항목" },
   ],
   todos: [
     "국세청 2027년 귀속 공제율·한도 확정 후 rates/baseLimits/extraLimit 교체",
     "BOOK_PERF 총급여 조건(7,000만원 이하) 유지 여부 확인",
-    "제외 카테고리 최종 확정(보험·통신비·월세 처리)",
+    "따릉이 대중교통 포함, 로또 제외 여부 최종 확정",
+    "통신비 기기할부 제외분 확정 후 분류",
   ],
 };
 

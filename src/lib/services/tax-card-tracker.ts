@@ -25,12 +25,112 @@ export interface TaxMonthly {
   eligible: Decimal;
 }
 
+export interface TaxCategoryRef {
+  name: string;
+  parent?: { name: string } | null;
+}
+
+/**
+ * 카테고리 전체 경로 키. 2단계까지만 지원하므로 `부모/잎` 또는 부모가 없으면 잎
+ * 이름 그대로다. 잎 이름이 중복되는 `기타`·`식비`·`문화`를 구분하기 위해
+ * 집계 매칭은 이 키(`category_path`)를 우선으로 사용한다.
+ */
+export function buildCategoryPathKey(category: TaxCategoryRef): string {
+  if (category.parent?.name) {
+    return `${category.parent.name}/${category.name}`;
+  }
+  return category.name;
+}
+
+export interface TaxMappingMatchInput {
+  type: string;
+  category: TaxCategoryRef;
+  payment_method?: { name: string } | null;
+  card?: { card_type: string } | null;
+  tags: ReadonlyArray<{ tag: { name: string } }>;
+}
+
+export interface TaxMappingRule {
+  source_kind: string;
+  source_value: string;
+  deduction_code: string;
+  priority: number;
+}
+
+/**
+ * `category_path`(부모/잎) 매핑이 관리하는 잎 이름 집합을 구한다.
+ * 같은 잎 이름이 다른 부모 아래에 존재할 때 하위 호환용 `category` 잎 매핑이
+ * 잘못 전파되지 않도록 차단하는 데 사용한다.
+ */
+export function collectPathGovernedLeaves(
+  mappings: ReadonlyArray<TaxMappingRule>,
+): Set<string> {
+  const leaves = new Set<string>();
+  for (const mapping of mappings) {
+    if (
+      mapping.source_kind === "category_path" &&
+      mapping.source_value.includes("/")
+    ) {
+      const slashIndex = mapping.source_value.lastIndexOf("/");
+      leaves.add(mapping.source_value.slice(slashIndex + 1));
+    }
+  }
+  return leaves;
+}
+
+/**
+ * 단일 거래의 공제 코드를 우선순위에 따라 판정한다.
+ * - `EXCLUDED`가 하나라도 매칭되면 항상 제외한다.
+ * - 부모가 있는 카테고리는 해당 잎 이름이 `category_path` 규칙으로 관리 중이면
+ *   모호한 `category` 잎 fallback 매칭을 적용하지 않는다.
+ * - 어떤 규칙도 매칭되지 않으면 `null`(미분류)을 반환한다.
+ */
+export function resolveTransactionDeductionCode(
+  tx: TaxMappingMatchInput,
+  mappings: ReadonlyArray<TaxMappingRule>,
+  pathGovernedLeaves: ReadonlySet<string> = collectPathGovernedLeaves(mappings),
+): string | null {
+  const keys: Array<[string, string]> = [
+    ["transaction_type", tx.type],
+    ["category_path", buildCategoryPathKey(tx.category)],
+  ];
+  const canUseLeafFallback =
+    !tx.category.parent?.name || !pathGovernedLeaves.has(tx.category.name);
+  if (canUseLeafFallback) {
+    keys.push(["category", tx.category.name]);
+  }
+  if (tx.payment_method) {
+    keys.push(["payment_method", tx.payment_method.name]);
+  }
+  if (tx.card) {
+    keys.push(["card_type", tx.card.card_type]);
+  }
+  for (const tag of tx.tags) {
+    keys.push(["tag", tag.tag.name]);
+  }
+
+  const matched = mappings
+    .filter((mapping) =>
+      keys.some(
+        ([kind, value]) =>
+          mapping.source_kind === kind && mapping.source_value === value,
+      ),
+    )
+    .sort((a, b) => b.priority - a.priority);
+
+  if (matched.some((mapping) => mapping.deduction_code === "EXCLUDED")) {
+    return "EXCLUDED";
+  }
+  return matched[0]?.deduction_code ?? null;
+}
+
 export interface TaxCardTrackerResult {
   year: number;
   total_salary: number | null;
   threshold: Decimal;
   eligible_total: Decimal;
   unmapped_total: Decimal;
+  unmapped_count: number;
   over_threshold: Decimal;
   progress_rate: Decimal;
   base_limit: number | null;
@@ -99,7 +199,7 @@ export async function getTaxCardTracker(
       to,
     ),
     include: {
-      category: true,
+      category: { include: { parent: true } },
       payment_method: true,
       card: true,
       tags: { include: { tag: true } },
@@ -108,41 +208,24 @@ export async function getTaxCardTracker(
 
   const amountByCode = new Map<string, Decimal>();
   let unmappedTotal = new Decimal(0);
+  let unmappedCount = 0;
   const monthlyEligible = Array.from({ length: 12 }, () => new Decimal(0));
+  const pathGovernedLeaves = collectPathGovernedLeaves(mappings);
 
   for (const tx of transactions) {
-    const keys: Array<[string, string]> = [
-      ["transaction_type", tx.type],
-      ["category", tx.category.name],
-    ];
-    if (tx.payment_method) {
-      keys.push(["payment_method", tx.payment_method.name]);
-    }
-    if (tx.card) {
-      keys.push(["card_type", tx.card.card_type]);
-    }
-    for (const tag of tx.tags) {
-      keys.push(["tag", tag.tag.name]);
-    }
-
-    const matched = mappings.filter((mapping) =>
-      keys.some(
-        ([kind, value]) =>
-          mapping.source_kind === kind && mapping.source_value === value,
-      ),
-    );
-    if (matched.some((mapping) => mapping.deduction_code === "EXCLUDED")) {
+    const code = resolveTransactionDeductionCode(tx, mappings, pathGovernedLeaves);
+    if (code === "EXCLUDED") {
       continue;
     }
-    const best = matched[0];
-    if (!best) {
+    if (code === null) {
       unmappedTotal = unmappedTotal.plus(toDecimal(tx.amount));
+      unmappedCount += 1;
       continue;
     }
     const amount = toDecimal(tx.amount);
     amountByCode.set(
-      best.deduction_code,
-      (amountByCode.get(best.deduction_code) ?? new Decimal(0)).plus(amount),
+      code,
+      (amountByCode.get(code) ?? new Decimal(0)).plus(amount),
     );
     const month = new Date(tx.transaction_date).getUTCMonth();
     monthlyEligible[month] = monthlyEligible[month].plus(amount);
@@ -191,6 +274,7 @@ export async function getTaxCardTracker(
     threshold,
     eligible_total: eligibleTotal,
     unmapped_total: unmappedTotal,
+    unmapped_count: unmappedCount,
     over_threshold: overThreshold,
     progress_rate: progressRate,
     base_limit: baseLimit,

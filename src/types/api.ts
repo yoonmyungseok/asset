@@ -339,6 +339,7 @@ export interface TaxCardTracker {
   threshold: string;
   eligible_total: string;
   unmapped_total: string;
+  unmapped_count: number;
   over_threshold: string;
   progress_rate: string;
   base_limit: number | null;

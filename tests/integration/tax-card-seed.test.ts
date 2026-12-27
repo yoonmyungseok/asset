@@ -6,7 +6,7 @@ import { TAX_CARD_2027_DRAFT } from "@/lib/data/tax-card-rules-2027";
 import { runTaxCardSeed } from "../../prisma/seed";
 
 describe("tax card seed", () => {
-  it("2027년 기준표 1행·공제율 5행·매핑 9행을 멱등하게 시드한다", async () => {
+  it("2027년 기준표 1행·공제율 5행·매핑 32행을 멱등하게 시드한다", async () => {
     await runTaxCardSeed(prisma);
     await runTaxCardSeed(prisma);
 
@@ -32,6 +32,33 @@ describe("tax card seed", () => {
     const mappings = await prisma.taxDeductionMapping.findMany({
       where: { rule_year_id: rule.id },
     });
-    expect(mappings).toHaveLength(9);
+    expect(mappings).toHaveLength(32);
+
+    const bySource = new Map(
+      mappings.map((mapping) => [`${mapping.source_kind}:${mapping.source_value}`, mapping.deduction_code]),
+    );
+    // 초안 반영: 따릉이는 대중교통, 제외 9종은 EXCLUDED
+    expect(bySource.get("category:따릉이")).toBe("TRANSIT");
+    for (const name of ["월세", "보험", "카드대금", "로또", "김포페이충전", "반환예정", "지방세", "세금", "코인"]) {
+      expect(bySource.get(`category:${name}`)).toBe("EXCLUDED");
+    }
+    // 전체 경로 기준 매핑: 잎 이름이 중복돼도 경로로 구분된다
+    expect(bySource.get("category_path:교통/대중교통")).toBe("TRANSIT");
+    expect(bySource.get("category_path:교통/따릉이")).toBe("TRANSIT");
+    for (const path of [
+      "주거/월세",
+      "주거/관리비",
+      "주거/공과금",
+      "생활/보험",
+      "생활/카드대금",
+      "생활/로또",
+      "생활/김포페이충전",
+      "반환예정",
+      "기타/지방세",
+      "기타/세금",
+      "투자/코인",
+    ]) {
+      expect(bySource.get(`category_path:${path}`)).toBe("EXCLUDED");
+    }
   });
 });

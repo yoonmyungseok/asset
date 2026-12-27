@@ -96,6 +96,7 @@
 
 집계: 총급여 × 25% 시작선 초과분을 유형별 금액 비례로 배분해 공제율 적용(단순화 가정).
 수치는 `tax_card_*` 기준표(가정치, `npm run db:seed`로 투입)에서 읽는다.
+`GET /api/v1/tax/card-tracker`는 미분류 지출 건수(`unmapped_count`)와 금액(`unmapped_total`)을 함께 반환하며, 카테고리 매핑은 `category_path`(`부모/잎`)를 우선 사용하고 다른 부모 아래 동명 잎에는 하위 호환용 `category` 잎 매핑이 전파되지 않도록 차단한다.
 
 ## Recurring items
 

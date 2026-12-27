@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import type { TaxCardTracker } from '@/types/api';
 import { formatMoney } from '@/lib/utils/format';
+import { TAX_CARD_2027_DRAFT } from '@/lib/data/tax-card-rules-2027';
+import { TAX_DEDUCTION_TAGS } from '@/lib/utils/tax-deduction-tags';
 
 const DEFAULT_YEAR = 2027;
 
@@ -201,41 +203,99 @@ export default function TaxCardPage() {
 
             <section className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-5">
               <h2 className="text-sm font-semibold text-gray-300">공제 유형별 breakdown</h2>
-              {data.by_code.length === 0 ? (
+              {data.by_code.length === 0 && (
                 <p className="mt-3 text-sm text-gray-500">집계된 공제대상 사용액이 없습니다.</p>
-              ) : (
-                <ul className="mt-3 space-y-3">
-                  {data.by_code.map((row) => {
-                    const max = Math.max(1, Number(data.eligible_total));
-                    const width = Math.min(100, (Number(row.amount) / max) * 100);
-                    return (
-                      <li key={row.code}>
-                        <div className="flex items-baseline justify-between text-sm">
-                          <span className="font-medium text-gray-200">
-                            {row.label}
-                            <span className="ml-2 text-xs text-gray-500">
-                              {(row.rate * 100).toFixed(0)}%
-                            </span>
+              )}
+              <ul className="mt-3 space-y-3">
+                {data.by_code.map((row) => {
+                  const max = Math.max(1, Number(data.eligible_total));
+                  const width = Math.min(100, (Number(row.amount) / max) * 100);
+                  const tagMeta = TAX_DEDUCTION_TAGS.find((item) => item.code === row.code);
+                  const isZeroTagged = Boolean(tagMeta) && Number(row.amount) <= 0;
+                  return (
+                    <li key={row.code}>
+                      <div className="flex items-baseline justify-between text-sm">
+                        <span className="font-medium text-gray-200">
+                          {row.label}
+                          <span className="ml-2 text-xs text-gray-500">
+                            {(row.rate * 100).toFixed(0)}%
                           </span>
-                          <span className="text-gray-300">{formatMoney(row.amount)}</span>
+                        </span>
+                        <span className="text-gray-300">{formatMoney(row.amount)}</span>
+                      </div>
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#121316]">
+                        <div className="h-full rounded-full bg-indigo-500" style={{ width: `${width}%` }} />
+                      </div>
+                      {isZeroTagged && tagMeta ? (
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[#343846] bg-[#14161c] px-2.5 py-1.5 text-xs text-gray-400">
+                          <span>{tagMeta.zeroHint}</span>
+                          <Link
+                            href="/ledger"
+                            className="shrink-0 font-semibold text-blue-400 hover:text-blue-300"
+                          >
+                            가계부에서 태그 달기 →
+                          </Link>
                         </div>
-                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#121316]">
-                          <div className="h-full rounded-full bg-indigo-500" style={{ width: `${width}%` }} />
-                        </div>
+                      ) : (
                         <div className="mt-0.5 text-right text-xs text-gray-500">
                           공제 {formatMoney(row.deduction)}
                         </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {Number(data.unmapped_total) > 0 && (
-                <p className="mt-3 text-xs text-gray-500">
-                  매핑되지 않은 지출 {formatMoney(data.unmapped_total)}은 집계에서 빠집니다.
-                  태그·카테고리 매핑을 확인하세요.
-                </p>
-              )}
+                      )}
+                    </li>
+                  );
+                })}
+                {/* 수동 태그가 필요한 전통시장·도서공연이 집계에 없으면 0원 안내 행으로 표시한다. */}
+                {TAX_DEDUCTION_TAGS.filter(
+                  (meta) => !data.by_code.some((row) => row.code === meta.code),
+                ).map((meta) => {
+                  const draftRate = TAX_CARD_2027_DRAFT.rates.find((r) => r.code === meta.code);
+                  const label = draftRate?.label ?? meta.label;
+                  const ratePercent = draftRate ? (draftRate.rate * 100).toFixed(0) : String(meta.ratePercent);
+                  return (
+                    <li key={meta.code}>
+                      <div className="flex items-baseline justify-between text-sm">
+                        <span className="font-medium text-gray-400">
+                          {label}
+                          <span className="ml-2 text-xs text-gray-500">{ratePercent}%</span>
+                        </span>
+                        <span className="text-gray-500">0원</span>
+                      </div>
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#121316]" />
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[#343846] bg-[#14161c] px-2.5 py-1.5 text-xs text-gray-400">
+                        <span>{meta.zeroHint}</span>
+                        <Link
+                          href="/ledger"
+                          className="shrink-0 font-semibold text-blue-400 hover:text-blue-300"
+                        >
+                          가계부에서 태그 달기 →
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div
+                className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                  data.unmapped_count > 0
+                    ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+                    : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                }`}
+              >
+                <span>
+                  미분류 지출 <strong>{data.unmapped_count}건</strong> ({formatMoney(data.unmapped_total)})
+                  {data.unmapped_count > 0
+                    ? ' — 집계에서 제외됩니다. 목표는 0건입니다.'
+                    : ' — 목표 0건 달성'}
+                </span>
+                {data.unmapped_count > 0 && (
+                  <Link
+                    href="/ledger"
+                    className="shrink-0 font-semibold text-amber-300 underline-offset-2 hover:underline"
+                  >
+                    가계부에서 확인 →
+                  </Link>
+                )}
+              </div>
             </section>
 
             <section className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-5">

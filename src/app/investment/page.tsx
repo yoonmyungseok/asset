@@ -51,7 +51,10 @@ export default function InvestmentPage() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연한다.
+    void Promise.resolve().then(() => load());
+  }, []);
 
   const filtered = filter === 'all' ? accounts : accounts.filter((a) => a.account_type?.category === filter);
 

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api/client';
 import LedgerCalendar from '@/components/ledger/LedgerCalendar';
 import TransactionFormModal from '@/components/ledger/TransactionFormModal';
@@ -9,6 +9,26 @@ import { useLedgerMonth } from '@/hooks/useLedgerMonth';
 import type { LedgerSummary, LedgerTransaction } from '@/types/api';
 import { formatMoney, monthDateRange, todayISO } from '@/lib/utils/format';
 import { aggregateDailyTotals } from '@/lib/utils/ledger';
+
+function renderTransactionTagBadges(tags: string[]) {
+  if (!tags || tags.length === 0) return null;
+  return tags.map((tag) => {
+    const badgeClass =
+      tag === '전통시장'
+        ? 'border-amber-500/35 bg-amber-500/15 text-amber-300'
+        : tag === '도서공연'
+          ? 'border-violet-500/35 bg-violet-500/15 text-violet-300'
+          : 'border-[#323644] bg-[#252832] text-gray-300';
+    return (
+      <span
+        key={tag}
+        className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-none ${badgeClass}`}
+      >
+        #{tag}
+      </span>
+    );
+  });
+}
 
 type LedgerView = 'list' | 'calendar';
 type FilterType = 'all' | 'expense' | 'income' | 'transfer';
@@ -194,6 +214,12 @@ function getComparisonDiffText(currentExpense: number, prevExpense: number | nul
   }
 }
 
+function getDefaultSelectedDate(year: number, month: number): string | null {
+  const today = todayISO();
+  const [todayYear, todayMonth] = today.split('-').slice(0, 2).map(Number);
+  return todayYear === year && todayMonth === month ? today : null;
+}
+
 export default function LedgerPage() {
   const { year, month, monthQuery, goPrev, goNext } = useLedgerMonth();
   const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
@@ -206,10 +232,12 @@ export default function LedgerPage() {
   const [showSearch, setShowSearch] = useState(false);
   const [filterType, setFilterType] = useState<FilterType>('all');
   const [view, setView] = useState<LedgerView>('list');
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(() =>
+    getDefaultSelectedDate(year, month),
+  );
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const { from_date, to_date } = monthDateRange(year, month);
@@ -234,17 +262,27 @@ export default function LedgerPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    load();
   }, [year, month, search]);
 
   useEffect(() => {
-    const today = todayISO();
-    const [todayYear, todayMonth] = today.split('-').slice(0, 2).map(Number);
-    setSelectedDate(todayYear === year && todayMonth === month ? today : null);
-  }, [year, month]);
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연하고,
+    // 의존성이 바뀌거나 언마운트되면 예약된 호출을 취소한다.
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  // 월이 바뀌면 선택 날짜를 렌더 단계에서 조정한다(초기 마운트는 useState 초기화로 일치).
+  const monthKey = `${year}-${month}`;
+  const [renderedMonthKey, setRenderedMonthKey] = useState(monthKey);
+  if (renderedMonthKey !== monthKey) {
+    setRenderedMonthKey(monthKey);
+    setSelectedDate(getDefaultSelectedDate(year, month));
+  }
 
   const filteredTransactions = useMemo(() => {
     if (filterType === 'all') return transactions;
@@ -597,8 +635,9 @@ export default function LedgerPage() {
                               <div className="truncate text-[15px] font-medium tracking-tight text-white">
                                 {primaryLabel}
                               </div>
-                              <div className="mt-0.5 truncate text-xs text-gray-400">
-                                {secondaryLabel}
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+                                <span className="truncate">{secondaryLabel}</span>
+                                {renderTransactionTagBadges(tx.tags)}
                               </div>
                             </div>
                           </div>
@@ -708,8 +747,9 @@ export default function LedgerPage() {
                               <div className="truncate text-[15px] font-medium tracking-tight text-white">
                                 {primaryLabel}
                               </div>
-                              <div className="mt-0.5 truncate text-xs text-gray-400">
-                                {secondaryLabel}
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+                                <span className="truncate">{secondaryLabel}</span>
+                                {renderTransactionTagBadges(tx.tags)}
                               </div>
                             </div>
                           </div>

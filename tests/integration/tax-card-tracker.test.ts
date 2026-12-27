@@ -145,4 +145,316 @@ describe("tax card tracker API", () => {
     );
     expect(bad.status).toBe(422);
   });
+
+  it("초안 매핑(따릉이·제외 9종)을 집계에 반영한다", async () => {
+    await runTaxCardSeed(prisma);
+
+    const payMethod = await prisma.paymentMethod.upsert({
+      where: { name: "카드" },
+      update: {},
+      create: { name: "카드" },
+    });
+    const credit = await prisma.card.create({
+      data: { name: "테스트신용2", card_type: "credit" },
+    });
+
+    const categoryIds = new Map<string, number>();
+    for (const name of [
+      "외식",
+      "따릉이",
+      "월세",
+      "보험",
+      "카드대금",
+      "로또",
+      "김포페이충전",
+      "반환예정",
+      "지방세",
+      "세금",
+      "코인",
+    ]) {
+      const category = await findOrCreateCategory(name);
+      categoryIds.set(name, category.id);
+    }
+
+    const tx = (date: string, amount: number, categoryName: string) =>
+      prisma.ledgerTransaction.create({
+        data: {
+          transaction_date: new Date(date),
+          type: "expense",
+          amount,
+          category_id: categoryIds.get(categoryName)!,
+          payment_method_id: payMethod.id,
+          card_id: credit.id,
+        },
+      });
+
+    // 대조군 + 따릉이는 집계, 나머지 9종은 신용카드 결제라도 제외
+    await tx(`${YEAR}-03-10T00:00:00.000Z`, 1_000_000, "외식");
+    await tx(`${YEAR}-03-11T00:00:00.000Z`, 500_000, "따릉이");
+    for (const name of [
+      "월세",
+      "보험",
+      "카드대금",
+      "로또",
+      "김포페이충전",
+      "반환예정",
+      "지방세",
+      "세금",
+      "코인",
+    ]) {
+      await tx(`${YEAR}-03-12T00:00:00.000Z`, 100_000, name);
+    }
+
+    await prisma.taxCardRuleYear.update({
+      where: { year: YEAR },
+      data: { total_salary: 50_000_000 },
+    });
+
+    const res = await getTracker(
+      new NextRequest(`http://localhost:4000/api/v1/tax/card-tracker?year=${YEAR}`),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      eligible_total: string;
+      unmapped_total: string;
+      by_code: { code: string; amount: string }[];
+    };
+
+    // 제외 9종(90만원)은 빠지고 외식+따릉이(150만원)만 남는다
+    expect(Number(body.eligible_total)).toBe(1_500_000);
+    expect(Number(body.unmapped_total)).toBe(0);
+
+    const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
+    expect(byCode.get("CREDIT")).toBe(1_000_000);
+    expect(byCode.get("TRANSIT")).toBe(500_000);
+    expect(byCode.has("EXCLUDED")).toBe(false);
+  });
+
+  it("동명 잎 카테고리를 전체 경로로 구분한다", async () => {
+    const rule = await runTaxCardSeed(prisma);
+    // 잎 이름에는 매핑이 없고 경로에만 있는 경우: 경로A/모호만 TRANSIT
+    await prisma.taxDeductionMapping.create({
+      data: {
+        rule_year_id: rule.id,
+        source_kind: "category_path",
+        source_value: "경로A/모호",
+        deduction_code: "TRANSIT",
+        priority: 40,
+        reason: "테스트 경로 분리",
+      },
+    });
+
+    const payMethod = await prisma.paymentMethod.upsert({
+      where: { name: "카드" },
+      update: {},
+      create: { name: "카드" },
+    });
+    const credit = await prisma.card.create({
+      data: { name: "테스트신용3", card_type: "credit" },
+    });
+
+    const parentA = await prisma.category.create({
+      data: { name: "경로A", type: "expense", sort_order: 0, is_active: true },
+    });
+    const parentB = await prisma.category.create({
+      data: { name: "경로B", type: "expense", sort_order: 1, is_active: true },
+    });
+    const childA = await prisma.category.create({
+      data: { name: "모호", type: "expense", parent_id: parentA.id, sort_order: 0, is_active: true },
+    });
+    const childB = await prisma.category.create({
+      data: { name: "모호", type: "expense", parent_id: parentB.id, sort_order: 0, is_active: true },
+    });
+
+    for (const categoryId of [childA.id, childB.id]) {
+      await prisma.ledgerTransaction.create({
+        data: {
+          transaction_date: new Date(`${YEAR}-04-10T00:00:00.000Z`),
+          type: "expense",
+          amount: 1_000_000,
+          category_id: categoryId,
+          payment_method_id: payMethod.id,
+          card_id: credit.id,
+        },
+      });
+    }
+
+    await prisma.taxCardRuleYear.update({
+      where: { year: YEAR },
+      data: { total_salary: 50_000_000 },
+    });
+
+    const res = await getTracker(
+      new NextRequest(`http://localhost:4000/api/v1/tax/card-tracker?year=${YEAR}`),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      eligible_total: string;
+      unmapped_total: string;
+      by_code: { code: string; amount: string }[];
+    };
+
+    // 경로A/모호 100만원은 TRANSIT, 경로B/모호 100만원은 신용카드 기본 매핑
+    expect(Number(body.eligible_total)).toBe(2_000_000);
+    expect(Number(body.unmapped_total)).toBe(0);
+    const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
+    expect(byCode.get("TRANSIT")).toBe(1_000_000);
+    expect(byCode.get("CREDIT")).toBe(1_000_000);
+  });
+
+  it("생활/기타와 용돈/기타를 다르게 판정하고 미분류 건수를 집계한다", async () => {
+    const rule = await runTaxCardSeed(prisma);
+    // 생활/기타만 경로 기준으로 제외한다(잎 이름 '기타' 전체 제외가 아님)
+    await prisma.taxDeductionMapping.create({
+      data: {
+        rule_year_id: rule.id,
+        source_kind: "category_path",
+        source_value: "생활/기타",
+        deduction_code: "EXCLUDED",
+        priority: 100,
+        reason: "테스트 경로 분리(M1-3)",
+      },
+    });
+
+    const payMethod = await prisma.paymentMethod.upsert({
+      where: { name: "카드" },
+      update: {},
+      create: { name: "카드" },
+    });
+    const transferMethod = await prisma.paymentMethod.upsert({
+      where: { name: "계좌이체" },
+      update: {},
+      create: { name: "계좌이체" },
+    });
+    const credit = await prisma.card.create({
+      data: { name: "테스트신용4", card_type: "credit" },
+    });
+
+    const makeLeaf = async (parentName: string, type = "expense") => {
+      const parent = await prisma.category.create({
+        data: { name: parentName, type, sort_order: 0, is_active: true },
+      });
+      return prisma.category.create({
+        data: { name: "기타", type, parent_id: parent.id, sort_order: 0, is_active: true },
+      });
+    };
+    const lifeEtc = await makeLeaf("생활");
+    const dateEtc = await makeLeaf("데이트");
+    const allowanceEtc = await makeLeaf("용돈", "income");
+    const food = await findOrCreateCategory("외식");
+
+    const tx = (
+      type: string,
+      amount: number,
+      categoryId: number,
+      paymentMethodId: number,
+      cardId: number | null,
+    ) =>
+      prisma.ledgerTransaction.create({
+        data: {
+          transaction_date: new Date(`${YEAR}-05-10T00:00:00.000Z`),
+          type,
+          amount,
+          category_id: categoryId,
+          payment_method_id: paymentMethodId,
+          card_id: cardId,
+        },
+      });
+
+    await tx("expense", 300_000, lifeEtc.id, payMethod.id, credit.id); // 생활/기타 → 제외
+    await tx("expense", 200_000, dateEtc.id, payMethod.id, credit.id); // 데이트/기타 → CREDIT
+    await tx("income", 100_000, allowanceEtc.id, transferMethod.id, null); // 용돈/기타(수입) → 집계 제외
+    await tx("expense", 50_000, food.id, transferMethod.id, null); // 계좌이체 → 미분류 1건
+
+    await prisma.taxCardRuleYear.update({
+      where: { year: YEAR },
+      data: { total_salary: 50_000_000 },
+    });
+
+    const res = await getTracker(
+      new NextRequest(`http://localhost:4000/api/v1/tax/card-tracker?year=${YEAR}`),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      eligible_total: string;
+      unmapped_total: string;
+      unmapped_count: number;
+      by_code: { code: string; amount: string }[];
+    };
+
+    expect(Number(body.eligible_total)).toBe(200_000);
+    expect(Number(body.unmapped_total)).toBe(50_000);
+    expect(body.unmapped_count).toBe(1);
+    const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
+    expect(byCode.get("CREDIT")).toBe(200_000);
+    expect(byCode.has("EXCLUDED")).toBe(false);
+  });
+
+  it("다른 부모 아래의 동명 잎(월세·대중교통)에 하위 호환 leaf 규칙이 전파되지 않는다", async () => {
+    await runTaxCardSeed(prisma);
+
+    const payMethod = await prisma.paymentMethod.upsert({
+      where: { name: "카드" },
+      update: {},
+      create: { name: "카드" },
+    });
+    const credit = await prisma.card.create({
+      data: { name: "테스트신용5", card_type: "credit" },
+    });
+
+    const makeChild = async (parentName: string, childName: string) => {
+      const parent = await prisma.category.create({
+        data: { name: parentName, type: "expense", sort_order: 0, is_active: true },
+      });
+      return prisma.category.create({
+        data: { name: childName, type: "expense", parent_id: parent.id, sort_order: 0, is_active: true },
+      });
+    };
+
+    const housingRent = await makeChild("주거", "월세");
+    const dateRent = await makeChild("데이트", "월세");
+    const realTransit = await makeChild("교통", "대중교통");
+    const dateTransit = await makeChild("데이트", "대중교통");
+
+    for (const [categoryId, amount] of [
+      [housingRent.id, 700_000], // 주거/월세 → EXCLUDED
+      [dateRent.id, 100_000], // 데이트/월세 → leaf fallback 차단 → CREDIT
+      [realTransit.id, 50_000], // 교통/대중교통 → TRANSIT
+      [dateTransit.id, 80_000], // 데이트/대중교통 → leaf fallback 차단 → CREDIT
+    ] as const) {
+      await prisma.ledgerTransaction.create({
+        data: {
+          transaction_date: new Date(`${YEAR}-06-15T00:00:00.000Z`),
+          type: "expense",
+          amount,
+          category_id: categoryId,
+          payment_method_id: payMethod.id,
+          card_id: credit.id,
+        },
+      });
+    }
+
+    await prisma.taxCardRuleYear.update({
+      where: { year: YEAR },
+      data: { total_salary: 50_000_000 },
+    });
+
+    const res = await getTracker(
+      new NextRequest(`http://localhost:4000/api/v1/tax/card-tracker?year=${YEAR}`),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      eligible_total: string;
+      unmapped_total: string;
+      unmapped_count: number;
+      by_code: { code: string; amount: string }[];
+    };
+
+    expect(Number(body.eligible_total)).toBe(230_000);
+    expect(Number(body.unmapped_total)).toBe(0);
+    expect(body.unmapped_count).toBe(0);
+    const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
+    expect(byCode.get("CREDIT")).toBe(180_000);
+    expect(byCode.get("TRANSIT")).toBe(50_000);
+  });
 });

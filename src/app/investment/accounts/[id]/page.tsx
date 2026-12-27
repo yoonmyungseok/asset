@@ -121,8 +121,11 @@ export default function AccountDetailPage() {
 
   useEffect(() => {
     if (!accountId) return;
-    setVisibleTxCount(ACCOUNT_TRANSACTION_PAGE_SIZE);
-    load(ACCOUNT_TRANSACTION_PAGE_SIZE);
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연한다.
+    void Promise.resolve().then(() => {
+      setVisibleTxCount(ACCOUNT_TRANSACTION_PAGE_SIZE);
+      load(ACCOUNT_TRANSACTION_PAGE_SIZE);
+    });
   }, [accountId]);
 
   const recentTransactions = useMemo(

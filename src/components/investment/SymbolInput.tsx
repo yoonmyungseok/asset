@@ -24,13 +24,17 @@ export default function SymbolInput({ symbol, name, onSymbolChange, onNameChange
   const [autoFilled, setAutoFilled] = useState(false);
   const lastLookup = useRef('');
 
+  // 조회 조건을 만족하지 못하는 입력으로 바뀌면 에러 표시를 렌더 단계에서 정리한다.
+  const [clearedSymbol, setClearedSymbol] = useState(symbol);
+  if (clearedSymbol !== symbol && !isReadyToLookup(symbol)) {
+    setClearedSymbol(symbol);
+    setError(null);
+    if (!symbol.trim().toUpperCase().replace(/\.+$/, '')) setAutoFilled(false);
+  }
+
   useEffect(() => {
     const q = symbol.trim().toUpperCase().replace(/\.+$/, '');
-    if (!isReadyToLookup(symbol)) {
-      setError(null);
-      if (!q) setAutoFilled(false);
-      return;
-    }
+    if (!isReadyToLookup(symbol)) return;
     if (q === lastLookup.current) return;
 
     const timer = setTimeout(async () => {

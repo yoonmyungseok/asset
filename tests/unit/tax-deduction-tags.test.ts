@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  TAX_DEDUCTION_TAGS,
+  extractTaxDeductionTags,
+  getHighlightedTaxDeductionTag,
+  mergeTaxDeductionTags,
+  shouldShowNonEligiblePaymentHint,
+  toggleTaxDeductionTag,
+} from '@/lib/utils/tax-deduction-tags';
+
+describe('TAX_DEDUCTION_TAGS', () => {
+  it('시드 매핑 태그명 및 2027 기준표 공제율과 일치한다', () => {
+    expect(TAX_DEDUCTION_TAGS.map((item) => ({ code: item.code, tag: item.tag, rate: item.ratePercent }))).toEqual([
+      { code: 'MARKET', tag: '전통시장', rate: 40 },
+      { code: 'BOOK_PERF', tag: '도서공연', rate: 30 },
+    ]);
+  });
+});
+
+describe('extractTaxDeductionTags', () => {
+  it('일반 태그를 제외하고 공제 태그만 중복 없이 추출한다', () => {
+    expect(extractTaxDeductionTags(['여행', '전통시장', '가족', '전통시장', '도서공연'])).toEqual([
+      '전통시장',
+      '도서공연',
+    ]);
+  });
+});
+
+describe('mergeTaxDeductionTags', () => {
+  it('기존 일반 태그는 유지하면서 공제 태그만 교체한다', () => {
+    expect(mergeTaxDeductionTags(['여행', '전통시장', '가족'], ['도서공연'])).toEqual([
+      '여행',
+      '가족',
+      '도서공연',
+    ]);
+  });
+
+  it('공제 태그를 모두 해제해도 일반 태그는 보존한다', () => {
+    expect(mergeTaxDeductionTags(['여행', '전통시장'], [])).toEqual(['여행']);
+  });
+
+  it('신규 거래에서 미선택이면 빈 배열을 반환한다', () => {
+    expect(mergeTaxDeductionTags([], [])).toEqual([]);
+  });
+});
+
+describe('toggleTaxDeductionTag', () => {
+  it('선택되지 않은 태그를 추가하고 선택된 태그를 해제한다', () => {
+    expect(toggleTaxDeductionTag([], '전통시장')).toEqual(['전통시장']);
+    expect(toggleTaxDeductionTag(['전통시장'], '도서공연')).toEqual(['전통시장', '도서공연']);
+    expect(toggleTaxDeductionTag(['전통시장', '도서공연'], '전통시장')).toEqual(['도서공연']);
+  });
+});
+
+describe('getHighlightedTaxDeductionTag', () => {
+  it('식비/장보기는 전통시장을 강조한다', () => {
+    expect(getHighlightedTaxDeductionTag('식비', '장보기')).toBe('전통시장');
+    expect(getHighlightedTaxDeductionTag('식비', '외식')).toBeNull();
+  });
+
+  it('문화/여가, 문화/구독, 데이트/문화는 도서공연을 강조한다', () => {
+    expect(getHighlightedTaxDeductionTag('문화', '여가')).toBe('도서공연');
+    expect(getHighlightedTaxDeductionTag('문화', '구독')).toBe('도서공연');
+    expect(getHighlightedTaxDeductionTag('데이트', '문화')).toBe('도서공연');
+  });
+
+  it('부모 이름이 없거나 다른 경로이면 강조하지 않는다', () => {
+    expect(getHighlightedTaxDeductionTag(null, '장보기')).toBeNull();
+    expect(getHighlightedTaxDeductionTag('생활', '쇼핑')).toBeNull();
+    expect(getHighlightedTaxDeductionTag('기타', '문화')).toBeNull();
+  });
+});
+
+describe('shouldShowNonEligiblePaymentHint', () => {
+  it('공제 태그가 선택되고 카드·현금 외 결제수단이면 true를 반환한다', () => {
+    expect(shouldShowNonEligiblePaymentHint(['전통시장'], '계좌이체')).toBe(true);
+    expect(shouldShowNonEligiblePaymentHint(['전통시장'], '카드')).toBe(false);
+    expect(shouldShowNonEligiblePaymentHint(['도서공연'], '현금')).toBe(false);
+    expect(shouldShowNonEligiblePaymentHint([], '계좌이체')).toBe(false);
+    expect(shouldShowNonEligiblePaymentHint(['전통시장'], null)).toBe(false);
+  });
+});

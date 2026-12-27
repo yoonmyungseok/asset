@@ -16,6 +16,8 @@
 | [API_CARE.md](API_CARE.md) | 현행 | 건강 `/api/*` 상세 |
 | [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) | 현행 | 설치, 스크립트, 검증, AI 작업 |
 | [DECISIONS.md](DECISIONS.md) | 현행 | 주요 설계 결정 |
+| [TAX_DEDUCTION_MAPPING_DRAFT.md](TAX_DEDUCTION_MAPPING_DRAFT.md) | 초안 | 가계부 카테고리 → 연말정산 공제 유형 매핑표 |
+| [2027_tracking_plan.md](2027_tracking_plan.md) | 추적 | 2027 마일스톤(M1~M5) 진행 추적 계획·로그 |
 
 ## 아카이브 (역사)
 

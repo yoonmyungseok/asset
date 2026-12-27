@@ -46,7 +46,9 @@ export default function HoldingFormModal({ open, editing, initialValues, onClose
   const [form, setForm] = useState<HoldingFormValues>(initialValues);
 
   useEffect(() => {
-    if (open) setForm(initialValues);
+    if (!open) return;
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연한다.
+    void Promise.resolve().then(() => setForm(initialValues));
   }, [open, initialValues]);
 
   const isDeposit = form.asset_class === 'deposit';

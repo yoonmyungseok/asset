@@ -62,6 +62,8 @@ export default function InvestmentTxFormModal({
 
   useEffect(() => {
     if (!open) return;
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연한다.
+    void Promise.resolve().then(() => {
     api.getHoldings(accountId).then(setHoldings).catch(() => setHoldings([]));
 
     if (transaction) {
@@ -95,6 +97,7 @@ export default function InvestmentTxFormModal({
       setTax('0');
       setMemo('');
     }
+    });
   }, [open, accountId, transaction]);
 
   const isInvestmentMode = accountMode === 'investment';
@@ -131,40 +134,52 @@ export default function InvestmentTxFormModal({
     ? depositHoldings.find((holding) => holding.id === Number(holdingId))
     : undefined;
   const depositRedemption = useMemo(() => {
-    if (!selectedDepositHolding || !needsDepositSell) {
+    // 컴파일러 메모이제이션 보존을 위해 파생 참조가 아닌 원시 상태로 의존한다.
+    const selected = holdingId
+      ? holdings
+        .filter((holding) => holding.asset_class === 'deposit')
+        .find((holding) => holding.id === Number(holdingId))
+      : undefined;
+    if (!selected || !needsDepositSell) {
       return null;
     }
-    const holdingLike = toHoldingLike(selectedDepositHolding);
+    const holdingLike = toHoldingLike(selected);
     const asOf = new Date(`${date}T00:00:00`);
-    const principal = Number(selectedDepositHolding.quantity);
+    const principal = Number(selected.quantity);
     const interest = Number(holdingAccruedInterest(holdingLike, asOf).toFixed(2));
     const total = Number(holdingMarketValue(holdingLike, asOf).toFixed(2));
     return { principal, interest, total };
-  }, [selectedDepositHolding, needsDepositSell, date]);
+  }, [holdings, holdingId, needsDepositSell, date]);
 
   useEffect(() => {
-    if (needsQtyPrice && quantity && price) {
+    if (!(needsQtyPrice && quantity && price)) return;
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연한다.
+    void Promise.resolve().then(() => {
       // 부동소수점 오차가 거래 금액에 전파되지 않도록 십진수로 계산한다.
       setAmount(new Decimal(quantity).times(price).toFixed());
-    }
+    });
   }, [quantity, price, needsQtyPrice]);
 
   useEffect(() => {
-    if (needsDepositBuy && amount) {
+    if (!(needsDepositBuy && amount)) return;
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연한다.
+    void Promise.resolve().then(() => {
       setQuantity(amount);
       setPrice('1');
-    }
+    });
   }, [amount, needsDepositBuy]);
 
   useEffect(() => {
-    if (holdingId) {
+    if (!holdingId) return;
+    // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연한다.
+    void Promise.resolve().then(() => {
       const holding = holdings.find((item) => item.id === Number(holdingId));
       if (holding) {
         setName(holding.name);
         setSymbol(holding.symbol);
         setAssetClass(holding.asset_class === 'deposit' ? 'deposit' : 'stock');
       }
-    }
+    });
   }, [holdingId, holdings]);
 
   const resetTradeFields = () => {
