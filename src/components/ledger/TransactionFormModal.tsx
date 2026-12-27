@@ -105,7 +105,12 @@ function applyNewTransactionAccountPreset(
   }
 }
 
-export default function TransactionFormModal({
+export default function TransactionFormModal(props: Props) {
+  if (!props.open) return null;
+  return <TransactionForm key={props.transaction?.id ?? 'new'} {...props} />;
+}
+
+function TransactionForm({
   open,
   transaction,
   presetAccountId,
@@ -133,12 +138,16 @@ export default function TransactionFormModal({
   const [cards, setCards] = useState<Card[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const isEditing = Boolean(transaction);
   const isReimbursement = isReimbursementType(type);
+  const isCardBillPayment = type === 'card_bill_payment';
+  const editingCardBill = transaction?.type === 'card_bill_payment';
 
   useEffect(() => {
-    if (!open) return;
+    let active = true;
 
     Promise.all([
       api.getCategories(),
@@ -146,6 +155,7 @@ export default function TransactionFormModal({
       api.getCards(),
       api.getAccounts({ is_active: true }),
     ]).then(([cats, methods, cardList, accountList]) => {
+      if (!active) return;
       setCategories(cats);
       setPaymentMethods(methods);
       setCards(cardList);
@@ -197,6 +207,11 @@ export default function TransactionFormModal({
           setType('expense');
           setTransferMode('external');
           setCategoryId(transaction.category.id);
+        } else if (transaction.type === 'card_bill_payment') {
+          setType('card_bill_payment');
+          setTransferMode('external');
+          setCategoryId('');
+          setPaymentMethodId('');
         } else if (isReimbursementType(transaction.type)) {
           setType(transaction.type);
           setTransferMode('external');
@@ -218,12 +233,21 @@ export default function TransactionFormModal({
           applyNewTransactionAccountPreset(presetAccountId, 'expense', 'external', setFromAccountId);
         }
       }
+      setLoaded(true);
+    }).catch(() => {
+      if (active) setLoadError(true);
     });
-  }, [open, transaction, presetAccountId, presetDate]);
+    return () => { active = false; };
+  }, [transaction, presetAccountId, presetDate]);
 
-  const filteredCategories = categories.filter(
-    (c) => c.type === type && c.children && c.children.length > 0,
-  );
+  const filteredCategories = categories
+    .filter((category) => category.type === type && category.children.length > 0)
+    .map((category) => category.name === '생활'
+      ? { ...category, children: category.children.filter((child) =>
+        child.name !== '카드대금' || (transaction?.type === 'expense' && transaction.category.id === child.id),
+      ) }
+      : category)
+    .filter((category) => category.children.length > 0);
   const selectedPaymentMethod = paymentMethods.find((m) => m.id === paymentMethodId);
   const isCardPayment = type === 'expense' && selectedPaymentMethod?.name === '카드';
   const isBankTransfer = type === 'expense' && selectedPaymentMethod?.name === '계좌이체';
@@ -234,7 +258,12 @@ export default function TransactionFormModal({
   const selectedSpecialTaxTagCount = selectedTaxTags.filter(
     (tag) => tag !== CASH_RECEIPT_TAG,
   ).length;
-  const needsCategory = !isInternalTransfer && !isReimbursement;
+  const billCards = cards.filter((card) =>
+    card.is_active && card.card_type === 'credit' && card.linked_liability_id != null &&
+    accounts.some((account) => account.id === card.settlement_account_id),
+  );
+  const billCard = billCards.find((card) => card.id === cardId);
+  const needsCategory = !isInternalTransfer && !isReimbursement && !isCardBillPayment;
   const showCategory = needsCategory;
   const needsDepositAccount = type === 'income' || type === 'reimbursement_in';
   const needsWithdrawAccount = isBankTransfer || type === 'reimbursement_out';
@@ -297,12 +326,12 @@ export default function TransactionFormModal({
       amount: Number(amount),
       category_id: needsCategory ? categoryId : null,
       payment_method_id: type === 'income' || isReimbursement ? null : (paymentMethodId || null),
-      account_id: needsWithdrawAccount || needsDepositAccount ? (fromAccountId || null) : null,
+      account_id: isCardBillPayment || needsWithdrawAccount || needsDepositAccount ? (fromAccountId || null) : null,
       to_account_id: isInternalTransfer ? toAccountId : null,
-      card_id: isCardPayment ? cardId : null,
+      card_id: isCardPayment || isCardBillPayment ? (cardId || null) : null,
       merchant: merchant.trim() || null,
       memo: memo.trim() || null,
-      is_fixed: isReimbursement || isInternalTransfer ? false : isFixed,
+      is_fixed: isReimbursement || isInternalTransfer || isCardBillPayment ? false : isFixed,
       // 기존 일반 태그는 보존하고 연말정산 공제 태그만 현재 선택값으로 동기화한다.
       // 카드 결제 전환 시 #현금영수증 태그가 남지 않도록 결제수단 기준으로 정리한다.
       tag_names: mergeTaxDeductionTags(
@@ -323,7 +352,7 @@ export default function TransactionFormModal({
       alert('카테고리를 선택해 주세요.');
       return;
     }
-    if (isCardPayment && !cardId) {
+    if ((isCardPayment || isCardBillPayment) && !cardId) {
       alert('카드를 선택해 주세요.');
       return;
     }
@@ -395,16 +424,16 @@ export default function TransactionFormModal({
             type="button"
             className="flex h-11 flex-1 items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-lg shadow-blue-600/30 transition-all hover:bg-blue-500 active:scale-95 touch-manipulation disabled:opacity-50 sm:h-10 sm:flex-initial sm:min-w-[100px] sm:text-sm"
             onClick={handleSave}
-            disabled={saving || !amount}
+            disabled={saving || !loaded || !amount}
           >
             {saving ? '저장 중...' : '저장'}
           </button>
         </div>
       }
     >
-      <div className="space-y-4">
-        {/* 거래 유형 메인 탭 */}
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#121316] p-1.5 border border-[#232630]">
+      {loaded ? <div className="space-y-4">
+        {/* 납부의 카드와 결제 계좌는 기록 시점의 연결을 유지한다. */}
+        {!editingCardBill && <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#121316] p-1.5 border border-[#232630]">
           <button
             type="button"
             onClick={() => switchType('expense')}
@@ -427,10 +456,9 @@ export default function TransactionFormModal({
           >
             수입
           </button>
-        </div>
+        </div>}
 
-        {/* 특수 거래(반환) 보조 선택 */}
-        <div className="flex items-center gap-1.5">
+        {!editingCardBill && <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => switchType('reimbursement_out')}
@@ -453,7 +481,21 @@ export default function TransactionFormModal({
           >
             반환 입금
           </button>
-        </div>
+          {!isEditing && (
+            <button
+              type="button"
+              aria-pressed={isCardBillPayment}
+              onClick={() => switchType('card_bill_payment')}
+              className={`flex-1 whitespace-nowrap rounded-xl border px-2 py-2 text-xs font-semibold transition-all active:scale-95 touch-manipulation ${
+                isCardBillPayment
+                  ? 'border-blue-500/50 bg-blue-950 text-blue-200'
+                  : 'border-[#252832] bg-[#16181f] text-gray-400 hover:text-gray-200'
+              }`}
+            >
+              카드대금 납부
+            </button>
+          )}
+        </div>}
 
         {/* 금액 입력 영역 (Hero Input) */}
         <div className="rounded-2xl border border-[#272b36] bg-[#13151a] p-3.5 sm:p-4">
@@ -533,6 +575,35 @@ export default function TransactionFormModal({
             className="flex h-12 w-full items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 text-base text-white focus:border-blue-500 focus:outline-none transition-colors"
           />
         </div>
+
+        {isCardBillPayment && (
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-gray-400" htmlFor="bill-credit-card">납부할 신용카드</label>
+            <select
+              id="bill-credit-card"
+              value={cardId}
+              disabled={editingCardBill}
+              onChange={(e) => {
+                const selected = billCards.find((card) => card.id === Number(e.target.value));
+                setCardId(selected?.id ?? '');
+                setFromAccountId(selected?.settlement_account_id ?? '');
+              }}
+              className="h-12 w-full rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 text-base text-white"
+            >
+              <option value="">신용카드 선택</option>
+              {editingCardBill && transaction.card
+                ? <option value={transaction.card.id}>{transaction.card.name}</option>
+                : billCards.map((card) => <option key={card.id} value={card.id}>{card.name}</option>)}
+            </select>
+            {!editingCardBill && billCards.length === 0 ? (
+              <p className="text-xs text-gray-400">카드 설정에서 신용카드에 결제 계좌를 연결해 주세요.</p>
+            ) : (
+              <p className="text-xs text-gray-400">
+                결제 계좌 · {editingCardBill ? transaction.account_name : billCard?.settlement_account_name || '카드를 선택해 주세요'}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* 결제 수단 (지출일 때) */}
         {type === 'expense' && (
@@ -938,7 +1009,7 @@ export default function TransactionFormModal({
         {/* 가맹점 / 적요 */}
         <div>
           <label className="mb-1.5 block text-xs font-semibold text-gray-400">
-            {isReimbursement ? '내용/적요' : '가맹점/적요'}
+            {isReimbursement || isCardBillPayment ? '내용/적요' : '가맹점/적요'}
           </label>
           <input
             type="text"
@@ -949,7 +1020,7 @@ export default function TransactionFormModal({
                 ? '예: 팀 회식비, 출장비'
                 : type === 'reimbursement_in'
                   ? '예: 회식비 1/N 정산 환급'
-                  : '예: 스타벅스, 쿠팡, 배달의민족'
+                  : isCardBillPayment ? '예: 이번 달 카드대금' : '예: 스타벅스, 쿠팡, 배달의민족'
             }
             className="flex h-12 w-full items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 text-base text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none transition-colors"
           />
@@ -968,7 +1039,7 @@ export default function TransactionFormModal({
         </div>
 
         {/* 고정지출 체크 */}
-        {!isInternalTransfer && !isReimbursement && (
+        {!isInternalTransfer && !isReimbursement && !isCardBillPayment && (
           <label className="flex h-12 items-center gap-3 rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 cursor-pointer select-none active:bg-[#1a1d24] transition-colors">
             <input
               type="checkbox"
@@ -981,7 +1052,11 @@ export default function TransactionFormModal({
             </div>
           </label>
         )}
-      </div>
+      </div> : (
+        <p role="status" className="text-sm text-gray-400">
+          {loadError ? '거래 입력 정보를 불러오지 못했습니다. 창을 닫고 다시 열어 주세요.' : '거래 입력 정보를 불러오는 중입니다.'}
+        </p>
+      )}
     </Modal>
   );
 }

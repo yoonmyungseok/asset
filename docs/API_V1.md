@@ -64,6 +64,10 @@
 | PATCH, DELETE | `/api/v1/ledger-transactions/[transactionId]` |
 | GET | `/api/v1/ledger-transactions/summary` |
 
+`POST /api/v1/ledger-transactions`에 `type: "card_bill_payment"`, `card_id`, `transaction_date`, `amount`를 보내면 카드대금 납부를 등록한다. 활성 신용카드의 결제 계좌와 카드 부채를 한 DB 트랜잭션에서 같은 금액만큼 차감한다. 입력 금액은 0보다 커야 하며 기록된 카드 부채를 초과할 수 없다. 납부는 거래 목록과 출금 계좌 내역에 표시하고 가계부 지출, 예산, 대시보드 지출 및 카드 공제 계산에서 제외한다. 카드 사용 내역은 사용일의 지출로 집계한다.
+
+납부 수정은 날짜·금액·적요·메모·태그를 지원하며, 삭제 시 당시의 결제 계좌와 카드 부채 금액을 복구한다. 납부의 카드와 출금 계좌는 수정할 수 없고 기존 거래 유형을 납부로 전환하는 기능은 제공하지 않는다. 이전에 지출로 등록한 카드대금 거래는 기존 분류를 유지하며, 새 거래에는 기존 `생활/카드대금` 지출 카테고리를 사용할 수 없다.
+
 `GET /api/v1/ledger-transactions/summary?year=&month=&group_by=category`는 기존 결제 총액(`total_expense`, `by_category`, `by_card`)을 유지하고, 정산(반환) 거래 분리 집계 필드 `reimbursement_out_total`, `reimbursement_in_total`, `net_expense`와 월 잉여금 우선순위 배분 결과(`surplus_allocation`)를 함께 반환한다.
 실소비는 `net_expense = max(0, total_expense - max(0, reimbursement_in_total - reimbursement_out_total))`로 계산한다(같은 달 왕복 대납인 `reimbursement_out`과 `reimbursement_in`을 먼저 상계해 이중 차감을 방지하고 하한을 0원으로 유지). 원거래 연결 FK가 없는 스키마 기준이라 전월 대납분 당월 정산처럼 월 경계를 넘는 경우의 초과분은 내부 서비스(`computeNetExpenseBreakdown`)의 `unapplied_reimbursement_excess`로 분리된다. 연말정산 카드 트래커(`GET /api/v1/tax/card-tracker`)는 기존과 동일하게 결제 총액(`type=expense`) 기준이며 `reimbursement_in`을 차감하지 않는다.
 `surplus_allocation`은 실소비 기준 잉여금(`total_income - net_expense`)을 비상금(최근 6개월 평균 지출 × 6개월 목표 부족분) → 고금리 부채(연 7% 이상, 금리 내림차순) → 연금 세액공제 한도(`IRP`·`PENSION_SAVINGS` 당해 연도 잔여 한도) → `ISA` 당해 연도 잔여 한도 → 일반 투자 순으로 배분하고, 각 단계의 근거 수치(`emergency_fund`, `avg_monthly_expense`, 잔여 한도)와 미배분 사유(`skipped_reason`)를 포함한다.

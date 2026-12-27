@@ -15,6 +15,7 @@ import {
 import {
   resolveAccountIdForCard,
   validateCardForExpense,
+  validateCheckingAccount,
 } from "@/lib/services/card-payments";
 import { getOrCreateTag } from "@/lib/services/core";
 import { LEDGER_TX_INCLUDE } from "@/lib/api/serializers";
@@ -54,10 +55,60 @@ async function validateCardPaymentMethod(
   return card;
 }
 
+async function resolveCardBillPayment(tx: TxClient, payload: LedgerCreate): Promise<ResolvedCreatePayload> {
+  if (!payload.card_id) {
+    throw new ServiceError(400, "납부할 신용카드를 선택해 주세요.");
+  }
+  const card = await validateCardForExpense(tx, payload.card_id);
+  if (card.card_type !== "credit" || !card.settlement_account_id) {
+    throw new ServiceError(400, "결제 계좌가 연결된 신용카드를 선택해 주세요.");
+  }
+  if (payload.account_id != null && payload.account_id !== card.settlement_account_id) {
+    throw new ServiceError(400, "신용카드에 설정된 결제 계좌에서만 납부할 수 있습니다.");
+  }
+  if (payload.to_account_id != null) {
+    throw new ServiceError(400, "카드대금 납부에는 입금 계좌를 지정할 수 없습니다.");
+  }
+  const account = await validateCheckingAccount(tx, card.settlement_account_id);
+  if (!account.is_active) {
+    throw new ServiceError(400, "신용카드의 결제 계좌가 비활성 상태입니다.");
+  }
+
+  const category = await tx.category.findFirst({
+    where: { type: "card_bill_payment", is_system: true, parent_id: null },
+  }) ?? await tx.category.create({
+    data: { name: "카드대금 납부", type: "card_bill_payment", is_system: true },
+  });
+  return {
+    type: "card_bill_payment",
+    category_id: category.id,
+    account_id: card.settlement_account_id,
+    to_account_id: null,
+    card_id: card.id,
+  };
+}
+
+async function getExpenseCategory(tx: TxClient, categoryId: number, grandfatheredId?: number) {
+  const category = await tx.category.findUnique({
+    where: { id: categoryId },
+    include: { parent: true },
+  });
+  if (!category) {
+    throw new ServiceError(404, "카테고리를 찾을 수 없습니다.");
+  }
+  if (category.id !== grandfatheredId && category.name === "카드대금" && category.parent?.name === "생활") {
+    throw new ServiceError(400, "카드대금 출금은 카드대금 납부 유형으로 등록해 주세요.");
+  }
+  return category;
+}
+
 export async function resolveCreatePayload(
   tx: TxClient,
   payload: LedgerCreate,
 ): Promise<ResolvedCreatePayload> {
+  if (payload.type === "card_bill_payment") {
+    return resolveCardBillPayment(tx, payload);
+  }
   const method = payload.payment_method_id
     ? await tx.paymentMethod.findUnique({ where: { id: payload.payment_method_id } })
     : null;
@@ -142,10 +193,7 @@ export async function resolveCreatePayload(
     if (!payload.category_id) {
       throw new ServiceError(400, "카테고리를 선택해 주세요.");
     }
-    const category = await tx.category.findUnique({ where: { id: payload.category_id } });
-    if (!category) {
-      throw new ServiceError(404, "카테고리를 찾을 수 없습니다.");
-    }
+    const category = await getExpenseCategory(tx, payload.category_id);
     return {
       type: "expense",
       category_id: category.id,
@@ -158,10 +206,7 @@ export async function resolveCreatePayload(
   if (!payload.category_id) {
     throw new ServiceError(400, "카테고리를 선택해 주세요.");
   }
-  const category = await tx.category.findUnique({ where: { id: payload.category_id } });
-  if (!category) {
-    throw new ServiceError(404, "카테고리를 찾을 수 없습니다.");
-  }
+  const category = await getExpenseCategory(tx, payload.category_id);
 
   const accountId = payload.account_id ?? resolveAccountIdForCard(card);
   return {
@@ -193,6 +238,7 @@ export async function createLedgerTransaction(payload: LedgerCreate) {
         amount: payload.amount,
         category_id: resolved.category_id,
         payment_method_id:
+          resolved.type === "card_bill_payment" ||
           resolved.type === "income" ||
           resolved.type === "reimbursement_out" ||
           resolved.type === "reimbursement_in"
@@ -203,7 +249,7 @@ export async function createLedgerTransaction(payload: LedgerCreate) {
         card_id: resolved.card_id,
         merchant: payload.merchant ?? null,
         memo: payload.memo ?? null,
-        is_fixed: payload.is_fixed,
+        is_fixed: resolved.type === "card_bill_payment" ? false : payload.is_fixed,
       },
     });
 
@@ -235,6 +281,19 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
       throw new ServiceError(404, "거래를 찾을 수 없습니다.");
     }
 
+    const isCardBillPayment = existing.type === "card_bill_payment";
+    if (payload.type !== undefined && payload.type !== existing.type &&
+        (isCardBillPayment || payload.type === "card_bill_payment")) {
+      throw new ServiceError(400, "기존 거래를 카드대금 납부로 전환하거나 납부 유형을 변경할 수 없습니다.");
+    }
+    if (isCardBillPayment && (
+      (payload.account_id !== undefined && payload.account_id !== existing.account_id) ||
+      (payload.card_id !== undefined && payload.card_id !== existing.card_id) ||
+      payload.to_account_id != null
+    )) {
+      throw new ServiceError(400, "기록된 납부의 신용카드와 결제 계좌는 변경할 수 없습니다.");
+    }
+
     await reverseLedgerBalanceEffects(tx, existing as LedgerTxWithRelations);
 
     const { tag_names: tagNames, ...data } = payload;
@@ -252,7 +311,12 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
     let targetToAccountId: number | null = null;
     let targetCardId: number | null = null;
 
-    if (targetType === "transfer") {
+    if (isCardBillPayment) {
+      // 카드 설정이 바뀌어도 기존 납부는 당시 결제 계좌를 사용한다.
+      targetCategoryId = existing.category_id;
+      targetAccountId = existing.account_id;
+      targetCardId = existing.card_id;
+    } else if (targetType === "transfer") {
       const category = await getInternalTransferCategory(tx);
       targetCategoryId = category.id;
 
@@ -323,10 +387,11 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
       if (!reqCatId) {
         throw new ServiceError(400, "카테고리를 선택해 주세요.");
       }
-      const category = await tx.category.findUnique({ where: { id: reqCatId } });
-      if (!category) {
-        throw new ServiceError(404, "카테고리를 찾을 수 없습니다.");
-      }
+      const category = await getExpenseCategory(
+        tx,
+        reqCatId,
+        existing.type === "expense" ? existing.category_id : undefined,
+      );
       targetCategoryId = category.id;
 
       targetPaymentMethodId = data.payment_method_id !== undefined ? data.payment_method_id : existing.payment_method_id;
@@ -370,7 +435,9 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
         card_id: targetCardId,
         merchant: targetMerchant,
         memo: targetMemo,
-        is_fixed: targetType === "transfer" || targetType.startsWith("reimbursement") ? false : targetIsFixed,
+        is_fixed: isCardBillPayment || targetType === "transfer" || targetType.startsWith("reimbursement")
+          ? false
+          : targetIsFixed,
       },
       include: LEDGER_TX_INCLUDE,
     });

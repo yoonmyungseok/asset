@@ -33,7 +33,7 @@ function renderTransactionTagBadges(tags: string[]) {
 }
 
 type LedgerView = 'list' | 'calendar';
-type FilterType = 'all' | 'expense' | 'income' | 'transfer';
+type FilterType = 'all' | 'expense' | 'income' | 'transfer' | 'card_bill_payment';
 
 function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string } {
   const text = `${tx.category.name} ${tx.category.parent_name || ''} ${tx.merchant || ''} ${tx.memo || ''}`.toLowerCase();
@@ -294,8 +294,8 @@ export default function LedgerPage() {
     if (filterType === 'income') {
       return transactions.filter((t) => t.type === 'income' || t.type === 'reimbursement_in');
     }
-    if (filterType === 'transfer') {
-      return transactions.filter((t) => t.type === 'transfer');
+    if (filterType === 'transfer' || filterType === 'card_bill_payment') {
+      return transactions.filter((t) => t.type === filterType);
     }
     return transactions;
   }, [transactions, filterType]);
@@ -489,6 +489,7 @@ export default function LedgerPage() {
                 <option value="expense">지출만</option>
                 <option value="income">수입만</option>
                 <option value="transfer">이체만</option>
+                <option value="card_bill_payment">카드대금 납부만</option>
               </select>
             </div>
           </div>
@@ -619,7 +620,8 @@ export default function LedgerPage() {
                         (tx.category.parent_name
                           ? `${tx.category.parent_name} › ${tx.category.name}`
                           : tx.category.name);
-                      const secondaryLabel = `${tx.category.name}${tx.account_name ? ` | ${tx.account_name}` : ''}`;
+                      const secondaryLabel = [tx.category.name, tx.type === 'card_bill_payment' ? tx.card?.name : null, tx.account_name]
+                        .filter(Boolean).join(' | ');
 
                       return (
                         <div
@@ -649,7 +651,7 @@ export default function LedgerPage() {
                               className={`text-[15px] font-bold tracking-tight ${
                                 isIncome
                                   ? 'text-[#00d282]'
-                                  : isTransfer
+                                  : isTransfer || tx.type === 'card_bill_payment'
                                     ? 'text-gray-300'
                                     : 'text-white'
                               }`}
@@ -731,7 +733,8 @@ export default function LedgerPage() {
                         (tx.category.parent_name
                           ? `${tx.category.parent_name} › ${tx.category.name}`
                           : tx.category.name);
-                      const secondaryLabel = `${tx.category.name}${tx.account_name ? ` | ${tx.account_name}` : ''}`;
+                      const secondaryLabel = [tx.category.name, tx.type === 'card_bill_payment' ? tx.card?.name : null, tx.account_name]
+                        .filter(Boolean).join(' | ');
 
                       return (
                         <div
@@ -761,7 +764,7 @@ export default function LedgerPage() {
                               className={`text-[15px] font-bold tracking-tight ${
                                 isIncome
                                   ? 'text-[#00d282]'
-                                  : isTransfer
+                                  : isTransfer || tx.type === 'card_bill_payment'
                                     ? 'text-gray-300'
                                     : 'text-white'
                               }`}

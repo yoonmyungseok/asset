@@ -175,9 +175,10 @@ export const LEDGER_TX_TYPES: Record<string, string> = {
   transfer: '이체',
   reimbursement_out: '반환예정',
   reimbursement_in: '반환입금',
+  card_bill_payment: '카드대금 납부',
 };
 
-export type LedgerFormType = 'income' | 'expense' | 'reimbursement_out' | 'reimbursement_in';
+export type LedgerFormType = Exclude<import('@/types/api').LedgerTransaction['type'], 'transfer'>;
 
 export const INVESTMENT_TX_TYPES: Record<string, string> = {
   buy: '매수',

@@ -51,6 +51,11 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
     paramNames: [],
   },
   {
+    pattern: /^\/api\/v1\/ledger-transactions\/(\d+)$/,
+    importPath: "@/app/api/v1/ledger-transactions/[transactionId]/route",
+    paramNames: ["transactionId"],
+  },
+  {
     pattern: /^\/api\/v1\/ledger-transactions\/summary$/,
     importPath: "@/app/api/v1/ledger-transactions/summary/route",
     paramNames: [],
@@ -89,6 +94,11 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
     pattern: /^\/api\/v1\/liabilities$/,
     importPath: "@/app/api/v1/liabilities/route",
     paramNames: [],
+  },
+  {
+    pattern: /^\/api\/v1\/liabilities\/(\d+)$/,
+    importPath: "@/app/api/v1/liabilities/[liabilityId]/route",
+    paramNames: ["liabilityId"],
   },
   {
     pattern: /^\/api\/v1\/dashboard\/overview$/,

@@ -44,7 +44,7 @@ PATCH/DELETE /api/v1/ledger-transactions/[transactionId]
 GET /api/v1/ledger-transactions/summary
 ```
 
-생성·수정 시 `bank-transfers`, `card-payments` 등이 잔액·카드 부채와 연동된다.
+생성·수정 시 `bank-transfers`, `card-payments` 등이 잔액·카드 부채와 연동된다. 신용카드 사용은 사용일에 지출로 집계되어 카드 부채를 늘린다. 카드대금 납부는 출금일에 가계부 거래로 남기고 결제 계좌 잔액과 카드 부채를 같은 금액만큼 줄인다. 지출 집계에서는 납부를 제외한다.
 
 ### 가계부 분석 `/ledger/analysis`
 

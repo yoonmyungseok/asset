@@ -166,7 +166,7 @@ export interface Card {
 export interface LedgerTransaction {
   id: number;
   transaction_date: string;
-  type: 'income' | 'expense' | 'transfer' | 'reimbursement_out' | 'reimbursement_in';
+  type: 'income' | 'expense' | 'transfer' | 'reimbursement_out' | 'reimbursement_in' | 'card_bill_payment';
   amount: string;
   category: { id: number; name: string; parent_name: string | null };
   payment_method: { id: number; name: string } | null;

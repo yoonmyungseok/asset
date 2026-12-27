@@ -811,7 +811,7 @@ function CardsPanel() {
               </select>
             </div>
             <p className="text-muted" style={{ fontSize: 13 }}>
-              신용카드 지출은 부채로 누적되며, 카드 대금은 수동으로 입력합니다.
+              신용카드 사용액은 부채에 쌓입니다. 출금되면 가계부에서 카드대금 납부로 기록하세요.
             </p>
           </>
         )}

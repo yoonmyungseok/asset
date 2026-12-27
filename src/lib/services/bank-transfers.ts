@@ -211,10 +211,46 @@ export function isBankTransferMethod(methodName: string | null | undefined): boo
   return methodName === "계좌이체";
 }
 
+async function adjustCardBillPayment(
+  tx: TxClient,
+  ledgerTx: LedgerTxWithRelations,
+  reverse: boolean,
+): Promise<void> {
+  const liabilityId = ledgerTx.card?.linked_liability_id;
+  if (!ledgerTx.account_id || !liabilityId) {
+    throw new ServiceError(409, "납부에 연결된 결제 계좌 또는 카드 부채가 없습니다.");
+  }
+  const account = await tx.account.findUnique({ where: { id: ledgerTx.account_id } });
+  const liability = await tx.liability.findUnique({ where: { id: liabilityId } });
+  if (!account || !liability) {
+    throw new ServiceError(409, "납부에 연결된 결제 계좌 또는 카드 부채가 없습니다.");
+  }
+
+  const amount = toDecimal(ledgerTx.amount);
+  if (!amount.isFinite() || amount.lte(0)) {
+    throw new ServiceError(400, "납부 금액은 0보다 커야 합니다.");
+  }
+  const currentDebt = toDecimal(liability.current_balance);
+  if (!reverse && amount.gt(currentDebt)) {
+    throw new ServiceError(400, "납부 금액이 기록된 카드 부채 잔액보다 큽니다.");
+  }
+  const delta = reverse ? amount : amount.negated();
+  await tx.account.update({
+    where: { id: account.id },
+    data: { cash_balance: toDecimal(account.cash_balance).plus(delta) },
+  });
+  await tx.liability.update({
+    where: { id: liability.id },
+    data: { current_balance: currentDebt.plus(delta) },
+  });
+}
+
 export async function reverseLedgerBalanceEffects(tx: TxClient, ledgerTx: LedgerTxWithRelations): Promise<void> {
   const methodName = ledgerTx.payment_method?.name ?? null;
   if (ledgerTx.type === "transfer" && ledgerTx.account_id && ledgerTx.to_account_id) {
     await reverseInternalTransfer(tx, ledgerTx.account_id, ledgerTx.to_account_id, ledgerTx.amount);
+  } else if (ledgerTx.type === "card_bill_payment") {
+    await adjustCardBillPayment(tx, ledgerTx, true);
   } else if (
     ledgerTx.type === "expense" &&
     isBankTransferMethod(methodName) &&
@@ -237,6 +273,8 @@ export async function applyLedgerBalanceEffects(tx: TxClient, ledgerTx: LedgerTx
   const methodName = ledgerTx.payment_method?.name ?? null;
   if (ledgerTx.type === "transfer" && ledgerTx.account_id && ledgerTx.to_account_id) {
     await applyInternalTransfer(tx, ledgerTx.account_id, ledgerTx.to_account_id, ledgerTx.amount);
+  } else if (ledgerTx.type === "card_bill_payment") {
+    await adjustCardBillPayment(tx, ledgerTx, false);
   } else if (
     ledgerTx.type === "expense" &&
     isBankTransferMethod(methodName) &&

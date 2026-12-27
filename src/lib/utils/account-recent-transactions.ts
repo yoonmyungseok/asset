@@ -130,6 +130,10 @@ export function recentTransactionDetailLabel(
     return tx.category.name;
   }
 
+  if (tx.type === 'card_bill_payment') {
+    return tx.card?.name ?? tx.category.name;
+  }
+
   if (tx.type === 'reimbursement_out' || tx.type === 'reimbursement_in') {
     return tx.merchant || tx.memo || tx.category.name;
   }
@@ -189,6 +193,7 @@ export function recentTransactionCashDelta(
     case 'reimbursement_in':
       return tx.account_id === accountId ? amount : toDecimal(0);
     case 'reimbursement_out':
+    case 'card_bill_payment':
       return tx.account_id === accountId ? amount.negated() : toDecimal(0);
     case 'transfer':
       if (tx.account_id === accountId && tx.to_account_id != null && tx.to_account_id !== accountId) {

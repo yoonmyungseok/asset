@@ -6,6 +6,7 @@ import { serializeAccountResponse } from "@/lib/api/serializers";
 import { apiError } from "@/lib/api-error";
 import { handleRouteError, jsonOk, parseJsonBody } from "@/lib/api/route-utils";
 import { prisma } from "@/lib/db";
+import { ServiceError } from "@/lib/service-error";
 import { accountToResponse, serializeAccountMetadata } from "@/lib/services/core";
 import { accountUpdateSchema } from "@/lib/validations/account";
 
@@ -94,20 +95,23 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     const { accountId: accountIdParam } = await params;
     const accountId = Number(accountIdParam);
 
-    const account = await prisma.account.findUnique({ where: { id: accountId } });
-    if (!account) {
-      return apiError(404, "계좌를 찾을 수 없습니다.");
-    }
+    await prisma.$transaction(async (tx) => {
+      const account = await tx.account.findUnique({ where: { id: accountId } });
+      if (!account) {
+        throw new ServiceError(404, "계좌를 찾을 수 없습니다.");
+      }
 
-    const hasHolding = await prisma.holding.findFirst({ where: { account_id: accountId } });
-    const hasTx = await prisma.investmentTransaction.findFirst({
-      where: { account_id: accountId },
+      const hasHolding = await tx.holding.findFirst({ where: { account_id: accountId } });
+      const hasTx = await tx.investmentTransaction.findFirst({ where: { account_id: accountId } });
+      const hasCardBill = await tx.ledgerTransaction.findFirst({
+        where: { account_id: accountId, type: "card_bill_payment" },
+      });
+      if (hasHolding || hasTx || hasCardBill) {
+        throw new ServiceError(400, "연관 데이터가 있어 삭제할 수 없습니다. 비활성화를 사용하세요.");
+      }
+
+      await tx.account.delete({ where: { id: accountId } });
     });
-    if (hasHolding || hasTx) {
-      return apiError(400, "연관 데이터가 있어 삭제할 수 없습니다. 비활성화를 사용하세요.");
-    }
-
-    await prisma.account.delete({ where: { id: accountId } });
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     return handleRouteError(error);
