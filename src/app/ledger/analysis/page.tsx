@@ -66,6 +66,13 @@ export default function LedgerAnalysisPage() {
     (a, b) => Number(b.amount) - Number(a.amount),
   );
   const totalCardExpense = sortedCards.reduce((sum, c) => sum + Number(c.amount), 0);
+  const totalExpenseAmount = Number(summary.total_expense);
+  const reimbursementInAmount = Number(summary.reimbursement_in_total);
+  const reimbursementOutAmount = Number(summary.reimbursement_out_total);
+  const showNetExpense = reimbursementInAmount > 0;
+  // 실소비 계산식: max(0, 결제 총액 - max(0, 반환입금 - 반환예정))
+  const reimbursementOffset = Math.max(0, reimbursementInAmount - reimbursementOutAmount);
+  const unappliedExcess = Math.max(0, reimbursementOffset - totalExpenseAmount);
 
   return (
     <div className="w-full min-h-screen bg-[#121316] p-4 pb-[calc(7.2rem+max(12px,env(safe-area-inset-bottom,0px)))] lg:p-6 lg:pb-6 font-sans text-gray-200 overflow-x-hidden">
@@ -106,6 +113,67 @@ export default function LedgerAnalysisPage() {
         categories={summary.by_category}
         totalExpense={summary.total_expense}
       />
+
+      {/* 정산 차감 후 실소비 보조 표시 (반환입금이 있을 때만 노출) */}
+      {showNetExpense && (
+        <section
+          aria-label="정산 차감 후 실소비"
+          className="mb-4 rounded-2xl border border-emerald-800/40 bg-[#1c1e24] p-5 shadow-sm"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-white">정산 차감 후 실소비</h2>
+                <span className="rounded-md border border-emerald-800/50 bg-emerald-950/50 px-2 py-0.5 text-[11px] font-semibold text-[#00d282]">
+                  보조 지표
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-gray-400">
+                연말정산 카드 공제는 결제 총액 기준이며, 정산 입금은 실소비 분석에서만 차감됩니다.
+              </p>
+            </div>
+            <div className="shrink-0 sm:text-right">
+              <span className="mb-0.5 block text-xs text-gray-400">실소비</span>
+              <span className="whitespace-nowrap text-xl font-bold tracking-tight tabular-nums text-[#00d282] sm:text-2xl">
+                {formatMoney(summary.net_expense)}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3">
+              <span className="mb-1 block text-xs text-gray-400">결제 총액</span>
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-white">
+                {formatMoney(summary.total_expense)}
+              </span>
+            </div>
+            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3">
+              <span className="mb-1 block text-xs text-gray-400">
+                반환입금{reimbursementOutAmount > 0 ? ' (반환예정 상계)' : ''}
+              </span>
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-gray-200">
+                {formatMoney(summary.reimbursement_in_total)}
+              </span>
+              {reimbursementOutAmount > 0 && (
+                <span className="mt-0.5 block text-[11px] tabular-nums text-gray-400">
+                  반환예정 {formatMoney(summary.reimbursement_out_total)} 상계
+                </span>
+              )}
+            </div>
+            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3">
+              <span className="mb-1 block text-xs text-gray-400">실소비 차감액</span>
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-[#00d282]">
+                {reimbursementOffset > 0 ? `-${formatMoney(reimbursementOffset)}` : formatMoney(0)}
+              </span>
+              {unappliedExcess > 0 && (
+                <span className="mt-0.5 block text-[11px] tabular-nums text-gray-400">
+                  결제 총액 초과분 {formatMoney(unappliedExcess)} 하한 0원 적용
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 전월 대비 지출 변화 카드 */}
       {summary.comparison && (
