@@ -37,6 +37,7 @@ model Account {
   holdings               Holding[]
   investment_transactions InvestmentTransaction[]
   yearly_limits          AccountYearlyLimit[]
+  target_allocation      AccountTargetAllocation?
   ledger_transactions    LedgerTransaction[]     @relation("LedgerAccount")
   ledger_to_transactions LedgerTransaction[]     @relation("LedgerToAccount")
   linked_cards           Card[]                  @relation("LinkedAccount")
@@ -104,6 +105,19 @@ model AccountYearlyLimit {
 
   @@unique([account_id, year], name: "uq_account_year")
   @@map("account_yearly_limits")
+}
+
+// 계좌별 목표 비중(M4-2). 목표를 설정한 활성 계좌들의 합계가 100%인지 검증한다.
+// 허용 밴드는 ±%p (M4-3 드리프트 판정의 기준).
+model AccountTargetAllocation {
+  id                     Int     @id @default(autoincrement())
+  account_id             Int     @unique
+  target_weight_percent  Decimal @default(0)
+  tolerance_band_percent Decimal @default(0)
+
+  account Account @relation(fields: [account_id], references: [id])
+
+  @@map("account_target_allocations")
 }
 
 model Category {

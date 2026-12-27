@@ -314,23 +314,6 @@ export const recurringItemUpdateSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
-export const recurringGenerateRequestSchema = z.object({
-  year: z.number().int(),
-  month: z.number().int(),
-});
-
-export const recurringGenerateItemSchema = z.object({
-  recurring_item_id: z.number().int(),
-  ledger_transaction_id: z.number().int().nullable().optional(),
-  status: z.string(),
-});
-
-export const recurringGenerateResponseSchema = z.object({
-  generated: z.number().int(),
-  skipped: z.number().int(),
-  items: z.array(recurringGenerateItemSchema),
-});
-
 export type CategoryBrief = z.infer<typeof categoryBriefSchema>;
 export type LedgerTransactionResponse = z.infer<typeof ledgerTransactionResponseSchema>;
 export type RecurringItemResponse = z.infer<typeof recurringItemResponseSchema>;

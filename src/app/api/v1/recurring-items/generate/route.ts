@@ -1,15 +1,6 @@
-import type { NextRequest } from "next/server";
+import { apiError } from "@/lib/api-error";
 
-import { handleRouteError, jsonOk, parseJsonBody } from "@/lib/api/route-utils";
-import { generateRecurringItems } from "@/lib/services/recurring-items";
-import { recurringGenerateRequestSchema } from "@/lib/validations/ledger";
-
-export async function POST(request: NextRequest) {
-  try {
-    const payload = parseJsonBody(recurringGenerateRequestSchema, await request.json());
-    const result = await generateRecurringItems(payload.year, payload.month);
-    return jsonOk(result);
-  } catch (error) {
-    return handleRouteError(error);
-  }
+/** 정기 항목은 조회용이므로 기존 생성 요청을 명시적으로 거부한다. */
+export async function POST() {
+  return apiError(410, "정기 항목은 가계부 거래를 생성하지 않습니다.");
 }

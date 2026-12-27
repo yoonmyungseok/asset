@@ -361,6 +361,7 @@ function RecurringPanel() {
 
   return (
     <div>
+      <p className="text-muted">정기 항목은 한눈에 확인하기 위한 목록이며 가계부에 자동으로 추가되지 않습니다.</p>
       {sortedItems.length > 0 && (
         <div className="card-grid card-grid-3" style={{ marginBottom: 16 }}>
           <div className="card stat-card">

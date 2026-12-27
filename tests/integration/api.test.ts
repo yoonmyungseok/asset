@@ -1003,33 +1003,21 @@ describe("API integration", () => {
     expect(names).not.toContain("비활성 ISA");
   });
 
-  it("test_recurring_generate", async () => {
+  it("정기 항목 등록과 새로고침은 가계부 거래를 생성하지 않는다", async () => {
     const incomeCategoryId = await getCategoryId("본봉", "급여");
-    const transferPaymentId = await getPaymentMethodId("계좌이체");
-
-    await apiClient.post("/api/v1/recurring-items", {
-      json: {
-        type: "income",
-        amount: 3500000,
-        category_id: incomeCategoryId,
-        payment_method_id: transferPaymentId,
-        merchant: "급여",
-        day_of_month: 25,
-      },
+    const created = await apiClient.post("/api/v1/recurring-items", {
+      json: { type: "income", amount: 3500000, category_id: incomeCategoryId, merchant: "급여", day_of_month: 25 },
     });
-
-    const first = await apiClient.post("/api/v1/recurring-items/generate", {
-      json: { year, month },
-    });
-    expect(first.status).toBe(200);
-    const firstData = await first.json<{ generated: number }>();
-    expect(firstData.generated).toBeGreaterThanOrEqual(1);
-
-    const second = await apiClient.post("/api/v1/recurring-items/generate", {
-      json: { year, month },
-    });
-    const secondData = await second.json<{ skipped: number }>();
-    expect(secondData.skipped).toBeGreaterThanOrEqual(1);
+    expect(created.status).toBe(201);
+    const { prisma } = await import("@/lib/db");
+    const before = await prisma.ledgerTransaction.count();
+    const refresh = await apiClient.post("/api/v1/dashboard/refresh");
+    expect(refresh.status).toBe(200);
+    expect((await refresh.json<{ recurring_generated: number }>()).recurring_generated).toBe(0);
+    const generate = await apiClient.post("/api/v1/recurring-items/generate", { json: { year, month } });
+    expect(generate.status).toBe(410);
+    expect(await prisma.ledgerTransaction.count()).toBe(before);
+    expect((await (await apiClient.get("/api/v1/recurring-items")).json<unknown[]>()).length).toBe(1);
   });
 
   it("test_snapshot_and_refresh", async () => {
@@ -1379,7 +1367,7 @@ describe("API integration", () => {
     expect(finalTarget.installments).toHaveLength(1);
   });
 
-  it("test_recurring_transfer_sort_and_generate_without_balance_effect", async () => {
+  it("test_recurring_transfer_sort_without_ledger_effect", async () => {
     const checkingTypeId = await getAccountTypeId("CHECKING");
     const savingsTypeId = await getAccountTypeId("SAVINGS");
 
@@ -1467,48 +1455,13 @@ describe("API integration", () => {
       .map((item) => item.day_of_month);
     expect(transferDays).toEqual([5, 31]);
 
-    // 2026년 2월 기준으로 생성 시 두 건 모두 생성되고 31일은 28일로 보정됨
-    const firstGen = await apiClient.post("/api/v1/recurring-items/generate", {
+    const { prisma } = await import("@/lib/db");
+    expect(await prisma.ledgerTransaction.count()).toBe(0);
+    const generate = await apiClient.post("/api/v1/recurring-items/generate", {
       json: { year: 2026, month: 2 },
     });
-    expect(firstGen.status).toBe(200);
-    const firstData = await firstGen.json<{
-      generated: number;
-      items: Array<{ recurring_item_id: number; status: string }>;
-    }>();
-    expect(firstData.items.find((i) => i.recurring_item_id === item5.id)?.status).toBe("created");
-    expect(firstData.items.find((i) => i.recurring_item_id === item31.id)?.status).toBe("created");
-
-    const febTxs = await (
-      await apiClient.get("/api/v1/ledger-transactions?from_date=2026-02-01&to_date=2026-02-28&type=transfer")
-    ).json<{
-      items: Array<{ transaction_date: string; to_account_id: number | null; memo: string | null }>;
-    }>();
-    const febA = febTxs.items.find((tx) => tx.to_account_id === toAccountA.id);
-    const febB = febTxs.items.find((tx) => tx.to_account_id === toAccountB.id);
-    expect(febA?.transaction_date.slice(0, 10)).toBe("2026-02-05");
-    expect(febB?.transaction_date.slice(0, 10)).toBe("2026-02-28");
-    expect(febA?.memo).toBe("정기 이체");
-
-    // 재실행 시 중복 생성되지 않음
-    const secondGen = await apiClient.post("/api/v1/recurring-items/generate", {
-      json: { year: 2026, month: 2 },
-    });
-    const secondData = await secondGen.json<{
-      items: Array<{ recurring_item_id: number; status: string }>;
-    }>();
-    expect(secondData.items.find((i) => i.recurring_item_id === item5.id)?.status).toBe(
-      "already_exists",
-    );
-    expect(secondData.items.find((i) => i.recurring_item_id === item31.id)?.status).toBe(
-      "already_exists",
-    );
-
-    // 월간 지출 요약에서는 제외됨
-    const summary = await (
-      await apiClient.get("/api/v1/ledger-transactions/summary?year=2026&month=2")
-    ).json<{ total_expense: string }>();
-    expect(Number(summary.total_expense)).toBe(0);
+    expect(generate.status).toBe(410);
+    expect(await prisma.ledgerTransaction.count()).toBe(0);
 
     // 계좌 잔액은 변경되지 않음
     const fromAfter = await (await apiClient.get(`/api/v1/accounts/${fromAccount.id}`)).json<{

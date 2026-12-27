@@ -33,6 +33,10 @@
 | GET, POST | `/api/v1/account-types` |
 | GET, PUT | `/api/v1/account-limits` |
 | DELETE | `/api/v1/account-limits/[limitId]` |
+| GET, POST | `/api/v1/allocations` |
+| PATCH, DELETE | `/api/v1/allocations/[allocationId]` |
+
+`GET /api/v1/allocations`는 목표가 설정된 활성 계좌들의 목표 비중 목록과 합계(`total_weight_percent`, `is_balanced = 합계가 정확히 100%`, `unbalanced_by = 합계 − 100`)를 목표 비중 내림차순으로 반환한다. `POST`는 `account_id` 기준 upsert, `PATCH`는 비중·밴드 수정, `DELETE`는 삭제를 수행한다. 목표 비중·허용 밴드(±%p)는 0 이상 100 이하이며, 비활성 계좌 지정은 422로 거부된다. 행이 하나도 없으면 빈 목록과 합계 0을 반환한다.
 
 ## Holdings & investments
 
@@ -125,7 +129,7 @@
 | PATCH, DELETE | `/api/v1/recurring-items/[itemId]` |
 | POST | `/api/v1/recurring-items/generate` |
 
-정기 항목은 `income` / `expense` / `transfer`(내 계좌 간 이체) 유형을 지원하며, `day_of_month` 오름차순으로 조회한다. `transfer` 항목은 시스템 `내부이체` 카테고리와 `계좌이체` 결제수단을 자동 연결하고, `generate`는 계좌 잔액을 변경하지 않고 가계부 거래 내역만 생성한다(29~31일은 짧은 달에서 말일로 보정).
+정기 항목은 한눈에 확인하는 목록으로, 가계부 거래를 생성하지 않는다. `income` / `expense` / `transfer`(내 계좌 간 이체) 유형을 지원하며 `day_of_month` 오름차순으로 조회한다. `transfer` 항목은 시스템 `내부이체` 카테고리와 `계좌이체` 결제수단을 자동 연결한다. 기존 `generate` API는 HTTP 410을 반환하며, 대시보드 새로고침 응답의 `recurring_generated`는 호환성을 위해 0을 반환한다. 기존 가계부 거래는 변경하지 않는다.
 
 ## Snapshots & reference
 

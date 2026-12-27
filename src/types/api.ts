@@ -333,6 +333,21 @@ export interface BudgetListResponse {
   items: Budget[];
 }
 
+export interface TargetAllocation {
+  id: number;
+  account_id: number;
+  account_name: string;
+  target_weight_percent: string;
+  tolerance_band_percent: string;
+}
+
+export interface TargetAllocationSummaryResponse {
+  items: TargetAllocation[];
+  total_weight_percent: string;
+  is_balanced: boolean;
+  unbalanced_by: string;
+}
+
 export interface LedgerNarration {
   year: number;
   month: number;

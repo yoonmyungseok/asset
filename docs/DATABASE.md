@@ -28,6 +28,7 @@
 |-------|------|
 | `AccountType` | 계좌 유형 마스터 |
 | `Account` | 계좌·현금 잔액 |
+| `AccountTargetAllocation` | 계좌별 목표 비중·허용 밴드 (M4-2, 계좌당 1행) |
 | `Holding` | 보유 종목·예금 등 |
 | `InvestmentTransaction` | 매수·매도·입출금 등 |
 | `AccountYearlyLimit` | 연간 납입 한도 |
@@ -90,6 +91,7 @@ npm run db:migrate
 | `20261227120000_add_tax_card_base_limits` | `TaxCardRuleYear.child_count` 컬럼 및 `TaxCardBaseLimit` 테이블 |
 | `20261227130000_add_tax_extra_limit_over_70m` | `TaxCardRuleYear.extra_limit_over_70m` 컬럼 (M2-1 확정: 7천만원 초과 구간 추가한도 100만원) |
 | `20261228000000_add_budgets` | `Budget` 테이블 (M3-1: 최상위 지출 카테고리·월 단위 예산) |
+| `20261227140000_add_account_target_allocations` | `AccountTargetAllocation` 테이블 (M4-2: 계좌별 목표 비중·허용 밴드) |
 
 개발 중 스키마만 맞출 때: `npm run db:push` (팀 정책에 따름).
 

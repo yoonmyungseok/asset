@@ -1,4 +1,5 @@
 import type {
+  AccountTargetAllocation,
   Budget,
   Card,
   CardBenefit,
@@ -165,6 +166,20 @@ export function serializeRecurringItem(item: RecurringItemWithRelations): Recurr
     frequency: item.frequency,
     day_of_month: item.day_of_month,
     is_active: item.is_active,
+  };
+}
+
+type AllocationWithAccount = AccountTargetAllocation & {
+  account: { name: string };
+};
+
+export function serializeTargetAllocation(item: AllocationWithAccount) {
+  return {
+    id: item.id,
+    account_id: item.account_id,
+    account_name: item.account.name,
+    target_weight_percent: toDecimal(item.target_weight_percent),
+    tolerance_band_percent: toDecimal(item.tolerance_band_percent),
   };
 }
 

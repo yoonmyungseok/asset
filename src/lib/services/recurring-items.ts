@@ -8,10 +8,6 @@ import {
   getInternalTransferCategory,
   validateAccountForTransfer,
 } from "@/lib/services/bank-transfers";
-import {
-  applySqliteDateRange,
-  monthSqliteDateBounds,
-} from "@/lib/sqlite-date-filter";
 import { getQuote, RateLimitError } from "@/lib/external/market-data";
 import { ASSET_CLASS_DEPOSIT } from "@/lib/utils";
 import type {
@@ -200,85 +196,4 @@ export async function refreshPrices(holdingIds?: number[]) {
   }
 
   return { updated, failed };
-}
-
-export async function generateRecurringItems(year: number, month: number) {
-  const items = await prisma.recurringItem.findMany({
-    where: { is_active: true },
-    include: {
-      category: { include: { parent: true } },
-      payment_method: true,
-      account: { select: { name: true } },
-      to_account: { select: { name: true } },
-      card: true,
-    },
-    orderBy: [{ day_of_month: "asc" }, { id: "asc" }],
-  });
-
-  let generated = 0;
-  let skipped = 0;
-  const results: Array<{
-    recurring_item_id: number;
-    ledger_transaction_id?: number;
-    status: string;
-  }> = [];
-
-  const { from, to } = monthSqliteDateBounds(year, month);
-  const lastDay = new Date(year, month, 0).getDate();
-
-  for (const item of items) {
-    const memo = item.memo ?? (item.type === "transfer" ? "정기 이체" : `정기 ${item.type}`);
-    const existing = await prisma.ledgerTransaction.findFirst({
-      where: await applySqliteDateRange(
-        {
-          type: item.type,
-          category_id: item.category_id,
-          amount: item.amount,
-          account_id: item.account_id,
-          to_account_id: item.to_account_id,
-          memo,
-        },
-        "ledger_transactions",
-        from,
-        to,
-      ),
-    });
-
-    if (existing) {
-      skipped += 1;
-      results.push({ recurring_item_id: item.id, status: "already_exists" });
-      continue;
-    }
-
-    // 29~31일 설정 항목은 말일이 짧은 달에서 해당 월의 마지막 날로 보정한다.
-    // UTC 자정으로 생성해 KST 등 타임존에서 날짜가 하루 밀리지 않도록 한다.
-    const day = Math.min(Math.max(item.day_of_month, 1), lastDay);
-    const txDate = new Date(Date.UTC(year, month - 1, day));
-
-    // 계좌 잔액의 이중 증감을 막기 위해 자동 생성은 거래 내역만 기록한다.
-    const tx = await prisma.ledgerTransaction.create({
-      data: {
-        transaction_date: txDate,
-        type: item.type,
-        amount: item.amount,
-        category_id: item.category_id,
-        payment_method_id: item.payment_method_id,
-        account_id: item.account_id,
-        to_account_id: item.to_account_id,
-        card_id: item.card_id,
-        merchant: item.merchant,
-        memo,
-        is_fixed: true,
-      },
-    });
-
-    generated += 1;
-    results.push({
-      recurring_item_id: item.id,
-      ledger_transaction_id: tx.id,
-      status: "created",
-    });
-  }
-
-  return { generated, skipped, items: results };
 }

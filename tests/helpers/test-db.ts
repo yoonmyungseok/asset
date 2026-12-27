@@ -26,6 +26,7 @@ const USER_TABLES = [
   "liability_snapshots",
   "daily_snapshots",
   "accounts",
+  "account_target_allocations",
   "budgets",
   "categories",
   "payment_methods",
