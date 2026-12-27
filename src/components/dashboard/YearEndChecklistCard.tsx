@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import type { DashboardQuery } from './useDashboardQuery';
 import type { YearEndChecklist } from '@/types/api';
@@ -11,7 +12,21 @@ function severityClass(severity: 'info' | 'warning'): string {
 }
 
 export function YearEndChecklistCard({ query }: { query: DashboardQuery<YearEndChecklist> }) {
-  const { data, status } = query;
+  const { data, status, reload } = query;
+  const [today, setToday] = useState<Date | null>(null);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const updateDate = (refresh: boolean) => {
+      const now = new Date();
+      setToday(now);
+      if (refresh) void reload();
+      const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(() => updateDate(true), nextDay.getTime() - now.getTime() + 100);
+    };
+    updateDate(false);
+    return () => clearTimeout(timer);
+  }, [reload]);
 
   // 비시즌(1~9월)에는 홈을 차지하지 않고 숨긴다.
   if (status === 'loading' && !data) {
@@ -20,7 +35,10 @@ export function YearEndChecklistCard({ query }: { query: DashboardQuery<YearEndC
   if (status === 'error' || !data) {
     return null;
   }
-  if (!data.visible || data.items.length === 0) {
+  if (
+    !today || today.getFullYear() !== data.year || today.getMonth() + 1 !== data.month ||
+    today.getMonth() < 9 || !data.visible || data.items.length === 0
+  ) {
     return null;
   }
 

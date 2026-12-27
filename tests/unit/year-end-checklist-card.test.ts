@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
-import { render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { YearEndChecklistCard } from "@/components/dashboard/YearEndChecklistCard";
 import type { YearEndChecklist } from "@/types/api";
@@ -10,11 +10,33 @@ function buildQuery(data: YearEndChecklist | null) {
   return {
     data,
     status: data ? ("success" as const) : ("loading" as const),
-    reload: () => {},
+    reload: async () => {},
   };
 }
 
 describe("YearEndChecklistCard", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2027, 10, 15));
+  });
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it("연도가 바뀌면 열려 있던 카드를 숨기고 재조회한다", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 11, 31, 23, 59, 59));
+    const reload = vi.fn(async () => {});
+    const data: YearEndChecklist = {
+      year: 2027, month: 12, visible: true,
+      pension_limit: "0", pension_contributed: "0", isa_limit: "0", isa_contributed: "0",
+      items: [{ code: "NO_PENSION_DATA", severity: "info", title: "연금 한도 안내", detail: "확인", remaining: null, action_href: "/investment" }],
+    };
+    render(React.createElement(YearEndChecklistCard, { query: { ...buildQuery(data), reload } }));
+    expect(screen.getByText(/연금 한도 안내/)).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+    expect(screen.queryByText(/연금 한도 안내/)).toBeNull();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
   it("시즌에는 연금·ISA·카드 경고와 참고용 문구를 표시한다", () => {
     const data: YearEndChecklist = {
       year: 2027,

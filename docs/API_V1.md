@@ -129,6 +129,8 @@
 `GET /api/v1/tax/saving-simulation`은 카드 예상 소득공제(`expected_deduction`)에 총급여 기준 간이 한계세율(5,000만원 이하 6.6%·8,800만원 이하 16.5%·1.5억원 이하 26.4%·초과 38.5%, 지방소득세 포함 추정치)을 곱한 절세액, 연금저축·IRP 납입 예정 총액(`pension_contribution`, 생략 시 해당 연도 기납입 합계)과 ISA 전환액(`isa_conversion_amount`, 생략 시 0원)을 합산해 기본 900만원 + 전환액 10%(최대 300만원) 한도로 캡한 뒤 세액공제율(총급여 5,500만원 이하 16.5%·초과 13.2%)을 곱한 세액공제액, 그리고 합계 예상 환급액(`total_saving`)을 반환한다. 총급여 미입력 시 카드 절세액·합계는 `null`이고 `warnings`에 `NO_SALARY`를 담는다. 전부 참고용 추정치이며 `/ledger/tax-card`의 통합 절세 시뮬레이터 섹션이 이 API를 호출한다.
 `GET /api/v1/year-end-checklist`는 연말 시즌(10~12월, `month` 생략 시 현재 월) 홈 카드용 점검 목록을 반환한다. 연금저축·IRP 활성 계좌의 해당 연도 한도·납입 합계 잔여(`PENSION_REMAINING`), ISA 활성 계좌의 한도·납입 합계 잔여(`ISA_REMAINING`), 카드 25% 시작선 잔여(`CARD_THRESHOLD`)를 `warning`으로, 소진·달성·한도 정보 없음은 `info`로 구분한다. 1~9월에는 `visible=false`와 빈 `items`를 반환해 홈에서 숨긴다. 전부 참고용 추정치이며 홈의 연말 체크리스트 카드가 이 API를 호출한다.
 
+홈 카드는 브라우저의 현재 연도가 조회된 귀속연도와 같고 현재 월이 응답의 월과 일치하는 10~12월에만 표시한다. 귀속연도는 현재 `TAX_TRACKER_YEAR`(2027)이며 API에서 임의 연도·월을 명시해 조회하는 기능은 별도다. 날짜가 바뀌면 홈 카드는 날짜를 다시 확인하고 체크리스트를 재조회한다.
+
 ## Recurring items
 
 | Method | Path |
