@@ -232,6 +232,59 @@ model CardSettlement {
   @@map("card_settlements")
 }
 
+// --- Tax card tracker (year-end income deduction) ---
+// 2027년 귀속 신용카드등 소득공제 기준표. 수치는 가정치(draft-assumption)이며
+// 국세청 2027년 안내 확정 후 값만 교체한다.
+
+model TaxCardRuleYear {
+  id                   Int      @id @default(autoincrement())
+  year                 Int      @unique
+  total_salary         Int?
+  threshold_rate       Float    @default(0.25)
+  base_limit_under_70m   Int    @default(3000000)
+  base_limit_70m_to_120m Int    @default(2500000)
+  base_limit_over_120m   Int    @default(2000000)
+  extra_limit          Int      @default(3000000)
+  status               String   @default("draft-assumption")
+  source_note          String?
+  created_at           DateTime @default(now())
+
+  rates    TaxCardRate[]
+  mappings TaxDeductionMapping[]
+
+  @@map("tax_card_rule_years")
+}
+
+model TaxCardRate {
+  id           Int     @id @default(autoincrement())
+  rule_year_id Int
+  code         String
+  label        String
+  rate         Float
+  applies_to   String?
+  note         String?
+
+  rule_year TaxCardRuleYear @relation(fields: [rule_year_id], references: [id], onDelete: Cascade)
+
+  @@unique([rule_year_id, code], name: "uq_tax_rate_year_code")
+  @@map("tax_card_rates")
+}
+
+model TaxDeductionMapping {
+  id             Int     @id @default(autoincrement())
+  rule_year_id   Int
+  source_kind    String
+  source_value   String
+  deduction_code String
+  priority       Int     @default(0)
+  reason         String?
+
+  rule_year TaxCardRuleYear @relation(fields: [rule_year_id], references: [id], onDelete: Cascade)
+
+  @@unique([rule_year_id, source_kind, source_value], name: "uq_tax_mapping_source")
+  @@map("tax_deduction_mappings")
+}
+
 model LedgerTransaction {
   id                Int      @id @default(autoincrement())
   transaction_date  DateTime

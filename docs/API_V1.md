@@ -87,6 +87,16 @@
 | PATCH, DELETE | `/api/v1/liabilities/[liabilityId]/installments/[installmentId]` |
 | POST | `/api/v1/liabilities/[liabilityId]/installments/[installmentId]/pay` |
 
+## Tax card tracker (연말정산)
+
+| Method | Path |
+|--------|------|
+| GET | `/api/v1/tax/card-tracker?year=` |
+| PUT | `/api/v1/tax/profile` |
+
+집계: 총급여 × 25% 시작선 초과분을 유형별 금액 비례로 배분해 공제율 적용(단순화 가정).
+수치는 `tax_card_*` 기준표(가정치, `npm run db:seed`로 투입)에서 읽는다.
+
 ## Recurring items
 
 | Method | Path |

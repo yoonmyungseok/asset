@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
 import { runCareSeed } from "../src/lib/care/seed";
+import { TAX_CARD_2027_DRAFT } from "../src/lib/data/tax-card-rules-2027";
 
 const prisma = new PrismaClient();
 
@@ -28,6 +29,108 @@ const CATEGORY_SEEDS = [
   { type: "income", name: "급여", children: ["본봉", "상여"] },
   { type: "income", name: "기타수입", children: ["이자", "배당", "기타"] },
 ] as const;
+
+export async function runTaxCardSeed(client: PrismaClient = prisma) {
+  // 2027년 카드공제 기준표 시드. 수치는 TAX_CARD_2027_DRAFT 가정치를 그대로 옮긴다.
+  // 확정 세법이 나오면 드래프트 파일만 고치고 이 함수는 그대로 재실행한다.
+  const draft = TAX_CARD_2027_DRAFT;
+  const limitFor = (max: number | null, fallback: number) =>
+    draft.baseLimits.find((b) => b.maxTotalSalary === max)?.baseLimit ?? fallback;
+
+  const rule = await client.taxCardRuleYear.upsert({
+    where: { year: draft.year },
+    update: {
+      threshold_rate: draft.thresholdRate,
+      base_limit_under_70m: limitFor(70_000_000, 3000000),
+      base_limit_70m_to_120m: limitFor(120_000_000, 2500000),
+      base_limit_over_120m: limitFor(null, 2000000),
+      extra_limit: draft.extraLimit.amount,
+      status: draft.status,
+      source_note: draft.sourceNote,
+    },
+    create: {
+      year: draft.year,
+      threshold_rate: draft.thresholdRate,
+      base_limit_under_70m: limitFor(70_000_000, 3000000),
+      base_limit_70m_to_120m: limitFor(120_000_000, 2500000),
+      base_limit_over_120m: limitFor(null, 2000000),
+      extra_limit: draft.extraLimit.amount,
+      status: draft.status,
+      source_note: draft.sourceNote,
+    },
+  });
+
+  for (const rate of draft.rates) {
+    await client.taxCardRate.upsert({
+      where: {
+        uq_tax_rate_year_code: { rule_year_id: rule.id, code: rate.code },
+      },
+      update: {
+        label: rate.label,
+        rate: rate.rate,
+        applies_to: rate.appliesTo,
+        note: rate.note,
+      },
+      create: {
+        rule_year_id: rule.id,
+        code: rate.code,
+        label: rate.label,
+        rate: rate.rate,
+        applies_to: rate.appliesTo,
+        note: rate.note,
+      },
+    });
+  }
+
+  // EXCLUDED는 priority와 무관하게 항상 우선한다(집계 서비스 규칙).
+  // 보험·월세·통신기기할부 제외분은 확정 후 분류하므로 시드하지 않는다.
+  const mappings = [
+    { source_kind: "card_type", source_value: "credit", deduction_code: "CREDIT", priority: 10, reason: "기본 매핑" },
+    { source_kind: "card_type", source_value: "debit", deduction_code: "DEBIT_CASH", priority: 10, reason: "기본 매핑" },
+    { source_kind: "payment_method", source_value: "현금", deduction_code: "DEBIT_CASH", priority: 20, reason: "현금영수증 전제" },
+    { source_kind: "category", source_value: "대중교통", deduction_code: "TRANSIT", priority: 30, reason: "CATEGORY_SEEDS 교통/대중교통" },
+    { source_kind: "tag", source_value: "도서공연", deduction_code: "BOOK_PERF", priority: 30, reason: "수동 태그 필요" },
+    { source_kind: "tag", source_value: "전통시장", deduction_code: "MARKET", priority: 30, reason: "수동 태그 필요" },
+    { source_kind: "category", source_value: "관리비", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "category", source_value: "공과금", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
+    { source_kind: "transaction_type", source_value: "transfer", deduction_code: "EXCLUDED", priority: 100, reason: "지출이 아닌 이동" },
+  ] as const;
+
+  for (const mapping of mappings) {
+    await upsertTaxMapping(client, rule.id, mapping);
+  }
+
+  return rule;
+}
+
+async function upsertTaxMapping(
+  client: PrismaClient,
+  ruleId: number,
+  mapping: { source_kind: string; source_value: string; deduction_code: string; priority: number; reason: string },
+) {
+  await client.taxDeductionMapping.upsert({
+    where: {
+      uq_tax_mapping_source: {
+        rule_year_id: ruleId,
+        source_kind: mapping.source_kind,
+        source_value: mapping.source_value,
+      },
+    },
+    update: {
+      deduction_code: mapping.deduction_code,
+      priority: mapping.priority,
+      reason: mapping.reason,
+    },
+    create: {
+      rule_year_id: ruleId,
+      source_kind: mapping.source_kind,
+      source_value: mapping.source_value,
+      deduction_code: mapping.deduction_code,
+      priority: mapping.priority,
+      reason: mapping.reason,
+    },
+  });
+}
 
 export async function runSeed(client: PrismaClient = prisma) {
   for (const seed of ACCOUNT_TYPE_SEEDS) {
@@ -109,21 +212,33 @@ export async function runSeed(client: PrismaClient = prisma) {
 async function main() {
   await runSeed();
   await runCareSeed(prisma);
+  await runTaxCardSeed(prisma);
 
-  const [accountTypes, categories, paymentMethods] = await Promise.all([
+  const [accountTypes, categories, paymentMethods, taxRules, taxRates, taxMappings] = await Promise.all([
     prisma.accountType.count(),
     prisma.category.count(),
     prisma.paymentMethod.count(),
+    prisma.taxCardRuleYear.count(),
+    prisma.taxCardRate.count(),
+    prisma.taxDeductionMapping.count(),
   ]);
 
-  console.log(`Seeded: account_types=${accountTypes}, categories=${categories}, payment_methods=${paymentMethods}`);
+  console.log(
+    `Seeded: account_types=${accountTypes}, categories=${categories}, payment_methods=${paymentMethods}, tax_rule_years=${taxRules}, tax_rates=${taxRates}, tax_mappings=${taxMappings}`,
+  );
 }
 
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+// 직접 실행(tsx prisma/seed.ts)할 때만 시드를 수행한다.
+// 테스트 등에서 함수를 import해도 main()이 따라 실행되지 않는다.
+const invokedAsScript =
+  process.argv[1]?.replace(/\\/g, "/").endsWith("prisma/seed.ts") ?? false;
+if (invokedAsScript) {
+  main()
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}

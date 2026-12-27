@@ -78,6 +78,12 @@ export default function LedgerAnalysisPage() {
           >
             <span>←</span> 거래목록
           </Link>
+          <Link
+            href="/ledger/tax-card"
+            className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white"
+          >
+            연말정산 카드 트래커
+          </Link>
         </div>
       </header>
 

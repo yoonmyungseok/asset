@@ -327,3 +327,32 @@ export interface AccountSnapshotPoint {
   snapshot_date: string;
   balance_value: string;
 }
+
+export interface TaxProfile {
+  year: number;
+  total_salary: number;
+}
+
+export interface TaxCardTracker {
+  year: number;
+  total_salary: number | null;
+  threshold: string;
+  eligible_total: string;
+  unmapped_total: string;
+  over_threshold: string;
+  progress_rate: string;
+  base_limit: number | null;
+  raw_deduction: string;
+  expected_deduction: string;
+  by_code: {
+    code: string;
+    label: string;
+    rate: number;
+    amount: string;
+    deduction: string;
+  }[];
+  monthly: {
+    month: number;
+    eligible: string;
+  }[];
+}
