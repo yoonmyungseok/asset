@@ -14,6 +14,7 @@
     "db:seed": "tsx scripts/run-prisma.ts db seed",
     "db:import": "tsx scripts/migrate-db.ts",
     "db:studio": "tsx scripts/run-prisma.ts studio",
+    "report:pension": "tsx scripts/monthly-pension-report.ts",
     "lint": "eslint .",
     "postinstall": "prisma generate"
   },

@@ -51,6 +51,7 @@ npm run dev
 | `npm run db:migrate` | Prisma 개발 마이그레이션 실행 |
 | `npm run db:seed` | 기본 데이터와 건강 시드 입력 |
 | `npm run db:studio` | Prisma Studio 실행 |
+| `npm run report:pension` | 월간 연금·ISA 리포트 생성 (`logs/pension-report-YYYY-MM.md`, `--month YYYY-MM`·`--dry-run` 지원) |
 
 ## PM2로 실행하기
 
