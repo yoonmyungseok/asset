@@ -447,9 +447,12 @@ export async function getTaxCardTracker(
   );
   const baseLimit = resolvedLimit?.base_limit ?? null;
   const baseLimitLabel = resolvedLimit?.label ?? null;
-  const cap = baseLimit == null
-    ? null
-    : new Decimal(baseLimit + rule.extra_limit);
+  // 추가한도는 총급여 7천만원 기준 2구간이다(조특법 제126조의2 제11항제1호).
+  const extraLimit =
+    rule.total_salary != null && rule.total_salary > 70_000_000
+      ? rule.extra_limit_over_70m
+      : rule.extra_limit;
+  const cap = baseLimit == null ? null : new Decimal(baseLimit + extraLimit);
   const expectedDeduction = cap == null ? rawDeduction : Decimal.min(rawDeduction, cap);
   const draftRate = (code: string, fallback: number) =>
     TAX_CARD_2027_DRAFT.rates.find((row) => row.code === code)?.rate ?? fallback;
@@ -501,6 +504,8 @@ export async function updateTaxProfile(
   const draft = TAX_CARD_2027_DRAFT;
   const limitFor = (max: number | null, fallback: number) =>
     draft.baseLimits.find((row) => row.maxTotalSalary === max)?.baseLimit ?? fallback;
+  const extraFor = (max: number | null, fallback: number) =>
+    draft.extraLimit.tiers.find((tier) => tier.maxTotalSalary === max)?.amount ?? fallback;
 
   const updateData: { total_salary?: number; child_count?: number } = {};
   if (input.total_salary !== undefined) {
@@ -521,7 +526,8 @@ export async function updateTaxProfile(
       base_limit_under_70m: limitFor(70_000_000, 3000000),
       base_limit_70m_to_120m: limitFor(120_000_000, 2500000),
       base_limit_over_120m: limitFor(null, 2000000),
-      extra_limit: draft.extraLimit.amount,
+      extra_limit: extraFor(70_000_000, 2000000),
+      extra_limit_over_70m: extraFor(null, 1000000),
       status: draft.status,
       source_note: draft.sourceNote,
     },

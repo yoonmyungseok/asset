@@ -57,7 +57,7 @@ async function seedLedger() {
     });
 
   // 신용 1,000만원 → CREDIT, 체크 500만원 → DEBIT_CASH,
-  // 대중교통 200만원 → TRANSIT(카드보다 우선), 내부이체 → 제외, 수입 → 무시
+  // 대중교통 200만원(신용카드) → 2027년 대중교통 우대 삭제로 CREDIT, 내부이체 → 제외, 수입 → 무시
   await tx(`${YEAR}-03-15T00:00:00.000Z`, "expense", 10_000_000, food.id, credit.id);
   await tx(`${YEAR}-06-20T00:00:00.000Z`, "expense", 5_000_000, food.id, debit.id);
   await tx(`${YEAR}-06-21T00:00:00.000Z`, "expense", 2_000_000, transit.id, credit.id);
@@ -104,21 +104,21 @@ describe("tax card tracker API", () => {
     expect(Number(body.progress_rate)).toBeCloseTo(1.36, 5);
     expect(Number(body.unmapped_total)).toBe(0);
 
-    // 초과분 비례배분: CREDIT 450만×10/17×15% = 397,058
+    // 초과분 비례배분: CREDIT 450만×12/17×15% = 476,470, DEBIT 450만×5/17×30% = 397,058
     const byCode = new Map(body.by_code.map((row) => [row.code, row]));
-    expect(Number(byCode.get("CREDIT")!.amount)).toBe(10_000_000);
-    expect(Number(byCode.get("CREDIT")!.deduction)).toBe(397058);
+    expect(Number(byCode.get("CREDIT")!.amount)).toBe(12_000_000);
+    expect(Number(byCode.get("CREDIT")!.deduction)).toBe(476470);
     expect(Number(byCode.get("DEBIT_CASH")!.deduction)).toBe(397058);
-    expect(Number(byCode.get("TRANSIT")!.deduction)).toBe(211764);
+    expect(byCode.has("TRANSIT")).toBe(false);
 
-    // 합계 1,005,880 < 한도(300만+300만)라 전액 인정
-    expect(Number(body.raw_deduction)).toBe(1005880);
-    expect(Number(body.expected_deduction)).toBe(1005880);
+    // 합계 873,528 < 한도(300만+200만)라 전액 인정
+    expect(Number(body.raw_deduction)).toBe(873528);
+    expect(Number(body.expected_deduction)).toBe(873528);
     expect(body.base_limit).toBe(3000000);
     expect(body.scenario.phase).toBe("after_threshold");
     expect(body.scenario.recommended_payment).toBe("debit_cash");
     expect(Number(body.scenario.remaining_to_threshold)).toBe(0);
-    expect(Number(body.scenario.remaining_deduction_limit)).toBe(6_000_000 - 1_005_880);
+    expect(Number(body.scenario.remaining_deduction_limit)).toBe(5_000_000 - 873_528);
 
     const byMonth = new Map(body.monthly.map((row) => [row.month, Number(row.eligible)]));
     expect(byMonth.get(3)).toBe(10_000_000);
@@ -185,7 +185,7 @@ describe("tax card tracker API", () => {
     }
   });
 
-  it("초안 매핑(따릉이·제외 9종)을 집계에 반영한다", async () => {
+  it("제외 9종을 집계에서 제외한다(따릉이는 결제수단 기본 매핑)", async () => {
     await runTaxCardSeed(prisma);
 
     const payMethod = await prisma.paymentMethod.upsert({
@@ -227,7 +227,7 @@ describe("tax card tracker API", () => {
         },
       });
 
-    // 대조군 + 따릉이는 집계, 나머지 9종은 신용카드 결제라도 제외
+    // 대조군 + 따릉이(신용카드 → CREDIT)는 집계, 나머지 9종은 신용카드 결제라도 제외
     await tx(`${YEAR}-03-10T00:00:00.000Z`, 1_000_000, "외식");
     await tx(`${YEAR}-03-11T00:00:00.000Z`, 500_000, "따릉이");
     for (const name of [
@@ -271,20 +271,20 @@ describe("tax card tracker API", () => {
     expect(Number(scenarioCheck.scenario.remaining_to_threshold)).toBe(11_000_000);
 
     const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
-    expect(byCode.get("CREDIT")).toBe(1_000_000);
-    expect(byCode.get("TRANSIT")).toBe(500_000);
+    expect(byCode.get("CREDIT")).toBe(1_500_000);
+    expect(byCode.has("TRANSIT")).toBe(false);
     expect(byCode.has("EXCLUDED")).toBe(false);
   });
 
   it("동명 잎 카테고리를 전체 경로로 구분한다", async () => {
     const rule = await runTaxCardSeed(prisma);
-    // 잎 이름에는 매핑이 없고 경로에만 있는 경우: 경로A/모호만 TRANSIT
+    // 잎 이름에는 매핑이 없고 경로에만 있는 경우: 경로A/모호만 MARKET
     await prisma.taxDeductionMapping.create({
       data: {
         rule_year_id: rule.id,
         source_kind: "category_path",
         source_value: "경로A/모호",
-        deduction_code: "TRANSIT",
+        deduction_code: "MARKET",
         priority: 40,
         reason: "테스트 경로 분리",
       },
@@ -340,11 +340,11 @@ describe("tax card tracker API", () => {
       by_code: { code: string; amount: string }[];
     };
 
-    // 경로A/모호 100만원은 TRANSIT, 경로B/모호 100만원은 신용카드 기본 매핑
+    // 경로A/모호 100만원은 MARKET, 경로B/모호 100만원은 신용카드 기본 매핑
     expect(Number(body.eligible_total)).toBe(2_000_000);
     expect(Number(body.unmapped_total)).toBe(0);
     const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
-    expect(byCode.get("TRANSIT")).toBe(1_000_000);
+    expect(byCode.get("MARKET")).toBe(1_000_000);
     expect(byCode.get("CREDIT")).toBe(1_000_000);
   });
 
@@ -465,7 +465,7 @@ describe("tax card tracker API", () => {
     for (const [categoryId, amount] of [
       [housingRent.id, 700_000], // 주거/월세 → EXCLUDED
       [dateRent.id, 100_000], // 데이트/월세 → leaf fallback 차단 → CREDIT
-      [realTransit.id, 50_000], // 교통/대중교통 → TRANSIT
+      [realTransit.id, 50_000], // 교통/대중교통 → 2027년 우대 삭제로 CREDIT
       [dateTransit.id, 80_000], // 데이트/대중교통 → leaf fallback 차단 → CREDIT
     ] as const) {
       await prisma.ledgerTransaction.create({
@@ -500,8 +500,8 @@ describe("tax card tracker API", () => {
     expect(Number(body.unmapped_total)).toBe(0);
     expect(body.unmapped_count).toBe(0);
     const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
-    expect(byCode.get("CREDIT")).toBe(180_000);
-    expect(byCode.get("TRANSIT")).toBe(50_000);
+    expect(byCode.get("CREDIT")).toBe(230_000);
+    expect(byCode.has("TRANSIT")).toBe(false);
   });
 
   it("자녀 수에 따라 기본한도와 예상 공제 상한이 달라지고, 현금영수증 태그로 현금·계좌이체를 집계한다", async () => {
@@ -582,7 +582,7 @@ describe("tax card tracker API", () => {
     expect(body1.child_count).toBe(1);
     expect(body1.base_limit).toBe(3_500_000);
     expect(body1.base_limit_label).toContain("자녀 1명");
-    expect(body1.status).toBe("draft-assumption");
+    expect(body1.status).toBe("confirmed");
     expect(Number(body1.eligible_total)).toBe(35_000_000);
     expect(body1.unmapped_count).toBe(1);
     expect(Number(body1.unmapped_total)).toBe(100_000);
@@ -601,6 +601,6 @@ describe("tax card tracker API", () => {
     );
     const body2 = (await res2.json()) as { base_limit: number; expected_deduction: string };
     expect(body2.base_limit).toBe(4_000_000);
-    expect(Number(body2.expected_deduction)).toBeLessThanOrEqual(4_000_000 + 3_000_000);
+    expect(Number(body2.expected_deduction)).toBeLessThanOrEqual(4_000_000 + 2_000_000);
   });
 });

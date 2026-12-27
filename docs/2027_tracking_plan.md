@@ -68,7 +68,7 @@
 
 | ID | 작업 | 완료 기준 | 검증 방법 | 상태 |
 |---|---|---|---|---|
-| M2-1 | 2027 공식 기준 확인 | 국세청·기재부 공식 자료로 공제율·한도·자녀 수별 한도 확인, 출처 URL을 `source_note`에 기록, `status`를 `confirmed`로 변경 | 공식 출처 링크 | ⬜ |
+| M2-1 | 2027 공식 기준 확인 | 국세청·기재부 공식 자료로 공제율·한도·자녀 수별 한도 확인, 출처 URL을 `source_note`에 기록, `status`를 `confirmed`로 변경 | 공식 출처 링크 | ✅ |
 | M2-2 | 자녀 수별 기본한도 | 기준표에 자녀 수 필드 추가, 0/1/2명 경계 테스트 통과 | 단위·통합 테스트 | ✅ |
 | M2-3 | 현금영수증 플래그 | 현금·계좌이체 거래에 발급 여부 입력, 미발급분은 공제 제외 | 단위·통합 테스트 | ✅ |
 | M2-4 | 공제 시나리오 안내 | "시작선 도달 전에는 신용카드, 도달 후에는 체크카드" 전환 시점과 남은 금액 표시 | 화면 + 단위·통합 테스트 | ✅ |
@@ -154,6 +154,9 @@ M1은 1월 거래가 쌓이기 시작하는 시점이라 최우선이다. 단, �
 | 2026-12-27 | M2-2·M2-3 | ✅ S6 실제 DB 반영 완료 | `data/asset.m2-2-backup-20261227.db` 백업(`integrity_check=ok`) 후 기존 `db:push` 적용분 3건(`card_benefits`, `liability_installments`, `tax_card_tracker`) `migrate resolve --applied` 정리 → `20261227120000_add_tax_card_base_limits` 적용 → `npm run db:seed` 2회 완전 멱등(`tax_card_base_limits=5`, `NULL` 상한 1행, `tax_deduction_mappings=32`, `cash_receipt:issued` 추가·`payment_method:현금` 제거, `total_salary` 보존). 기존 PM2 서버 HTTP 200 호환 및 신규 서비스 조회 정상 확인. S7 커밋·자동 재배포만 대기 |
 | 2026-12-27 | M2-2·M2-3 | ✅ S7 커밋·PM2 반영 완료 | 커밋 `6ca7055` (`origin/main` 반영), 라이브 API 응답(`child_count`, `base_limit_label`, `status`) 확인 |
 | 2026-12-27 | M2-4 | ✅ 구현·검증 완료 | `computeTaxCardScenario` 순수 함수 및 `scenario` API 필드/검증 스키마/타입 추가, `/ledger/tax-card` 전환 시나리오 안내 카드 구현, 단위·통합 테스트 및 `docs/API_V1.md` 갱신 |
+| 2026-12-27 | M2-1 | ✅ S6 실제 DB 반영 완료 | `data/asset.m2-1-backup-20261227.db` 백업(`integrity_check=ok`) 후 `extra_limit_over_70m` 컬럼 적용(이력 `resolve --applied`) → `db:seed` 2회 완전 멱등(`tax_card_rule_years=1`·`confirmed`, `tax_card_rates=4`, `tax_card_base_limits=9`, `tax_deduction_mappings=28`, TRANSIT 0건, 프로필 보존 확인). Prisma 상대경로 주의: 직접 `npx prisma`는 `prisma/data/asset.db`를 건드리므로 절대경로 `DATABASE_URL` 사용, tsx 샌드박스 차단 회피용 esbuild 번들로 시드 실행 |
+| 2026-12-27 | M2-1 | ✅ 실서버 표시 확인 | `npm run build`+`pm2 reload asset`(online) 후 라이브 API(`status=confirmed`, 기본한도 300만원·무자녀 라벨, 시나리오 `before_threshold`) 및 `/ledger/tax-card` 브라우저 확인: 총 한도 잔여 500만원(300만+200만), 전통시장 40%·문화 30%만 노출, 가정치 배지 없음 |
+| 2026-12-27 | M2-1 | ✅ 코드·테스트·문서 완료 | 법제처 조특법 제126조의2(2025.12.23·2026.12.22 개정, 2027.1.1 시행)+시행령 121조의2 ⑱ 기준 확정: 신용 15·체크/현금 30·전통시장 40·문화 30(급여 무관), 대중교통 삭제, 기본한도(≤70m 300/350/400만·초과 250/275/300만), 추가한도(전통시장·문화 합산, 이하 200만·초과 100만). `tax-card-rules-2027.ts`(`confirmed`+법령 URL)+`extra_limit_over_70m` 마이그레이션·시드·집계·UI·문서 반영. `tax_deduction_mappings` 32→28행. 잔여: 1.2억 초과 200만 구간의 법적 근거 확인(별도 결정), 실제 DB 반영은 백업·승인 후(S6 방식) |
 
 ---
 

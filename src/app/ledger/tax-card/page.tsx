@@ -186,7 +186,7 @@ export default function TaxCardPage() {
                 </button>
               </div>
               <p className="mt-2 text-xs text-gray-500">
-                시작선 = 총급여 × 25%. 자녀 수별 기본한도 및 공제 대상 자녀 기준은 2027년 공식 안내 전 가정치입니다.
+                시작선 = 총급여 × 25%. 자녀 수별 기본한도·추가한도는 2027년 귀속 확정 법령 기준입니다.
               </p>
             </section>
 
@@ -265,7 +265,7 @@ export default function TaxCardPage() {
                     </div>
                   )}
                   <p className="mt-2 text-[11px] text-gray-400">
-                    참고: 초과분 비례배분 단순화 가정치 기준 안내입니다. 전통시장·대중교통·도서공연 추가한도 항목은 별도 공제율이 적용됩니다.
+                    참고: 초과분 비례배분 단순화 가정치 기준 안내입니다. 전통시장·도서공연 추가한도 항목은 별도 공제율이 적용됩니다.
                   </p>
                 </section>
               );

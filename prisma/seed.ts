@@ -31,11 +31,14 @@ const CATEGORY_SEEDS = [
 ] as const;
 
 export async function runTaxCardSeed(client: PrismaClient = prisma) {
-  // 2027년 카드공제 기준표 시드. 수치는 TAX_CARD_2027_DRAFT 가정치를 그대로 옮긴다.
-  // 확정 세법이 나오면 드래프트 파일만 고치고 이 함수는 그대로 재실행한다.
+  // 2027년 카드공제 기준표 시드. 수치는 TAX_CARD_2027_DRAFT 확정값을 그대로 옮긴다.
+  // 기준이 바뀌면 드래프트 파일만 고치고 이 함수는 그대로 재실행한다.
   const draft = TAX_CARD_2027_DRAFT;
   const limitFor = (max: number | null, fallback: number) =>
     draft.baseLimits.find((b) => b.maxTotalSalary === max)?.baseLimit ?? fallback;
+  // 추가한도는 총급여 7천만원 기준 2구간이다(조특법 제126조의2 제11항제1호).
+  const extraFor = (max: number | null, fallback: number) =>
+    draft.extraLimit.tiers.find((t) => t.maxTotalSalary === max)?.amount ?? fallback;
 
   const rule = await client.taxCardRuleYear.upsert({
     where: { year: draft.year },
@@ -44,7 +47,8 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
       base_limit_under_70m: limitFor(70_000_000, 3000000),
       base_limit_70m_to_120m: limitFor(120_000_000, 2500000),
       base_limit_over_120m: limitFor(null, 2000000),
-      extra_limit: draft.extraLimit.amount,
+      extra_limit: extraFor(70_000_000, 2000000),
+      extra_limit_over_70m: extraFor(null, 1000000),
       status: draft.status,
       source_note: draft.sourceNote,
     },
@@ -54,9 +58,18 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
       base_limit_under_70m: limitFor(70_000_000, 3000000),
       base_limit_70m_to_120m: limitFor(120_000_000, 2500000),
       base_limit_over_120m: limitFor(null, 2000000),
-      extra_limit: draft.extraLimit.amount,
+      extra_limit: extraFor(70_000_000, 2000000),
+      extra_limit_over_70m: extraFor(null, 1000000),
       status: draft.status,
       source_note: draft.sourceNote,
+    },
+  });
+
+  // 기준표에서 삭제된 공제 코드(대중교통 TRANSIT)의 잔재 행을 정리한다.
+  await client.taxCardRate.deleteMany({
+    where: {
+      rule_year_id: rule.id,
+      code: { notIn: draft.rates.map((rate) => rate.code) },
     },
   });
 
@@ -130,10 +143,6 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
     { source_kind: "card_type", source_value: "credit", deduction_code: "CREDIT", priority: 10, reason: "기본 매핑" },
     { source_kind: "card_type", source_value: "debit", deduction_code: "DEBIT_CASH", priority: 10, reason: "기본 매핑" },
     { source_kind: "cash_receipt", source_value: "issued", deduction_code: "DEBIT_CASH", priority: 25, reason: "현금·계좌이체 현금영수증 발급분" },
-    { source_kind: "category", source_value: "대중교통", deduction_code: "TRANSIT", priority: 30, reason: "CATEGORY_SEEDS 교통/대중교통" },
-    { source_kind: "category", source_value: "따릉이", deduction_code: "TRANSIT", priority: 30, reason: "공공자전거 대중교통 가정" },
-    { source_kind: "category_path", source_value: "교통/대중교통", deduction_code: "TRANSIT", priority: 40, reason: "전체 경로 기준" },
-    { source_kind: "category_path", source_value: "교통/따릉이", deduction_code: "TRANSIT", priority: 40, reason: "전체 경로 기준" },
     { source_kind: "tag", source_value: "도서공연", deduction_code: "BOOK_PERF", priority: 30, reason: "수동 태그 필요" },
     { source_kind: "tag", source_value: "전통시장", deduction_code: "MARKET", priority: 30, reason: "수동 태그 필요" },
     { source_kind: "category", source_value: "관리비", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },
@@ -163,6 +172,11 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
 
   const retiredMappings = [
     { source_kind: "payment_method", source_value: "현금" },
+    // 2027년 확정법에서 대중교통 우대 삭제 → 결제수단 기본 매핑으로 환원한다.
+    { source_kind: "category", source_value: "대중교통" },
+    { source_kind: "category", source_value: "따릉이" },
+    { source_kind: "category_path", source_value: "교통/대중교통" },
+    { source_kind: "category_path", source_value: "교통/따릉이" },
   ] as const;
 
   for (const retired of retiredMappings) {
