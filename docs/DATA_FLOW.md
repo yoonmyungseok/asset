@@ -53,6 +53,15 @@ ledger/analysis/page.tsx
   → GET /api/v1/ledger-transactions/summary?year=&month=
 ```
 
+### 연말정산 카드 트래커 `/ledger/tax-card`
+
+```
+ledger/tax-card/page.tsx (및 홈 TaxCardSummary)
+  → GET /api/v1/tax/card-tracker?year=
+  → PUT /api/v1/tax/profile (총급여·자녀 수)
+  → POST /api/v1/tax/reconcile (홈택스 간소화 자료 업로드 대사)
+```
+
 ## 투자·계좌
 
 암호화폐 거래소 계좌는 가계부 내부이체로 원화를 이동하고 투자 거래에서 코인을 매수·매도한다. 시세 갱신은 계좌의 거래소를 기준으로 빗썸 또는 업비트 공개 원화 시세를 조회한다. 수동 현재가는 자동 시세보다 우선한다.

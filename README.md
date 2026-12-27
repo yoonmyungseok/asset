@@ -80,7 +80,7 @@ pm2 delete asset  # PM2 목록에서 제거
 | 영역 | 주요 화면 | API |
 | --- | --- | --- |
 | 대시보드 | `/` | 자산 `/api/v1/dashboard/*`, 건강 `/api/dashboard` |
-| 자산·가계부 | `/ledger`, `/ledger/analysis`, `/investment` | `/api/v1/*` — [상세 문서](docs/API_V1.md) |
+| 자산·가계부 | `/ledger`, `/ledger/analysis`, `/ledger/tax-card`, `/investment`, `/cards` | `/api/v1/*` — [상세 문서](docs/API_V1.md) |
 | 건강 | `/weight`, `/running`, `/diet`, `/settings/health` | `/api/weight`, `/api/running`, `/api/diet` 등 — [상세 문서](docs/API_CARE.md) |
 
 ## 프로젝트 구조

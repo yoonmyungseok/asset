@@ -62,3 +62,52 @@ export const taxTrackerResponseSchema = z.object({
 });
 
 export type TaxProfileUpdate = z.infer<typeof taxProfileUpdateSchema>;
+
+export const reconcileStatusSchema = z.enum([
+  "matched",
+  "within_tolerance",
+  "mismatch",
+]);
+
+export const taxReconcileRowSchema = z.object({
+  code: z.enum(["CREDIT", "DEBIT_CASH", "BOOK_PERF", "MARKET"]),
+  label: z.string(),
+  app_amount: decimalSchema,
+  hometax_amount: decimalSchema,
+  diff_amount: decimalSchema,
+  diff_rate: decimalSchema.nullable(),
+  within_tolerance: z.boolean(),
+  status: reconcileStatusSchema,
+});
+
+export const taxReconcileTotalSchema = z.object({
+  app_total: decimalSchema,
+  hometax_total: decimalSchema,
+  diff_amount: decimalSchema,
+  diff_rate: decimalSchema.nullable(),
+  within_tolerance: z.boolean(),
+  status: reconcileStatusSchema,
+});
+
+export const taxReconcileCauseSchema = z.object({
+  code: z.enum(["CREDIT", "DEBIT_CASH", "BOOK_PERF", "MARKET", "TOTAL", "UNMAPPED"]),
+  severity: z.enum(["info", "warning"]),
+  title: z.string(),
+  detail: z.string(),
+});
+
+export const taxReconcileResponseSchema = z.object({
+  year: z.number().int(),
+  file_name: z.string(),
+  file_format: z.enum(["xlsx", "csv", "html-xls"]),
+  parsed_row_count: z.number().int().min(0),
+  skipped_row_count: z.number().int().min(0),
+  tolerance_percent: z.number(),
+  overall_within_tolerance: z.boolean(),
+  total: taxReconcileTotalSchema,
+  by_code: z.array(taxReconcileRowSchema),
+  app_unmapped_count: z.number().int().min(0),
+  app_unmapped_total: decimalSchema,
+  discrepancy_causes: z.array(taxReconcileCauseSchema),
+  warnings: z.array(z.string()),
+});

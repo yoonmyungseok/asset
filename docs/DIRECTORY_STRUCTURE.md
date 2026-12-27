@@ -25,7 +25,8 @@ asset/
 │   │   │   ├── weight/, running/, diet/, settings/
 │   │   │   └── integrations/google-sheets/
 │   │   ├── page.tsx            # 통합 홈
-│   │   ├── ledger/             # page, analysis/
+│   │   ├── cards/              # 보유 카드·혜택
+│   │   ├── ledger/             # page, analysis/, tax-card/
 │   │   ├── investment/         # page, accounts/[id]/
 │   │   ├── weight/, running/, running-settings/
 │   │   ├── diet/, food-settings/
@@ -45,7 +46,7 @@ asset/
 │   │   ├── services/           # 자산 도메인 서비스 (*.ts)
 │   │   ├── validations/        # 자산 Zod
 │   │   ├── external/           # market-data
-│   │   ├── data/               # institutions (정적 목록)
+│   │   ├── data/               # institutions (정적 목록), tax-card-rules-2027 (2027 기준표)
 │   │   ├── utils/              # format, ledger, account-*
 │   │   └── care/
 │   │       ├── services/

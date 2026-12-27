@@ -378,3 +378,48 @@ export interface TaxCardTracker {
     eligible: string;
   }[];
 }
+
+export type TaxReconcileStatus = 'matched' | 'within_tolerance' | 'mismatch';
+
+export interface TaxReconcileRow {
+  code: 'CREDIT' | 'DEBIT_CASH' | 'BOOK_PERF' | 'MARKET';
+  label: string;
+  app_amount: string;
+  hometax_amount: string;
+  diff_amount: string;
+  diff_rate: string | null;
+  within_tolerance: boolean;
+  status: TaxReconcileStatus;
+}
+
+export interface TaxReconcileTotal {
+  app_total: string;
+  hometax_total: string;
+  diff_amount: string;
+  diff_rate: string | null;
+  within_tolerance: boolean;
+  status: TaxReconcileStatus;
+}
+
+export interface TaxReconcileCause {
+  code: 'CREDIT' | 'DEBIT_CASH' | 'BOOK_PERF' | 'MARKET' | 'TOTAL' | 'UNMAPPED';
+  severity: 'info' | 'warning';
+  title: string;
+  detail: string;
+}
+
+export interface TaxReconcileResult {
+  year: number;
+  file_name: string;
+  file_format: 'xlsx' | 'csv' | 'html-xls';
+  parsed_row_count: number;
+  skipped_row_count: number;
+  tolerance_percent: number;
+  overall_within_tolerance: boolean;
+  total: TaxReconcileTotal;
+  by_code: TaxReconcileRow[];
+  app_unmapped_count: number;
+  app_unmapped_total: string;
+  discrepancy_causes: TaxReconcileCause[];
+  warnings: string[];
+}

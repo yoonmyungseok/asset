@@ -7,6 +7,7 @@ import type { TaxCardTracker } from '@/types/api';
 import { formatMoney } from '@/lib/utils/format';
 import { TAX_CARD_2027_DRAFT } from '@/lib/data/tax-card-rules-2027';
 import { TAX_DEDUCTION_TAGS } from '@/lib/utils/tax-deduction-tags';
+import { HometaxReconcileSection } from '@/components/ledger/HometaxReconcileSection';
 
 const DEFAULT_YEAR = 2027;
 
@@ -419,6 +420,8 @@ export default function TaxCardPage() {
                 ))}
               </div>
             </section>
+
+            <HometaxReconcileSection key={data.year} year={data.year} />
           </div>
         )
       )}

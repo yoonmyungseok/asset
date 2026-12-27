@@ -2,10 +2,10 @@
 
 - 대상: [2027_tracking_plan.md](file:///Users/yoonms5319/Desktop/AI/asset/docs/2027_tracking_plan.md) M2-2(자녀 수별 기본한도), M2-3(현금영수증 플래그)
 - 기준: 커밋 `248bbb9` + M1-2 DB 반영 완료 상태
-- 상태: **설계안 (코드·DB 미변경)**
+- 상태: **구현·DB 반영·커밋 완료 (`6ca7055`)** — 이후 M2-1(`5723d26`)에서 기준표가 `confirmed`로 전환되고 대중교통 우대 항목이 삭제됨. 본문은 당시 설계 기록으로 보존한다.
 
-> [!IMPORTANT]
-> 두 작업의 **수치(한도·공제율)는 M2-1(공식 기준 확인) 전까지 확정할 수 없다.** 이 설계는 "구조"만 구현하고 값은 `draft-assumption`으로 유지하며, `status`를 `confirmed`로 바꾸는 것은 M2-1에서만 한다.
+> [!NOTE]
+> 아래 본문은 M2-1(공식 기준 확정) 이전에 작성된 설계 시점 기록이다. 현행 확정 기준은 [tax-card-rules-2027.ts](../src/lib/data/tax-card-rules-2027.ts)와 [DATABASE.md](DATABASE.md), [API_V1.md](API_V1.md)를 기준으로 한다.
 
 ---
 

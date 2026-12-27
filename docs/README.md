@@ -16,8 +16,9 @@
 | [API_CARE.md](API_CARE.md) | 현행 | 건강 `/api/*` 상세 |
 | [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) | 현행 | 설치, 스크립트, 검증, AI 작업 |
 | [DECISIONS.md](DECISIONS.md) | 현행 | 주요 설계 결정 |
-| [TAX_DEDUCTION_MAPPING_DRAFT.md](TAX_DEDUCTION_MAPPING_DRAFT.md) | 초안 | 가계부 카테고리 → 연말정산 공제 유형 매핑표 |
+| [TAX_DEDUCTION_MAPPING_DRAFT.md](TAX_DEDUCTION_MAPPING_DRAFT.md) | 현행 | 가계부 카테고리 → 연말정산 공제 유형 매핑표 (M2-1 확정 반영) |
 | [2027_tracking_plan.md](2027_tracking_plan.md) | 추적 | 2027 마일스톤(M1~M5) 진행 추적 계획·로그 |
+| [m2_2_m2_3_design.md](m2_2_m2_3_design.md) | 아카이브 | M2-2(자녀 수별 기본한도)·M2-3(현금영수증 플래그) 구현 설계안 (반영 완료) |
 
 ## 아카이브 (역사)
 

@@ -29,6 +29,7 @@
 | GET, POST | `/api/v1/accounts` |
 | GET, PATCH, DELETE | `/api/v1/accounts/[accountId]` |
 | POST | `/api/v1/accounts/[accountId]/deactivate` |
+| GET, POST, PUT | `/api/v1/accounts/google-sheets` |
 | GET, POST | `/api/v1/account-types` |
 | GET, PUT | `/api/v1/account-limits` |
 | DELETE | `/api/v1/account-limits/[limitId]` |
@@ -93,11 +94,13 @@
 |--------|------|
 | GET | `/api/v1/tax/card-tracker?year=` |
 | PUT | `/api/v1/tax/profile` |
+| POST | `/api/v1/tax/reconcile` |
 
 집계: 총급여 × 25% 시작선 초과분을 유형별 금액 비례로 배분해 공제율 적용(단순화 가정).
 수치는 `tax_card_*` 기준표(M2-1 확정값, `npm run db:seed`로 투입)에서 읽는다.
 `PUT /api/v1/tax/profile`은 `year`와 함께 `total_salary`·`child_count`(0~10, 공제 대상 자녀 수)를 부분 갱신할 수 있다.
 `GET /api/v1/tax/card-tracker`는 자녀 수(`child_count`), 적용된 기본한도 라벨(`base_limit_label`), 기준표 상태(`status`), 카드 전환 시나리오(`scenario`: `phase`·`recommended_payment`·`remaining_to_threshold`·`remaining_deduction_limit`·`summary`), 미분류 지출 건수(`unmapped_count`)와 금액(`unmapped_total`)을 함께 반환한다. 카테고리 매핑은 `category_path`(`부모/잎`)를 우선 사용하고 다른 부모 아래 동명 잎에는 하위 호환용 `category` 잎 매핑이 전파되지 않도록 차단하며, 현금·계좌이체는 카드가 없고 `#현금영수증` 태그가 있는 거래에만 `cash_receipt:issued` 파생 키로 `DEBIT_CASH`를 적용한다.
+`POST /api/v1/tax/reconcile`은 `multipart/form-data`(`year`, `file`: `.xlsx`/`.csv`/HTML `.xls`, 최대 10MB)로 홈택스 간소화 자료를 메모리에서 파싱해 유형별 앱 집계와 차이·차이율(±1% 허용 오차 판정) 및 차이 원인 후보(`discrepancy_causes`)를 반환한다(DB 무변경).
 
 ## Recurring items
 
@@ -128,4 +131,4 @@
 
 쿼리 파라미터·body 스키마는 각 `route.ts`와 `src/lib/validations`를 참고한다.
 
-라우트 목록은 `src/app/api/v1/**/route.ts` 기준 — **2026-09-24** 검증.
+라우트 목록은 `src/app/api/v1/**/route.ts` 기준 — **2026-12-27** 검증.

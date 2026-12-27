@@ -153,6 +153,35 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
+  reconcileTaxCard: async (year: number, file: File) => {
+    const form = new FormData();
+    form.append('year', String(year));
+    form.append('file', file);
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}/tax/reconcile`, {
+        method: 'POST',
+        body: form,
+      });
+    } catch (e) {
+      if (e instanceof TypeError) {
+        throw new Error(
+          '서버에 연결할 수 없습니다. 개발 서버가 실행 중인지 확인하세요. (포트 4000)',
+        );
+      }
+      throw e;
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      const detail = err.detail;
+      const message =
+        typeof detail === 'string'
+          ? detail
+          : res.statusText || '홈택스 자료 대사에 실패했습니다.';
+      throw new Error(message);
+    }
+    return res.json() as Promise<import('@/types/api').TaxReconcileResult>;
+  },
 
 
   getRecurringItems: () =>

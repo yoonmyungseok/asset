@@ -44,6 +44,7 @@
 | `TaxCardRate` | 공제 유형별 공제율 (연도 기준 FK) |
 | `TaxDeductionMapping` | 원천→공제코드 매핑 (연도 기준 FK) |
 | `Liability` | 부채 |
+| `LiabilityInstallment` | 부채 할부 상환 일정 |
 | `LiabilityTransaction` | 부채 거래 |
 | `RecurringItem` | 반복 항목 |
 | `DailySnapshot` | 일별 순자산 스냅샷 |
@@ -80,7 +81,10 @@ npm run db:migrate
 | `20260912000000_add_investment_transaction_tax` | `InvestmentTransaction.tax` |
 | `20260912100000_add_holding_book_cost` | `Holding.book_cost` |
 | `20260924100000_add_self_care_tables` | 건강(Self Care) 테이블 |
+| `20261004120000_remove_budgets` | 레거시 예산 테이블 제거 |
+| `20261108000000_crypto_sale_cost` | `InvestmentTransaction` 암호화폐 직전 원가 복원 컬럼 추가 |
 | `20261212000000_add_card_benefits` | `CardBenefit` 테이블 |
+| `20261213000000_add_liability_installments` | `LiabilityInstallment` 테이블 |
 | `20261227000000_add_tax_card_tracker` | `TaxCardRuleYear`·`TaxCardRate`·`TaxDeductionMapping` 테이블 |
 | `20261227120000_add_tax_card_base_limits` | `TaxCardRuleYear.child_count` 컬럼 및 `TaxCardBaseLimit` 테이블 |
 | `20261227130000_add_tax_extra_limit_over_70m` | `TaxCardRuleYear.extra_limit_over_70m` 컬럼 (M2-1 확정: 7천만원 초과 구간 추가한도 100만원) |
