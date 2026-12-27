@@ -179,6 +179,10 @@ export const api = {
         isa_conversion_amount: options?.isa_conversion_amount,
       })}`,
     ),
+  getYearEndChecklist: (year: number, month?: number) =>
+    request<import('@/types/api').YearEndChecklist>(
+      `/year-end-checklist${qs({ year, month })}`,
+    ),
   reconcileTaxCard: async (year: number, file: File) => {
     const form = new FormData();
     form.append('year', String(year));

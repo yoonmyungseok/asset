@@ -8,6 +8,7 @@ import { AssetAllocationChart } from '@/components/dashboard/AssetAllocationChar
 import { CashflowCard, formatAsOf } from '@/components/dashboard/CashflowCard';
 import { InsightCards } from '@/components/dashboard/InsightCards';
 import { TAX_TRACKER_YEAR, TaxCardSummary } from '@/components/dashboard/TaxCardSummary';
+import { YearEndChecklistCard } from '@/components/dashboard/YearEndChecklistCard';
 import { InvestmentSnapshot } from '@/components/dashboard/InvestmentSnapshot';
 import { DashboardAlerts } from '@/components/dashboard/DashboardAlerts';
 import { NetWorthTrendChart } from '@/components/dashboard/NetWorthTrendChart';
@@ -18,6 +19,8 @@ import styles from './dashboard.module.css';
 
 const requestCashflow = () => api.getCashflowTrend(6);
 const requestTaxTracker = () => api.getTaxCardTracker(TAX_TRACKER_YEAR);
+const requestYearEndChecklist = () =>
+  api.getYearEndChecklist(TAX_TRACKER_YEAR, new Date().getMonth() + 1);
 
 export default function DashboardPage() {
   const summary = useDashboardQuery(api.getDashboardOverview);
@@ -25,6 +28,7 @@ export default function DashboardPage() {
   const liabilities = useDashboardQuery(api.getLiabilities);
   const taxTracker = useDashboardQuery(requestTaxTracker);
   const performance = useDashboardQuery(api.getAccountPerformance);
+  const yearEndChecklist = useDashboardQuery(requestYearEndChecklist);
   const overview = summary.data;
 
   // 요약만 화면 전체에 필요하며 나머지 조회 결과는 각 카드에서 처리한다.
@@ -122,6 +126,8 @@ export default function DashboardPage() {
         </Card>
 
         <TaxCardSummary query={taxTracker} />
+
+        <YearEndChecklistCard query={yearEndChecklist} />
 
         <InsightCards overview={overview} />
       </div>

@@ -102,6 +102,43 @@ export const taxSavingSimulationQuerySchema = z.object({
   isa_conversion_amount: z.number().int().min(0).max(100_000_000).optional(),
 });
 
+export const yearEndChecklistQuerySchema = z.object({
+  year: z.number().int().min(2000).max(2100),
+  month: z.number().int().min(1).max(12).optional(),
+});
+
+export const yearEndChecklistItemSchema = z.object({
+  code: z.enum([
+    "PENSION_REMAINING",
+    "PENSION_DONE",
+    "NO_PENSION_DATA",
+    "ISA_REMAINING",
+    "ISA_DONE",
+    "NO_ISA_DATA",
+    "CARD_THRESHOLD",
+    "CARD_OK",
+    "NO_SALARY",
+  ]),
+  severity: z.enum(["info", "warning"]),
+  title: z.string(),
+  detail: z.string(),
+  remaining: decimalSchema.nullable(),
+  action_href: z.string(),
+});
+
+export const yearEndChecklistResponseSchema = z.object({
+  year: z.number().int(),
+  month: z.number().int().min(1).max(12),
+  visible: z.boolean(),
+  pension_limit: decimalSchema,
+  pension_contributed: decimalSchema,
+  isa_limit: decimalSchema,
+  isa_contributed: decimalSchema,
+  items: z.array(yearEndChecklistItemSchema),
+});
+
+export type YearEndChecklistQuery = z.infer<typeof yearEndChecklistQuerySchema>;
+
 export const taxSavingSimulationResponseSchema = z.object({
   year: z.number().int(),
   total_salary: z.number().int().nullable(),

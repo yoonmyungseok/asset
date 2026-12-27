@@ -578,3 +578,34 @@ export interface TaxReconcileResult {
   discrepancy_causes: TaxReconcileCause[];
   warnings: string[];
 }
+
+export type YearEndChecklistItemCode =
+  | 'PENSION_REMAINING'
+  | 'PENSION_DONE'
+  | 'NO_PENSION_DATA'
+  | 'ISA_REMAINING'
+  | 'ISA_DONE'
+  | 'NO_ISA_DATA'
+  | 'CARD_THRESHOLD'
+  | 'CARD_OK'
+  | 'NO_SALARY';
+
+export interface YearEndChecklistItem {
+  code: YearEndChecklistItemCode;
+  severity: 'info' | 'warning';
+  title: string;
+  detail: string;
+  remaining: string | null;
+  action_href: string;
+}
+
+export interface YearEndChecklist {
+  year: number;
+  month: number;
+  visible: boolean;
+  pension_limit: string;
+  pension_contributed: string;
+  isa_limit: string;
+  isa_contributed: string;
+  items: YearEndChecklistItem[];
+}
