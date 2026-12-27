@@ -1,4 +1,39 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
 import Decimal from "decimal.js";
+
+import { toDecimal } from "@/lib/decimal";
+import { getCategoryDescendantIds } from "@/lib/services/core";
+import { getDeficitBudgetInputs } from "@/lib/services/budgets";
+import {
+  applySqliteDateRange,
+  monthSqliteDateBounds,
+} from "@/lib/sqlite-date-filter";
+
+type DbClient = PrismaClient | Prisma.TransactionClient;
+
+function shiftMonth(year: number, month: number, delta: number) {
+  const date = new Date(year, month - 1 + delta, 1);
+  return { year: date.getFullYear(), month: date.getMonth() + 1 };
+}
+
+async function sumExpense(
+  db: DbClient,
+  year: number,
+  month: number,
+  extra: Prisma.LedgerTransactionWhereInput,
+): Promise<Decimal> {
+  const { from, to } = monthSqliteDateBounds(year, month);
+  const agg = await db.ledgerTransaction.aggregate({
+    where: await applySqliteDateRange(
+      { type: "expense", ...extra },
+      "ledger_transactions",
+      from,
+      to,
+    ),
+    _sum: { amount: true },
+  });
+  return toDecimal(agg._sum.amount);
+}
 
 /** 3개월 평균 대비 증가 상위 기본 노출 개수 (M3-4 결정사항) */
 export const DEFICIT_TOP_INCREASE_LIMIT = 3;
@@ -322,4 +357,74 @@ export function computeDeficitResponse(
       skippedUnsupportedCount,
     },
   };
+}
+
+/**
+ * 지정 연·월의 가계부 집계로 적자 대응 추천 결과를 산출한다 (M3-5 summary 연결용).
+ * - 적자 판정은 실소비(`income − netExpense`) 기준, 나머지 근거는 결제 총액 기준이다.
+ * - 예산 입력은 M3-1 `getDeficitBudgetInputs`로 조회한다 (없으면 `NO_DATA` 폴백).
+ * - 3개월 비교는 당월 제외 직전 3개월 합계 기준이다.
+ */
+export async function getMonthlyDeficitResponse(
+  db: DbClient,
+  year: number,
+  month: number,
+  income: Decimal,
+  netExpense: Decimal,
+): Promise<DeficitResponse> {
+  const budgets = await getDeficitBudgetInputs(db, year, month);
+
+  const parents = await db.category.findMany({
+    where: { parent_id: null, type: "expense", is_active: true },
+    orderBy: [{ sort_order: "asc" }, { id: "asc" }],
+  });
+
+  const categoryComparisons: DeficitCategoryComparisonInput[] = [];
+  for (const parent of parents) {
+    const ids = await getCategoryDescendantIds(db, parent.id);
+    const current = await sumExpense(db, year, month, {
+      category_id: { in: ids },
+    });
+    let prev3MonthsTotal = new Decimal(0);
+    for (let back = 1; back <= DEFICIT_COMPARE_MONTHS; back += 1) {
+      const prev = shiftMonth(year, month, -back);
+      prev3MonthsTotal = prev3MonthsTotal.plus(
+        await sumExpense(db, prev.year, prev.month, {
+          category_id: { in: ids },
+        }),
+      );
+    }
+    categoryComparisons.push({
+      categoryKey: parent.name,
+      current,
+      prev3MonthsTotal,
+    });
+  }
+
+  const fixedExpense = await sumExpense(db, year, month, { is_fixed: true });
+  const variableExpense = await sumExpense(db, year, month, { is_fixed: false });
+
+  const recurringItems = await db.recurringItem.findMany({
+    where: { is_active: true, type: "expense" },
+    include: { category: { include: { parent: true } } },
+  });
+
+  return computeDeficitResponse({
+    income,
+    netExpense,
+    budgets,
+    categoryComparisons,
+    fixedExpense,
+    variableExpense,
+    recurringItems: recurringItems.map((item) => ({
+      id: item.id,
+      name: item.merchant ?? item.memo ?? item.category.name,
+      amount: toDecimal(item.amount),
+      type: item.type,
+      isActive: item.is_active,
+      categoryName: item.category.name,
+      parentCategoryName: item.category.parent?.name ?? null,
+      frequency: item.frequency,
+    })),
+  });
 }

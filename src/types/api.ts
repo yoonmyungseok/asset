@@ -247,6 +247,53 @@ export interface LedgerSummary {
     expense_change_rate: string;
   } | null;
   surplus_allocation?: LedgerSummarySurplusAllocation;
+  deficit_response?: LedgerSummaryDeficitResponse;
+}
+
+export interface LedgerSummaryDeficitResponse {
+  is_deficit: boolean;
+  deficit: string;
+  skipped_reason: string | null;
+  budget_overruns: {
+    items: {
+      category_key: string;
+      budget: string;
+      spent: string;
+      overrun: string;
+      usage_rate_percent: string;
+    }[];
+    skipped_invalid_count: number;
+    skipped_reason: string | null;
+  };
+  top_increases: {
+    top_n: number;
+    items: {
+      category_key: string;
+      current: string;
+      avg_3m: string;
+      delta: string;
+      change_rate_percent: string | null;
+      is_new: boolean;
+    }[];
+  };
+  fixed_expense: {
+    fixed_total: string;
+    variable_total: string;
+    gross_expense_total: string;
+    fixed_ratio_percent: string | null;
+  };
+  subscriptions: {
+    items: {
+      id: string | number;
+      name: string;
+      amount: string;
+      frequency: string;
+      monthly_amount: string;
+      is_annualized: boolean;
+    }[];
+    monthly_total: string;
+    skipped_unsupported_count: number;
+  };
 }
 
 export interface RecurringItem {

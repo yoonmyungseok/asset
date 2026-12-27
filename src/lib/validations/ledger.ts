@@ -178,6 +178,58 @@ export const ledgerSummarySurplusAllocationSchema = z.object({
   }),
 });
 
+export const ledgerSummaryDeficitBudgetOverrunSchema = z.object({
+  category_key: z.string(),
+  budget: decimalSchema,
+  spent: decimalSchema,
+  overrun: decimalSchema,
+  usage_rate_percent: decimalSchema,
+});
+
+export const ledgerSummaryDeficitIncreaseSchema = z.object({
+  category_key: z.string(),
+  current: decimalSchema,
+  avg_3m: decimalSchema,
+  delta: decimalSchema,
+  change_rate_percent: decimalSchema.nullable(),
+  is_new: z.boolean(),
+});
+
+export const ledgerSummaryDeficitSubscriptionSchema = z.object({
+  id: z.union([z.string(), z.number().int()]),
+  name: z.string(),
+  amount: decimalSchema,
+  frequency: z.string(),
+  monthly_amount: decimalSchema,
+  is_annualized: z.boolean(),
+});
+
+export const ledgerSummaryDeficitResponseSchema = z.object({
+  is_deficit: z.boolean(),
+  deficit: decimalSchema,
+  skipped_reason: z.string().nullable(),
+  budget_overruns: z.object({
+    items: z.array(ledgerSummaryDeficitBudgetOverrunSchema),
+    skipped_invalid_count: z.number().int(),
+    skipped_reason: z.string().nullable(),
+  }),
+  top_increases: z.object({
+    top_n: z.number().int(),
+    items: z.array(ledgerSummaryDeficitIncreaseSchema),
+  }),
+  fixed_expense: z.object({
+    fixed_total: decimalSchema,
+    variable_total: decimalSchema,
+    gross_expense_total: decimalSchema,
+    fixed_ratio_percent: decimalSchema.nullable(),
+  }),
+  subscriptions: z.object({
+    items: z.array(ledgerSummaryDeficitSubscriptionSchema),
+    monthly_total: decimalSchema,
+    skipped_unsupported_count: z.number().int(),
+  }),
+});
+
 export const ledgerSummaryResponseSchema = z.object({
   period: z.object({ year: z.number().int(), month: z.number().int() }),
   total_income: decimalSchema,
@@ -190,6 +242,7 @@ export const ledgerSummaryResponseSchema = z.object({
   by_card: z.array(ledgerSummaryCardSchema).default([]),
   comparison: ledgerSummaryComparisonSchema.nullable().optional(),
   surplus_allocation: ledgerSummarySurplusAllocationSchema.optional(),
+  deficit_response: ledgerSummaryDeficitResponseSchema.optional(),
 });
 
 export const tagResponseSchema = z.object({

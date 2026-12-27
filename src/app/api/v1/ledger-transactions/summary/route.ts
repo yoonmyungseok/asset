@@ -17,6 +17,7 @@ import {
   getCashflowMonthComparison,
 } from "@/lib/services/ledger-comparison";
 import { getCategoryDescendantIds } from "@/lib/services/core";
+import { getMonthlyDeficitResponse } from "@/lib/services/deficit-response";
 import { getMonthlySurplusAllocation } from "@/lib/services/surplus-allocation";
 
 export async function GET(request: NextRequest) {
@@ -133,6 +134,14 @@ export async function GET(request: NextRequest) {
       expenseBreakdown.net_expense,
     );
 
+    const deficitResponse = await getMonthlyDeficitResponse(
+      prisma,
+      year,
+      month,
+      incomeTotal,
+      expenseBreakdown.net_expense,
+    );
+
     return jsonOk({
       period: { year, month },
       total_income: incomeTotal,
@@ -190,6 +199,52 @@ export async function GET(request: NextRequest) {
         },
         general: {
           allocated: surplusAllocation.general.allocated,
+        },
+      },
+      deficit_response: {
+        is_deficit: deficitResponse.isDeficit,
+        deficit: deficitResponse.deficit,
+        skipped_reason: deficitResponse.skippedReason,
+        budget_overruns: {
+          items: deficitResponse.budgetOverruns.items.map((item) => ({
+            category_key: item.categoryKey,
+            budget: item.budget,
+            spent: item.spent,
+            overrun: item.overrun,
+            usage_rate_percent: item.usageRatePercent,
+          })),
+          skipped_invalid_count: deficitResponse.budgetOverruns.skippedInvalidCount,
+          skipped_reason: deficitResponse.budgetOverruns.skippedReason,
+        },
+        top_increases: {
+          top_n: deficitResponse.topIncreases.topN,
+          items: deficitResponse.topIncreases.items.map((item) => ({
+            category_key: item.categoryKey,
+            current: item.current,
+            avg_3m: item.avg3m,
+            delta: item.delta,
+            change_rate_percent: item.changeRatePercent,
+            is_new: item.isNew,
+          })),
+        },
+        fixed_expense: {
+          fixed_total: deficitResponse.fixedExpense.fixedTotal,
+          variable_total: deficitResponse.fixedExpense.variableTotal,
+          gross_expense_total: deficitResponse.fixedExpense.grossExpenseTotal,
+          fixed_ratio_percent: deficitResponse.fixedExpense.fixedRatioPercent,
+        },
+        subscriptions: {
+          items: deficitResponse.subscriptions.items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            amount: item.amount,
+            frequency: item.frequency,
+            monthly_amount: item.monthlyAmount,
+            is_annualized: item.isAnnualized,
+          })),
+          monthly_total: deficitResponse.subscriptions.monthlyTotal,
+          skipped_unsupported_count:
+            deficitResponse.subscriptions.skippedUnsupportedCount,
         },
       },
     });
