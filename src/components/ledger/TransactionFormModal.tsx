@@ -60,7 +60,6 @@ function resetForm(
     setTransferMode: (v: TransferMode) => void;
     setMerchant: (v: string) => void;
     setMemo: (v: string) => void;
-    setIsFixed: (v: boolean) => void;
     setInitialTags: (v: string[]) => void;
     setSelectedTaxTags: (v: TaxDeductionTagName[]) => void;
   },
@@ -77,7 +76,6 @@ function resetForm(
   setters.setTransferMode('external');
   setters.setMerchant('');
   setters.setMemo('');
-  setters.setIsFixed(false);
   setters.setInitialTags([]);
   setters.setSelectedTaxTags([]);
 }
@@ -130,7 +128,6 @@ function TransactionForm({
   const [transferMode, setTransferMode] = useState<TransferMode>('external');
   const [merchant, setMerchant] = useState('');
   const [memo, setMemo] = useState('');
-  const [isFixed, setIsFixed] = useState(false);
   const [initialTags, setInitialTags] = useState<string[]>([]);
   const [selectedTaxTags, setSelectedTaxTags] = useState<TaxDeductionTagName[]>([]);
   const [categories, setCategories] = useState<CategoryTree[]>([]);
@@ -173,7 +170,6 @@ function TransactionForm({
         setTransferMode,
         setMerchant,
         setMemo,
-        setIsFixed,
         setInitialTags,
         setSelectedTaxTags,
       };
@@ -189,7 +185,6 @@ function TransactionForm({
         setAmount(String(Number(transaction.amount)));
         setMerchant(transaction.merchant ?? '');
         setMemo(transaction.memo ?? '');
-        setIsFixed(transaction.is_fixed);
         const existingTags = transaction.tags ?? [];
         setInitialTags(existingTags);
         setSelectedTaxTags(extractTaxDeductionTags(existingTags));
@@ -331,7 +326,8 @@ function TransactionForm({
       card_id: isCardPayment || isCardBillPayment ? (cardId || null) : null,
       merchant: merchant.trim() || null,
       memo: memo.trim() || null,
-      is_fixed: isReimbursement || isInternalTransfer || isCardBillPayment ? false : isFixed,
+      // 기존 거래의 분류는 유지하되 새 거래는 고정지출로 지정하지 않는다.
+      is_fixed: isReimbursement || isInternalTransfer || isCardBillPayment ? false : (transaction?.is_fixed ?? false),
       // 기존 일반 태그는 보존하고 연말정산 공제 태그만 현재 선택값으로 동기화한다.
       // 카드 결제 전환 시 #현금영수증 태그가 남지 않도록 결제수단 기준으로 정리한다.
       tag_names: mergeTaxDeductionTags(
@@ -1038,20 +1034,6 @@ function TransactionForm({
           />
         </div>
 
-        {/* 고정지출 체크 */}
-        {!isInternalTransfer && !isReimbursement && !isCardBillPayment && (
-          <label className="flex h-12 items-center gap-3 rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 cursor-pointer select-none active:bg-[#1a1d24] transition-colors">
-            <input
-              type="checkbox"
-              checked={isFixed}
-              onChange={(e) => setIsFixed(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-600 bg-[#252832] text-blue-600 focus:ring-0 focus:ring-offset-0"
-            />
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold text-white">매월 고정지출</span>
-            </div>
-          </label>
-        )}
       </div> : (
         <p role="status" className="text-sm text-gray-400">
           {loadError ? '거래 입력 정보를 불러오지 못했습니다. 창을 닫고 다시 열어 주세요.' : '거래 입력 정보를 불러오는 중입니다.'}
