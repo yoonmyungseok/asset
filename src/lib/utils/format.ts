@@ -213,6 +213,7 @@ export const ASSET_CLASS_LABELS: Record<string, string> = {
   stock: '주식/ETF',
   crypto: '암호화폐',
   deposit: '예금',
+  bond_mixed: '채권혼합형(안전자산)',
 };
 
 // 코인 수량의 작은 소수점 자릿수도 화면에서 보존한다.

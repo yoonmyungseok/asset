@@ -3,19 +3,21 @@ import Decimal from "decimal.js";
 
 import { toDecimal } from "@/lib/decimal";
 import { getAccountTotalValue } from "@/lib/services/core";
-import { holdingMarketValue, parseMetadata } from "@/lib/utils";
+import { holdingMarketValue, parseMetadata, SAFE_ASSET_CLASSES } from "@/lib/utils";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
 /**
- * 위험자산 분류 기준(M4-3 결정사항): 앱 DB에 상품별 위험등급이 없으므로
- * 보유 종목 평가액 합계를 위험자산, 예수금(`cash_balance`)을 안전자산으로 둔다.
- * 채권형 펀드 등 보유 종목에 안전자산이 섞여 있으면 위험 비중이 과대 산출되므로
- * `risky_value`·`safe_value` 근거 수치를 함께 반환하고, 70% 초과 판단은
+ * 위험자산 분류 기준(M4-3 결정사항, 2026-12-27 정정): 보유 유형
+ * (`asset_class`)이 안전자산 집합(`deposit`·`bond_mixed`)인 보유 종목과
+ * 예수금을 안전자산으로, 나머지를 위험자산으로 둔다.
+ * 438080 ACE 미국S&P500미국채혼합50액티브는 우리은행 DC에서 안전자산으로
+ * 잡혀 있어 `bond_mixed`로 분류돼 있다 (사용자 확인 2026-12-27).
+ * 근거 수치(`risky_value`·`safe_value`)를 함께 반환하고, 70% 초과 판단은
  * DC·IRP 계좌(`DC_PENSION`·`IRP`)에만 적용한다.
  */
 export const RISK_BASIS_NOTE =
-  "위험자산 = 보유 종목 평가액 합계, 안전자산 = 예수금 (상품별 위험등급 미보관 기준)";
+  "위험자산 = 주식형 보유 평가액, 안전자산 = 예수금 + 채권혼합형·예금 보유 (asset_class 기준)";
 
 export const RISK_LIMIT_PERCENT = new Decimal(70);
 
@@ -182,16 +184,21 @@ export async function getDriftReport(
     const { account } = row;
     const current = await getAccountTotalValue(db, account);
     let risky = new Decimal(0);
+    let safeHoldings = new Decimal(0);
     if (account.account_type.category === "pension") {
       const holdings = await db.holding.findMany({
         where: { account_id: account.id, quantity: { gt: 0 } },
       });
-      risky = holdings.reduce(
-        (sum, holding) => sum.plus(holdingMarketValue(holding)),
-        new Decimal(0),
-      );
+      for (const holding of holdings) {
+        const value = holdingMarketValue(holding);
+        if (SAFE_ASSET_CLASSES.has(holding.asset_class)) {
+          safeHoldings = safeHoldings.plus(value);
+        } else {
+          risky = risky.plus(value);
+        }
+      }
     }
-    const safe = toDecimal(account.cash_balance);
+    const safe = toDecimal(account.cash_balance).plus(safeHoldings);
     const limit = account.yearly_limits.find((entry) => entry.year === year) ?? null;
     const metadata = parseMetadata(account.metadata_json);
     const maturity = metadata[ISA_MATURITY_KEY];

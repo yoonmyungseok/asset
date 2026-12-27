@@ -6,6 +6,13 @@ import { toDecimal } from "@/lib/decimal";
 
 export const ASSET_CLASS_STOCK = "stock";
 export const ASSET_CLASS_DEPOSIT = "deposit";
+export const ASSET_CLASS_BOND_MIXED = "bond_mixed";
+
+/** 퇴직연금 안전자산으로 분류되는 보유 유형 (M4-3 위험자산 판정 기준). */
+export const SAFE_ASSET_CLASSES: ReadonlySet<string> = new Set([
+  ASSET_CLASS_DEPOSIT,
+  ASSET_CLASS_BOND_MIXED,
+]);
 
 export interface HoldingLike {
   asset_class?: string;

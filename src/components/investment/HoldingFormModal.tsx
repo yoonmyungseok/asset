@@ -5,7 +5,7 @@ import Modal from '@/components/common/Modal';
 import SymbolInput from './SymbolInput';
 
 export interface HoldingFormValues {
-  asset_class: 'stock' | 'deposit' | 'crypto';
+  asset_class: 'stock' | 'deposit' | 'crypto' | 'bond_mixed';
   symbol: string;
   name: string;
   quantity: string;
@@ -54,7 +54,7 @@ export default function HoldingFormModal({ open, editing, initialValues, onClose
   const isDeposit = form.asset_class === 'deposit';
   const isCrypto = form.asset_class === 'crypto';
 
-  const handleAssetClassChange = (asset_class: 'stock' | 'deposit') => {
+  const handleAssetClassChange = (asset_class: 'stock' | 'deposit' | 'bond_mixed') => {
     setForm((prev) => ({
       ...prev,
       asset_class,
@@ -97,10 +97,11 @@ export default function HoldingFormModal({ open, editing, initialValues, onClose
           <label>자산 유형</label>
           <select
             value={form.asset_class}
-            onChange={(e) => handleAssetClassChange(e.target.value as 'stock' | 'deposit')}
+            onChange={(e) => handleAssetClassChange(e.target.value as 'stock' | 'deposit' | 'bond_mixed')}
           >
             <option value="stock">주식/ETF</option>
             <option value="deposit">예금</option>
+            <option value="bond_mixed">채권혼합형(안전자산)</option>
           </select>
         </div>
       )}
@@ -108,7 +109,7 @@ export default function HoldingFormModal({ open, editing, initialValues, onClose
       {editing && (
         <div className="form-group">
           <label>자산 유형</label>
-          <div>{isDeposit ? '예금' : form.asset_class === 'crypto' ? '암호화폐' : '주식/ETF'}</div>
+          <div>{isDeposit ? '예금' : form.asset_class === 'crypto' ? '암호화폐' : form.asset_class === 'bond_mixed' ? '채권혼합형(안전자산)' : '주식/ETF'}</div>
         </div>
       )}
 
