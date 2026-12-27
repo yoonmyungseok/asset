@@ -20,12 +20,23 @@ export interface TaxCardRateRow {
   note: string;
 }
 
+export interface TaxChildLimitTier {
+  /** 이 값 이상의 공제 대상 자녀 수에 적용 (가장 큰 minChildCount 행 우선) */
+  minChildCount: number;
+  /** 기본 공제한도(원) — 가정치 */
+  baseLimit: number;
+  /** 화면 표시용 구간 설명 */
+  label: string;
+}
+
 export interface TaxSalaryBracket {
   /** 총급여 상한(원). null = 상한 없음 */
   maxTotalSalary: number | null;
   label: string;
-  /** 기본 공제한도(원) — 가정치 */
+  /** 기본 공제한도(원) — 무자녀/레거시 fallback 가정치 */
   baseLimit: number;
+  /** 자녀 수별 기본 공제한도 구간 — 가정치 */
+  childTiers: TaxChildLimitTier[];
 }
 
 export interface TaxDefaultMapping {
@@ -71,8 +82,8 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
       code: "DEBIT_CASH",
       label: "체크카드·현금영수증",
       rate: 0.3,
-      appliesTo: "Card.card_type = debit 또는 PaymentMethod = 현금",
-      note: "가정치. 계좌이체는 현금영수증 건만 해당하므로 별도 구분 필요.",
+      appliesTo: "Card.card_type = debit 또는 현금·계좌이체 + #현금영수증 태그",
+      note: "가정치. 현금·계좌이체는 현금영수증 발급 태그가 있는 건만 집계한다.",
     },
     {
       code: "BOOK_PERF",
@@ -97,9 +108,32 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
     },
   ],
   baseLimits: [
-    { maxTotalSalary: 70_000_000, label: "총급여 7,000만원 이하", baseLimit: 3_000_000 },
-    { maxTotalSalary: 120_000_000, label: "총급여 7,000만원 초과 1.2억원 이하", baseLimit: 2_500_000 },
-    { maxTotalSalary: null, label: "총급여 1.2억원 초과", baseLimit: 2_000_000 },
+    {
+      maxTotalSalary: 70_000_000,
+      label: "총급여 7,000만원 이하",
+      baseLimit: 3_000_000,
+      childTiers: [
+        { minChildCount: 0, baseLimit: 3_000_000, label: "총급여 7,000만원 이하 · 무자녀" },
+        { minChildCount: 1, baseLimit: 3_500_000, label: "총급여 7,000만원 이하 · 자녀 1명" },
+        { minChildCount: 2, baseLimit: 4_000_000, label: "총급여 7,000만원 이하 · 자녀 2명 이상" },
+      ],
+    },
+    {
+      maxTotalSalary: 120_000_000,
+      label: "총급여 7,000만원 초과 1.2억원 이하",
+      baseLimit: 2_500_000,
+      childTiers: [
+        { minChildCount: 0, baseLimit: 2_500_000, label: "총급여 7,000만원 초과 1.2억원 이하" },
+      ],
+    },
+    {
+      maxTotalSalary: null,
+      label: "총급여 1.2억원 초과",
+      baseLimit: 2_000_000,
+      childTiers: [
+        { minChildCount: 0, baseLimit: 2_000_000, label: "총급여 1.2억원 초과" },
+      ],
+    },
   ],
   extraLimit: {
     amount: 3_000_000,
@@ -117,7 +151,7 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
   defaultMappings: [
     { source: "Card.card_type = credit", deductionCode: "CREDIT", reason: "기본 매핑" },
     { source: "Card.card_type = debit", deductionCode: "DEBIT_CASH", reason: "기본 매핑" },
-    { source: "PaymentMethod = 현금", deductionCode: "DEBIT_CASH", reason: "현금영수증 전제, 미발급분은 제외 처리" },
+    { source: "현금·계좌이체 + 태그 현금영수증 (cash_receipt = issued)", deductionCode: "DEBIT_CASH", reason: "현금영수증 발급분만 공제 집계" },
     { source: "Category = 교통/대중교통", deductionCode: "TRANSIT", reason: "CATEGORY_SEEDS와 일치" },
     { source: "Category = 교통/따릉이", deductionCode: "TRANSIT", reason: "공공자전거 대중교통 가정" },
     { source: "Category = 문화 + 태그 도서공연", deductionCode: "BOOK_PERF", reason: "수동 태그 필요" },
@@ -126,6 +160,7 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
   ],
   todos: [
     "국세청 2027년 귀속 공제율·한도 확정 후 rates/baseLimits/extraLimit 교체",
+    "총급여 7,000만원 초과 구간의 자녀 수별 기본한도 차등 및 공제 대상 자녀 정의 공식 확인",
     "BOOK_PERF 총급여 조건(7,000만원 이하) 유지 여부 확인",
     "따릉이 대중교통 포함, 로또 제외 여부 최종 확정",
     "통신비 기기할부 제외분 확정 후 분류",

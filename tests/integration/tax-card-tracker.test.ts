@@ -123,7 +123,7 @@ describe("tax card tracker API", () => {
     expect(res.status).toBe(404);
   });
 
-  it("총급여를 저장하고 음수는 422로 거부한다", async () => {
+  it("총급여·자녀 수를 저장(부분 갱신 포함)하고 범위 밖 입력은 422로 거부한다", async () => {
     await runTaxCardSeed(prisma);
 
     const ok = await updateProfile(
@@ -134,16 +134,45 @@ describe("tax card tracker API", () => {
       }),
     );
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ year: YEAR, total_salary: 50_000_000 });
+    expect(await ok.json()).toEqual({ year: YEAR, total_salary: 50_000_000, child_count: 0 });
 
-    const bad = await updateProfile(
+    // 자녀 수만 부분 갱신해도 기존 total_salary가 유지된다.
+    const childOnly = await updateProfile(
       new NextRequest("http://localhost:4000/api/v1/tax/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ year: YEAR, total_salary: -1 }),
+        body: JSON.stringify({ year: YEAR, child_count: 2 }),
       }),
     );
-    expect(bad.status).toBe(422);
+    expect(childOnly.status).toBe(200);
+    expect(await childOnly.json()).toEqual({ year: YEAR, total_salary: 50_000_000, child_count: 2 });
+
+    // 총급여만 갱신해도 기존 child_count가 유지된다.
+    const salaryOnly = await updateProfile(
+      new NextRequest("http://localhost:4000/api/v1/tax/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ year: YEAR, total_salary: 60_000_000 }),
+      }),
+    );
+    expect(salaryOnly.status).toBe(200);
+    expect(await salaryOnly.json()).toEqual({ year: YEAR, total_salary: 60_000_000, child_count: 2 });
+
+    for (const invalidBody of [
+      { year: YEAR, total_salary: -1 },
+      { year: YEAR, child_count: -1 },
+      { year: YEAR, child_count: 11 },
+      { year: YEAR },
+    ]) {
+      const bad = await updateProfile(
+        new NextRequest("http://localhost:4000/api/v1/tax/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(invalidBody),
+        }),
+      );
+      expect(bad.status).toBe(422);
+    }
   });
 
   it("초안 매핑(따릉이·제외 9종)을 집계에 반영한다", async () => {
@@ -456,5 +485,105 @@ describe("tax card tracker API", () => {
     const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
     expect(byCode.get("CREDIT")).toBe(180_000);
     expect(byCode.get("TRANSIT")).toBe(50_000);
+  });
+
+  it("자녀 수에 따라 기본한도와 예상 공제 상한이 달라지고, 현금영수증 태그로 현금·계좌이체를 집계한다", async () => {
+    await runTaxCardSeed(prisma);
+
+    const transferMethod = await prisma.paymentMethod.upsert({
+      where: { name: "계좌이체" },
+      update: {},
+      create: { name: "계좌이체" },
+    });
+    const cashMethod = await prisma.paymentMethod.upsert({
+      where: { name: "현금" },
+      update: {},
+      create: { name: "현금" },
+    });
+    const cardMethod = await prisma.paymentMethod.upsert({
+      where: { name: "카드" },
+      update: {},
+      create: { name: "카드" },
+    });
+    const credit = await prisma.card.create({
+      data: { name: "테스트신용6", card_type: "credit" },
+    });
+    const food = await findOrCreateCategory("외식");
+    const cashReceiptTag = await prisma.tag.upsert({
+      where: { name: "현금영수증" },
+      update: {},
+      create: { name: "현금영수증" },
+    });
+
+    const createExpense = async (
+      amount: number,
+      paymentMethodId: number,
+      cardId: number | null,
+      withCashReceipt: boolean,
+    ) => {
+      const created = await prisma.ledgerTransaction.create({
+        data: {
+          transaction_date: new Date(`${YEAR}-07-10T00:00:00.000Z`),
+          type: "expense",
+          amount,
+          category_id: food.id,
+          payment_method_id: paymentMethodId,
+          card_id: cardId,
+        },
+      });
+      if (withCashReceipt) {
+        await prisma.ledgerTransactionTag.create({
+          data: { ledger_transaction_id: created.id, tag_id: cashReceiptTag.id },
+        });
+      }
+    };
+
+    // 계좌이체+현금영수증 2,500만(DEBIT_CASH), 현금+태그없음 10만(미분류), 신용카드+현금영수증 1,000만(CREDIT 유지)
+    await createExpense(25_000_000, transferMethod.id, null, true);
+    await createExpense(100_000, cashMethod.id, null, false);
+    await createExpense(10_000_000, cardMethod.id, credit.id, true);
+
+    await prisma.taxCardRuleYear.update({
+      where: { year: YEAR },
+      data: { total_salary: 50_000_000, child_count: 1 },
+    });
+
+    const res1 = await getTracker(
+      new NextRequest(`http://localhost:4000/api/v1/tax/card-tracker?year=${YEAR}`),
+    );
+    expect(res1.status).toBe(200);
+    const body1 = (await res1.json()) as {
+      child_count: number;
+      base_limit: number;
+      base_limit_label: string | null;
+      status: string;
+      eligible_total: string;
+      unmapped_count: number;
+      unmapped_total: string;
+      by_code: { code: string; amount: string }[];
+    };
+    expect(body1.child_count).toBe(1);
+    expect(body1.base_limit).toBe(3_500_000);
+    expect(body1.base_limit_label).toContain("자녀 1명");
+    expect(body1.status).toBe("draft-assumption");
+    expect(Number(body1.eligible_total)).toBe(35_000_000);
+    expect(body1.unmapped_count).toBe(1);
+    expect(Number(body1.unmapped_total)).toBe(100_000);
+
+    const byCode = new Map(body1.by_code.map((row) => [row.code, Number(row.amount)]));
+    expect(byCode.get("DEBIT_CASH")).toBe(25_000_000);
+    expect(byCode.get("CREDIT")).toBe(10_000_000);
+
+    // 자녀 2명으로 변경하면 기본한도가 400만원으로 상향된다.
+    await prisma.taxCardRuleYear.update({
+      where: { year: YEAR },
+      data: { child_count: 2 },
+    });
+    const res2 = await getTracker(
+      new NextRequest(`http://localhost:4000/api/v1/tax/card-tracker?year=${YEAR}`),
+    );
+    const body2 = (await res2.json()) as { base_limit: number; expected_deduction: string };
+    expect(body2.base_limit).toBe(4_000_000);
+    expect(Number(body2.expected_deduction)).toBeLessThanOrEqual(4_000_000 + 3_000_000);
   });
 });

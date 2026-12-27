@@ -6,6 +6,10 @@ import { toDecimal } from "@/lib/decimal";
 import { ServiceError } from "@/lib/service-error";
 import { applySqliteDateRange } from "@/lib/sqlite-date-filter";
 import { TAX_CARD_2027_DRAFT } from "@/lib/data/tax-card-rules-2027";
+import {
+  CASH_RECEIPT_TAG,
+  isCashReceiptEligiblePayment,
+} from "@/lib/utils/tax-deduction-tags";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -105,6 +109,12 @@ export function resolveTransactionDeductionCode(
   if (tx.card) {
     keys.push(["card_type", tx.card.card_type]);
   }
+  // 카드가 없는 현금·계좌이체 거래에 #현금영수증 태그가 붙은 경우에만 파생 키를 부여한다.
+  // 카드 결제에 태그가 잘못 붙더라도 카드 공제 유형(CREDIT/DEBIT_CASH)을 덮어쓰지 않는다.
+  const hasCashReceiptTag = tx.tags.some((tag) => tag.tag.name === CASH_RECEIPT_TAG);
+  if (!tx.card && isCashReceiptEligiblePayment(tx.payment_method?.name) && hasCashReceiptTag) {
+    keys.push(["cash_receipt", "issued"]);
+  }
   for (const tag of tx.tags) {
     keys.push(["tag", tag.tag.name]);
   }
@@ -124,9 +134,87 @@ export function resolveTransactionDeductionCode(
   return matched[0]?.deduction_code ?? null;
 }
 
+export interface TaxBaseLimitRow {
+  max_total_salary: number | null;
+  min_child_count: number;
+  base_limit: number;
+  label?: string | null;
+}
+
+export interface ResolvedBaseLimit {
+  base_limit: number;
+  label: string | null;
+}
+
+export interface LegacyBaseLimitColumns {
+  base_limit_under_70m: number;
+  base_limit_70m_to_120m: number;
+  base_limit_over_120m: number;
+}
+
+/**
+ * 총급여와 공제 대상 자녀 수를 기준으로 기본 공제한도를 판정한다.
+ * 1) 총급여 이하인 구간 중 상한(max_total_salary)이 가장 작은 구간을 고른다(null은 상한 없음).
+ * 2) 해당 구간 안에서 min_child_count <= childCount인 행 중 min_child_count가 가장 큰 행을 적용한다.
+ * 3) 일치 행이 없으면 레거시 3개 컬럼으로 fallback한다(마이그레이션 전환기 안전장치).
+ */
+export function resolveBaseLimit(
+  totalSalary: number | null,
+  childCount: number,
+  limits: ReadonlyArray<TaxBaseLimitRow>,
+  legacyRule?: LegacyBaseLimitColumns,
+): ResolvedBaseLimit | null {
+  if (totalSalary == null) {
+    return null;
+  }
+
+  const safeChildCount = Number.isFinite(childCount)
+    ? Math.max(0, Math.floor(childCount))
+    : 0;
+
+  const eligibleRows = limits.filter(
+    (row) => row.max_total_salary == null || totalSalary <= row.max_total_salary,
+  );
+
+  if (eligibleRows.length > 0) {
+    const finiteMaxes = eligibleRows
+      .map((row) => row.max_total_salary)
+      .filter((max): max is number => max != null);
+    const selectedMax =
+      finiteMaxes.length > 0 ? Math.min(...finiteMaxes) : null;
+
+    const bracketRows = eligibleRows.filter(
+      (row) => row.max_total_salary === selectedMax,
+    );
+    const matchingChildRows = bracketRows
+      .filter((row) => row.min_child_count <= safeChildCount)
+      .sort((a, b) => b.min_child_count - a.min_child_count);
+
+    const best = matchingChildRows[0];
+    if (best) {
+      return {
+        base_limit: best.base_limit,
+        label: best.label ?? null,
+      };
+    }
+  }
+
+  if (!legacyRule) {
+    return null;
+  }
+  if (totalSalary <= 70_000_000) {
+    return { base_limit: legacyRule.base_limit_under_70m, label: "총급여 7,000만원 이하" };
+  }
+  if (totalSalary <= 120_000_000) {
+    return { base_limit: legacyRule.base_limit_70m_to_120m, label: "총급여 7,000만원 초과 1.2억원 이하" };
+  }
+  return { base_limit: legacyRule.base_limit_over_120m, label: "총급여 1.2억원 초과" };
+}
+
 export interface TaxCardTrackerResult {
   year: number;
   total_salary: number | null;
+  child_count: number;
   threshold: Decimal;
   eligible_total: Decimal;
   unmapped_total: Decimal;
@@ -134,6 +222,8 @@ export interface TaxCardTrackerResult {
   over_threshold: Decimal;
   progress_rate: Decimal;
   base_limit: number | null;
+  base_limit_label: string | null;
+  status: string;
   raw_deduction: Decimal;
   expected_deduction: Decimal;
   by_code: TaxCodeBreakdown[];
@@ -145,23 +235,6 @@ function yearBounds(year: number): { from: string; to: string } {
     from: `${year}-01-01T00:00:00.000Z`,
     to: `${year}-12-31T23:59:59.999Z`,
   };
-}
-
-function baseLimitFor(totalSalary: number | null, rule: {
-  base_limit_under_70m: number;
-  base_limit_70m_to_120m: number;
-  base_limit_over_120m: number;
-}): number | null {
-  if (totalSalary == null) {
-    return null;
-  }
-  if (totalSalary <= 70_000_000) {
-    return rule.base_limit_under_70m;
-  }
-  if (totalSalary <= 120_000_000) {
-    return rule.base_limit_70m_to_120m;
-  }
-  return rule.base_limit_over_120m;
 }
 
 /**
@@ -177,18 +250,18 @@ export async function getTaxCardTracker(
     throw new ServiceError(404, `${year}년 공제 기준표가 없습니다. 시드를 실행하세요.`);
   }
 
-  const rates = await db.taxCardRate.findMany({
-    where: { rule_year_id: rule.id },
-  });
+  const [rates, mappings, baseLimits] = await Promise.all([
+    db.taxCardRate.findMany({ where: { rule_year_id: rule.id } }),
+    db.taxDeductionMapping.findMany({
+      where: { rule_year_id: rule.id },
+      orderBy: { priority: "desc" },
+    }),
+    db.taxCardBaseLimit.findMany({ where: { rule_year_id: rule.id } }),
+  ]);
   const rateByCode = new Map(rates.map((rate) => [rate.code, rate]));
   const labelByCode = new Map<string, string>(
     TAX_CARD_2027_DRAFT.rates.map((rate) => [rate.code, rate.label]),
   );
-
-  const mappings = await db.taxDeductionMapping.findMany({
-    where: { rule_year_id: rule.id },
-    orderBy: { priority: "desc" },
-  });
 
   const { from, to } = yearBounds(year);
   const transactions = await db.ledgerTransaction.findMany({
@@ -262,7 +335,14 @@ export async function getTaxCardTracker(
     (sum, row) => sum.plus(row.deduction),
     new Decimal(0),
   );
-  const baseLimit = baseLimitFor(rule.total_salary, rule);
+  const resolvedLimit = resolveBaseLimit(
+    rule.total_salary,
+    rule.child_count,
+    baseLimits,
+    rule,
+  );
+  const baseLimit = resolvedLimit?.base_limit ?? null;
+  const baseLimitLabel = resolvedLimit?.label ?? null;
   const cap = baseLimit == null
     ? null
     : new Decimal(baseLimit + rule.extra_limit);
@@ -271,6 +351,7 @@ export async function getTaxCardTracker(
   return {
     year,
     total_salary: rule.total_salary,
+    child_count: rule.child_count,
     threshold,
     eligible_total: eligibleTotal,
     unmapped_total: unmappedTotal,
@@ -278,6 +359,8 @@ export async function getTaxCardTracker(
     over_threshold: overThreshold,
     progress_rate: progressRate,
     base_limit: baseLimit,
+    base_limit_label: baseLimitLabel,
+    status: rule.status,
     raw_deduction: rawDeduction,
     expected_deduction: expectedDeduction,
     by_code: byCode,
@@ -288,21 +371,35 @@ export async function getTaxCardTracker(
   };
 }
 
+export interface UpdateTaxProfileInput {
+  year: number;
+  total_salary?: number;
+  child_count?: number;
+}
+
 export async function updateTaxProfile(
   db: DbClient,
-  year: number,
-  totalSalary: number,
-): Promise<{ year: number; total_salary: number }> {
+  input: UpdateTaxProfileInput,
+): Promise<{ year: number; total_salary: number | null; child_count: number }> {
   const draft = TAX_CARD_2027_DRAFT;
   const limitFor = (max: number | null, fallback: number) =>
     draft.baseLimits.find((row) => row.maxTotalSalary === max)?.baseLimit ?? fallback;
 
+  const updateData: { total_salary?: number; child_count?: number } = {};
+  if (input.total_salary !== undefined) {
+    updateData.total_salary = input.total_salary;
+  }
+  if (input.child_count !== undefined) {
+    updateData.child_count = input.child_count;
+  }
+
   const rule = await db.taxCardRuleYear.upsert({
-    where: { year },
-    update: { total_salary: totalSalary },
+    where: { year: input.year },
+    update: updateData,
     create: {
-      year,
-      total_salary: totalSalary,
+      year: input.year,
+      total_salary: input.total_salary ?? null,
+      child_count: input.child_count ?? 0,
       threshold_rate: draft.thresholdRate,
       base_limit_under_70m: limitFor(70_000_000, 3000000),
       base_limit_70m_to_120m: limitFor(120_000_000, 2500000),
@@ -312,5 +409,9 @@ export async function updateTaxProfile(
       source_note: draft.sourceNote,
     },
   });
-  return { year: rule.year, total_salary: rule.total_salary ?? totalSalary };
+  return {
+    year: rule.year,
+    total_salary: rule.total_salary,
+    child_count: rule.child_count,
+  };
 }

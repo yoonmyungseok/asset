@@ -22,6 +22,7 @@ export default function TaxCardPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [salaryInput, setSalaryInput] = useState('');
+  const [childCountInput, setChildCountInput] = useState('0');
   const [saving, setSaving] = useState(false);
 
   const loadData = useCallback(async (targetYear: number) => {
@@ -31,6 +32,7 @@ export default function TaxCardPage() {
       setData(result);
       setError(null);
       setSalaryInput(result.total_salary == null ? '' : String(result.total_salary));
+      setChildCountInput(String(result.child_count ?? 0));
     } catch (err) {
       setData(null);
       setError(err instanceof Error ? err.message : '집계 데이터를 불러오지 못했습니다.');
@@ -48,6 +50,7 @@ export default function TaxCardPage() {
         setData(result);
         setError(null);
         setSalaryInput(result.total_salary == null ? '' : String(result.total_salary));
+        setChildCountInput(String(result.child_count ?? 0));
       })
       .catch((err) => {
         if (!active) return;
@@ -62,15 +65,30 @@ export default function TaxCardPage() {
     };
   }, [year]);
 
-  const handleSaveSalary = async () => {
-    const totalSalary = Number.parseInt(salaryInput.replace(/,/g, ''), 10);
-    if (Number.isNaN(totalSalary) || totalSalary < 0) {
-      alert('총급여는 0 이상의 숫자로 입력해 주세요.');
+  const handleSaveProfile = async () => {
+    const trimmedSalary = salaryInput.replace(/,/g, '').trim();
+    const childCount = Number.parseInt(childCountInput.trim() || '0', 10);
+    if (Number.isNaN(childCount) || childCount < 0 || childCount > 10) {
+      alert('공제 대상 자녀 수는 0~10 사이의 정수로 입력해 주세요.');
       return;
     }
+
+    const payload: { year: number; total_salary?: number; child_count: number } = {
+      year,
+      child_count: childCount,
+    };
+    if (trimmedSalary !== '') {
+      const totalSalary = Number.parseInt(trimmedSalary, 10);
+      if (Number.isNaN(totalSalary) || totalSalary < 0) {
+        alert('총급여는 0 이상의 숫자로 입력해 주세요.');
+        return;
+      }
+      payload.total_salary = totalSalary;
+    }
+
     setSaving(true);
     try {
-      await api.updateTaxProfile({ year, total_salary: totalSalary });
+      await api.updateTaxProfile(payload);
       await loadData(year);
     } catch (err) {
       alert(err instanceof Error ? err.message : '저장에 실패했습니다.');
@@ -145,17 +163,30 @@ export default function TaxCardPage() {
                     className="mt-1 block w-full rounded-xl border border-[#272a33] bg-[#121316] px-3.5 py-2 text-base text-white outline-none focus:border-blue-500"
                   />
                 </label>
+                <label className="w-full text-sm text-gray-400 sm:w-36">
+                  공제 대상 자녀 수
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={1}
+                    value={childCountInput}
+                    onChange={(e) => setChildCountInput(e.target.value)}
+                    aria-label="공제 대상 자녀 수"
+                    className="mt-1 block w-full rounded-xl border border-[#272a33] bg-[#121316] px-3.5 py-2 text-base text-white outline-none focus:border-blue-500"
+                  />
+                </label>
                 <button
                   type="button"
-                  onClick={handleSaveSalary}
+                  onClick={handleSaveProfile}
                   disabled={saving}
                   className="rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-50"
                 >
-                  {saving ? '저장 중...' : '총급여 저장'}
+                  {saving ? '저장 중...' : '저장'}
                 </button>
               </div>
               <p className="mt-2 text-xs text-gray-500">
-                시작선 = 총급여 × 25%. 시작선 초과분부터 유형별 공제율이 적용됩니다 (가정치 기준).
+                시작선 = 총급여 × 25%. 자녀 수별 기본한도 및 공제 대상 자녀 기준은 2027년 공식 안내 전 가정치입니다.
               </p>
             </section>
 
@@ -183,20 +214,36 @@ export default function TaxCardPage() {
 
             <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
-                { label: '공제대상 누적', value: formatMoney(data.eligible_total) },
-                { label: '시작선 초과분', value: formatMoney(data.over_threshold) },
+                { label: '공제대상 누적', value: formatMoney(data.eligible_total), sub: null, draft: false },
+                { label: '시작선 초과분', value: formatMoney(data.over_threshold), sub: null, draft: false },
                 {
                   label: '예상 공제액 (한도 적용)',
                   value: data.total_salary == null ? '-' : formatMoney(data.expected_deduction),
+                  sub: null,
+                  draft: false,
                 },
                 {
                   label: '기본 한도',
                   value: data.base_limit == null ? '-' : formatMoney(data.base_limit),
+                  sub: data.base_limit_label,
+                  draft: data.status === 'draft-assumption',
                 },
               ].map((card) => (
                 <div key={card.label} className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-4">
-                  <div className="text-xs text-gray-500">{card.label}</div>
+                  <div className="flex items-center justify-between gap-1.5 text-xs text-gray-500">
+                    <span>{card.label}</span>
+                    {card.draft && (
+                      <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                        가정치
+                      </span>
+                    )}
+                  </div>
                   <div className="mt-1 truncate text-lg font-bold text-white">{card.value}</div>
+                  {card.sub && (
+                    <div className="mt-1 truncate text-[11px] text-gray-400" title={card.sub}>
+                      {card.sub}
+                    </div>
+                  )}
                 </div>
               ))}
             </section>
@@ -284,7 +331,7 @@ export default function TaxCardPage() {
                 <span>
                   미분류 지출 <strong>{data.unmapped_count}건</strong> ({formatMoney(data.unmapped_total)})
                   {data.unmapped_count > 0
-                    ? ' — 집계에서 제외됩니다. 목표는 0건입니다.'
+                    ? ' — 집계에서 제외됩니다. 현금·계좌이체 지출은 #현금영수증 태그를 켜면 집계됩니다 (목표 0건).'
                     : ' — 목표 0건 달성'}
                 </span>
                 {data.unmapped_count > 0 && (

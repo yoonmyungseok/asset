@@ -148,7 +148,7 @@ export const api = {
     request<import('@/types/api').TaxCardTracker>(
       `/tax/card-tracker${qs({ year })}`,
     ),
-  updateTaxProfile: (data: { year: number; total_salary: number }) =>
+  updateTaxProfile: (data: { year: number; total_salary?: number; child_count?: number }) =>
     request<import('@/types/api').TaxProfile>('/tax/profile', {
       method: 'PUT',
       body: JSON.stringify(data),

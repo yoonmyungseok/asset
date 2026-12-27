@@ -240,7 +240,9 @@ model TaxCardRuleYear {
   id                   Int      @id @default(autoincrement())
   year                 Int      @unique
   total_salary         Int?
+  child_count          Int      @default(0)
   threshold_rate       Float    @default(0.25)
+  // 레거시 fallback 컬럼(deprecated). 실제 기본한도 판정은 tax_card_base_limits를 우선 사용한다.
   base_limit_under_70m   Int    @default(3000000)
   base_limit_70m_to_120m Int    @default(2500000)
   base_limit_over_120m   Int    @default(2000000)
@@ -249,10 +251,25 @@ model TaxCardRuleYear {
   source_note          String?
   created_at           DateTime @default(now())
 
-  rates    TaxCardRate[]
-  mappings TaxDeductionMapping[]
+  rates       TaxCardRate[]
+  mappings    TaxDeductionMapping[]
+  base_limits TaxCardBaseLimit[]
 
   @@map("tax_card_rule_years")
+}
+
+model TaxCardBaseLimit {
+  id               Int     @id @default(autoincrement())
+  rule_year_id     Int
+  max_total_salary Int?
+  min_child_count  Int     @default(0)
+  base_limit       Int
+  label            String?
+
+  rule_year TaxCardRuleYear @relation(fields: [rule_year_id], references: [id], onDelete: Cascade)
+
+  @@unique([rule_year_id, max_total_salary, min_child_count], name: "uq_tax_base_limit")
+  @@map("tax_card_base_limits")
 }
 
 model TaxCardRate {

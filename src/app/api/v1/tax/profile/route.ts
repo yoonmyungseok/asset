@@ -15,7 +15,7 @@ export async function PUT(request: NextRequest) {
       taxProfileUpdateSchema,
       await request.json(),
     );
-    return jsonOk(await updateTaxProfile(prisma, body.year, body.total_salary));
+    return jsonOk(await updateTaxProfile(prisma, body));
   } catch (error) {
     return handleRouteError(error);
   }

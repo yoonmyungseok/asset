@@ -330,12 +330,14 @@ export interface AccountSnapshotPoint {
 
 export interface TaxProfile {
   year: number;
-  total_salary: number;
+  total_salary: number | null;
+  child_count: number;
 }
 
 export interface TaxCardTracker {
   year: number;
   total_salary: number | null;
+  child_count: number;
   threshold: string;
   eligible_total: string;
   unmapped_total: string;
@@ -343,6 +345,8 @@ export interface TaxCardTracker {
   over_threshold: string;
   progress_rate: string;
   base_limit: number | null;
+  base_limit_label: string | null;
+  status: string;
   raw_deduction: string;
   expected_deduction: string;
   by_code: {

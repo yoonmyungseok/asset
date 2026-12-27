@@ -5,10 +5,14 @@ import { api } from '@/lib/api/client';
 import type { Account, Card, CategoryTree, LedgerTransaction, PaymentMethod } from '@/types/api';
 import { CARD_TYPES, type LedgerFormType, todayISO } from '@/lib/utils/format';
 import {
+  CASH_RECEIPT_TAG,
+  CASH_RECEIPT_TAG_META,
   TAX_DEDUCTION_TAGS,
   extractTaxDeductionTags,
   getHighlightedTaxDeductionTag,
+  isCashReceiptEligiblePayment,
   mergeTaxDeductionTags,
+  sanitizeTaxDeductionTagsForPayment,
   shouldShowNonEligiblePaymentHint,
   toggleTaxDeductionTag,
   type TaxDeductionTagName,
@@ -225,6 +229,11 @@ export default function TransactionFormModal({
   const isBankTransfer = type === 'expense' && selectedPaymentMethod?.name === '계좌이체';
   const isInternalTransfer = isBankTransfer && transferMode === 'internal';
   const isTaxTagEligibleForm = type === 'expense' && !isInternalTransfer;
+  const showCashReceiptToggle =
+    isTaxTagEligibleForm && isCashReceiptEligiblePayment(selectedPaymentMethod?.name);
+  const selectedSpecialTaxTagCount = selectedTaxTags.filter(
+    (tag) => tag !== CASH_RECEIPT_TAG,
+  ).length;
   const needsCategory = !isInternalTransfer && !isReimbursement;
   const showCategory = needsCategory;
   const needsDepositAccount = type === 'income' || type === 'reimbursement_in';
@@ -295,9 +304,12 @@ export default function TransactionFormModal({
       memo: memo.trim() || null,
       is_fixed: isReimbursement || isInternalTransfer ? false : isFixed,
       // 기존 일반 태그는 보존하고 연말정산 공제 태그만 현재 선택값으로 동기화한다.
+      // 카드 결제 전환 시 #현금영수증 태그가 남지 않도록 결제수단 기준으로 정리한다.
       tag_names: mergeTaxDeductionTags(
         initialTags,
-        isTaxTagEligibleForm ? selectedTaxTags : [],
+        isTaxTagEligibleForm
+          ? sanitizeTaxDeductionTagsForPayment(selectedTaxTags, selectedPaymentMethod?.name)
+          : [],
       ),
     };
   };
@@ -531,7 +543,11 @@ export default function TransactionFormModal({
                 value={paymentMethodId}
                 onChange={(e) => {
                   const nextId = Number(e.target.value) || '';
+                  const nextMethodName = paymentMethods.find((m) => m.id === nextId)?.name;
                   setPaymentMethodId(nextId);
+                  setSelectedTaxTags((prev) =>
+                    sanitizeTaxDeductionTagsForPayment(prev, nextMethodName),
+                  );
                   setCardId('');
                   setFromAccountId('');
                   setToAccountId('');
@@ -698,14 +714,49 @@ export default function TransactionFormModal({
               </div>
             )}
 
+            {showCashReceiptToggle && (
+              <button
+                type="button"
+                aria-pressed={selectedTaxTags.includes(CASH_RECEIPT_TAG)}
+                onClick={() => handleToggleTaxTag(CASH_RECEIPT_TAG)}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
+                  selectedTaxTags.includes(CASH_RECEIPT_TAG)
+                    ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100'
+                    : 'border-[#272b36] bg-[#15171d] text-gray-300 hover:border-gray-500'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="text-base shrink-0">{CASH_RECEIPT_TAG_META.icon}</span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-bold">
+                      <span>{CASH_RECEIPT_TAG_META.label}</span>
+                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                        {CASH_RECEIPT_TAG_META.ratePercent}%
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-gray-400">{CASH_RECEIPT_TAG_META.guide}</p>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+                    selectedTaxTags.includes(CASH_RECEIPT_TAG)
+                      ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100'
+                      : 'border-[#363b4a] bg-[#1d2028] text-gray-400'
+                  }`}
+                >
+                  {selectedTaxTags.includes(CASH_RECEIPT_TAG) ? '발급됨' : '미발급'}
+                </span>
+              </button>
+            )}
+
             {showPaymentHint && (
               <p className="px-1 text-[11px] text-amber-300/90">
-                카드 또는 현금(현금영수증) 결제일 때 연말정산에 반영됩니다.
+                카드 결제이거나 현금·계좌이체에서 현금영수증을 발급받은 경우 연말정산에 반영됩니다.
               </p>
             )}
-            {selectedTaxTags.length > 1 && (
+            {selectedSpecialTaxTagCount > 1 && (
               <p className="px-1 text-[11px] text-gray-400">
-                두 공제 태그가 함께 선택되면 집계 시 한 유형만 적용됩니다.
+                전통시장·도서공연 태그가 함께 선택되면 집계 시 한 유형만 적용됩니다.
               </p>
             )}
           </div>

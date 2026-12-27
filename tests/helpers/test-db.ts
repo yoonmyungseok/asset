@@ -16,6 +16,7 @@ const USER_TABLES = [
   "card_settlements",
   "card_benefits",
   "tax_deduction_mappings",
+  "tax_card_base_limits",
   "tax_card_rates",
   "tax_card_rule_years",
   "cards",

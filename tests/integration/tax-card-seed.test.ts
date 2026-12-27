@@ -6,8 +6,20 @@ import { TAX_CARD_2027_DRAFT } from "@/lib/data/tax-card-rules-2027";
 import { runTaxCardSeed } from "../../prisma/seed";
 
 describe("tax card seed", () => {
-  it("2027년 기준표 1행·공제율 5행·매핑 32행을 멱등하게 시드한다", async () => {
+  it("2027년 기준표 1행·공제율 5행·자녀별 한도 5행·매핑 32행을 멱등하게 시드하고 폐기 매핑을 제거한다", async () => {
     await runTaxCardSeed(prisma);
+    // 과거 시드에서 남아 있던 무조건 현금 매핑이 재실행 시 제거되는지 함께 검증한다.
+    const ruleBefore = await prisma.taxCardRuleYear.findUniqueOrThrow({ where: { year: 2027 } });
+    await prisma.taxDeductionMapping.create({
+      data: {
+        rule_year_id: ruleBefore.id,
+        source_kind: "payment_method",
+        source_value: "현금",
+        deduction_code: "DEBIT_CASH",
+        priority: 20,
+        reason: "폐기 대상 레거시 매핑",
+      },
+    });
     await runTaxCardSeed(prisma);
 
     const rule = await prisma.taxCardRuleYear.findUniqueOrThrow({
@@ -19,6 +31,13 @@ describe("tax card seed", () => {
     expect(rule.base_limit_over_120m).toBe(2000000);
     expect(rule.extra_limit).toBe(3000000);
     expect(rule.status).toBe("draft-assumption");
+
+    // SQLite NULL 유니크 특성에도 max_total_salary=null 행이 중복 생성되지 않아야 한다.
+    const baseLimits = await prisma.taxCardBaseLimit.findMany({
+      where: { rule_year_id: rule.id },
+    });
+    expect(baseLimits).toHaveLength(5);
+    expect(baseLimits.filter((row) => row.max_total_salary === null)).toHaveLength(1);
 
     const rates = await prisma.taxCardRate.findMany({
       where: { rule_year_id: rule.id },
@@ -37,6 +56,8 @@ describe("tax card seed", () => {
     const bySource = new Map(
       mappings.map((mapping) => [`${mapping.source_kind}:${mapping.source_value}`, mapping.deduction_code]),
     );
+    expect(bySource.get("cash_receipt:issued")).toBe("DEBIT_CASH");
+    expect(bySource.has("payment_method:현금")).toBe(false);
     // 초안 반영: 따릉이는 대중교통, 제외 9종은 EXCLUDED
     expect(bySource.get("category:따릉이")).toBe("TRANSIT");
     for (const name of ["월세", "보험", "카드대금", "로또", "김포페이충전", "반환예정", "지방세", "세금", "코인"]) {

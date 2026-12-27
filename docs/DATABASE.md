@@ -39,7 +39,8 @@
 | `Card` | 카드 |
 | `CardBenefit` | 카드 혜택 |
 | `CardSettlement` | 카드 월별 정산 기록 |
-| `TaxCardRuleYear` | 연말정산 카드공제 연도 기준 (총급여·시작선·한도, 가정치) |
+| `TaxCardRuleYear` | 연말정산 카드공제 연도 기준 (총급여·자녀 수·시작선·레거시 한도, 가정치) |
+| `TaxCardBaseLimit` | 총급여 구간·자녀 수별 기본 공제한도 (연도 기준 FK) |
 | `TaxCardRate` | 공제 유형별 공제율 (연도 기준 FK) |
 | `TaxDeductionMapping` | 원천→공제코드 매핑 (연도 기준 FK) |
 | `Liability` | 부채 |
@@ -81,6 +82,7 @@ npm run db:migrate
 | `20260924100000_add_self_care_tables` | 건강(Self Care) 테이블 |
 | `20261212000000_add_card_benefits` | `CardBenefit` 테이블 |
 | `20261227000000_add_tax_card_tracker` | `TaxCardRuleYear`·`TaxCardRate`·`TaxDeductionMapping` 테이블 |
+| `20261227120000_add_tax_card_base_limits` | `TaxCardRuleYear.child_count` 컬럼 및 `TaxCardBaseLimit` 테이블 |
 
 개발 중 스키마만 맞출 때: `npm run db:push` (팀 정책에 따름).
 

@@ -82,6 +82,40 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
     });
   }
 
+  // 자녀 수별 기본 공제한도 시드.
+  // SQLite는 UNIQUE 제약에서 NULL을 서로 다른 값으로 취급하므로
+  // max_total_salary = null 행이 중복 생성되지 않도록 findFirst 후 update/create한다.
+  for (const bracket of draft.baseLimits) {
+    for (const tier of bracket.childTiers) {
+      const existing = await client.taxCardBaseLimit.findFirst({
+        where: {
+          rule_year_id: rule.id,
+          max_total_salary: bracket.maxTotalSalary,
+          min_child_count: tier.minChildCount,
+        },
+      });
+      if (existing) {
+        await client.taxCardBaseLimit.update({
+          where: { id: existing.id },
+          data: {
+            base_limit: tier.baseLimit,
+            label: tier.label,
+          },
+        });
+      } else {
+        await client.taxCardBaseLimit.create({
+          data: {
+            rule_year_id: rule.id,
+            max_total_salary: bracket.maxTotalSalary,
+            min_child_count: tier.minChildCount,
+            base_limit: tier.baseLimit,
+            label: tier.label,
+          },
+        });
+      }
+    }
+  }
+
   // EXCLUDED는 priority와 무관하게 항상 우선한다(집계 서비스 규칙).
   // 통신비 기기할부 제외분만 확정 후 분류 대상으로 남기고, 나머지 제외 카테고리는
   // docs/TAX_DEDUCTION_MAPPING_DRAFT.md 초안에 따라 시드한다.
@@ -89,10 +123,13 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
   // `category`(잎 이름) 행은 이미 시드된 DB와의 하위 호환용으로 유지한다.
   // 집계는 `category_path`(전체 경로, `부모/잎`)를 더 높은 priority로 먼저
   // 매칭하므로, 잎 이름이 중복되는 기타·식비·문화도 경로로 구분된다.
+  //
+  // 현금·계좌이체는 #현금영수증 태그가 있는 거래에만 파생 키(`cash_receipt:issued`)가
+  // 부여되므로, 기존 무조건 매핑(`payment_method:현금`)은 폐기 목록에서 정리한다.
   const mappings = [
     { source_kind: "card_type", source_value: "credit", deduction_code: "CREDIT", priority: 10, reason: "기본 매핑" },
     { source_kind: "card_type", source_value: "debit", deduction_code: "DEBIT_CASH", priority: 10, reason: "기본 매핑" },
-    { source_kind: "payment_method", source_value: "현금", deduction_code: "DEBIT_CASH", priority: 20, reason: "현금영수증 전제" },
+    { source_kind: "cash_receipt", source_value: "issued", deduction_code: "DEBIT_CASH", priority: 25, reason: "현금·계좌이체 현금영수증 발급분" },
     { source_kind: "category", source_value: "대중교통", deduction_code: "TRANSIT", priority: 30, reason: "CATEGORY_SEEDS 교통/대중교통" },
     { source_kind: "category", source_value: "따릉이", deduction_code: "TRANSIT", priority: 30, reason: "공공자전거 대중교통 가정" },
     { source_kind: "category_path", source_value: "교통/대중교통", deduction_code: "TRANSIT", priority: 40, reason: "전체 경로 기준" },
@@ -123,6 +160,20 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
     { source_kind: "category_path", source_value: "투자/코인", deduction_code: "EXCLUDED", priority: 100, reason: "전체 경로 기준" },
     { source_kind: "transaction_type", source_value: "transfer", deduction_code: "EXCLUDED", priority: 100, reason: "지출이 아닌 이동" },
   ] as const;
+
+  const retiredMappings = [
+    { source_kind: "payment_method", source_value: "현금" },
+  ] as const;
+
+  for (const retired of retiredMappings) {
+    await client.taxDeductionMapping.deleteMany({
+      where: {
+        rule_year_id: rule.id,
+        source_kind: retired.source_kind,
+        source_value: retired.source_value,
+      },
+    });
+  }
 
   for (const mapping of mappings) {
     await upsertTaxMapping(client, rule.id, mapping);

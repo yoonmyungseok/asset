@@ -18,7 +18,9 @@ function renderTransactionTagBadges(tags: string[]) {
         ? 'border-amber-500/35 bg-amber-500/15 text-amber-300'
         : tag === '도서공연'
           ? 'border-violet-500/35 bg-violet-500/15 text-violet-300'
-          : 'border-[#323644] bg-[#252832] text-gray-300';
+          : tag === '현금영수증'
+            ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+            : 'border-[#323644] bg-[#252832] text-gray-300';
     return (
       <span
         key={tag}

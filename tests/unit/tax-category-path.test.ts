@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildCategoryPathKey,
   collectPathGovernedLeaves,
+  resolveBaseLimit,
   resolveTransactionDeductionCode,
+  type TaxBaseLimitRow,
   type TaxMappingRule,
 } from "@/lib/services/tax-card-tracker";
 
@@ -162,5 +164,146 @@ describe("resolveTransactionDeductionCode", () => {
         rules,
       ),
     ).toBeNull();
+  });
+
+  it("현금영수증 태그는 카드가 없는 현금·계좌이체에만 적용되고 신용카드 태그 오입력은 무시한다", () => {
+    const cashReceiptRules: TaxMappingRule[] = [
+      { source_kind: "card_type", source_value: "credit", deduction_code: "CREDIT", priority: 10 },
+      { source_kind: "cash_receipt", source_value: "issued", deduction_code: "DEBIT_CASH", priority: 25 },
+      { source_kind: "tag", source_value: "전통시장", deduction_code: "MARKET", priority: 30 },
+      { source_kind: "category_path", source_value: "생활/보험", deduction_code: "EXCLUDED", priority: 100 },
+    ];
+
+    // 계좌이체 + 현금영수증 → DEBIT_CASH
+    expect(
+      resolveTransactionDeductionCode(
+        {
+          type: "expense",
+          category: { name: "외식", parent: { name: "식비" } },
+          payment_method: { name: "계좌이체" },
+          card: null,
+          tags: [{ tag: { name: "현금영수증" } }],
+        },
+        cashReceiptRules,
+      ),
+    ).toBe("DEBIT_CASH");
+
+    // 현금 + 현금영수증 → DEBIT_CASH, 태그 없으면 null(미분류)
+    expect(
+      resolveTransactionDeductionCode(
+        {
+          type: "expense",
+          category: { name: "외식", parent: { name: "식비" } },
+          payment_method: { name: "현금" },
+          card: null,
+          tags: [{ tag: { name: "현금영수증" } }],
+        },
+        cashReceiptRules,
+      ),
+    ).toBe("DEBIT_CASH");
+    expect(
+      resolveTransactionDeductionCode(
+        {
+          type: "expense",
+          category: { name: "외식", parent: { name: "식비" } },
+          payment_method: { name: "현금" },
+          card: null,
+          tags: [],
+        },
+        cashReceiptRules,
+      ),
+    ).toBeNull();
+
+    // 신용카드에 #현금영수증 태그가 잘못 붙어도 CREDIT 유지
+    expect(
+      resolveTransactionDeductionCode(
+        {
+          type: "expense",
+          category: { name: "외식", parent: { name: "식비" } },
+          payment_method: { name: "카드" },
+          card: { card_type: "credit" },
+          tags: [{ tag: { name: "현금영수증" } }],
+        },
+        cashReceiptRules,
+      ),
+    ).toBe("CREDIT");
+
+    // 전통시장(30) > 현금영수증(25)
+    expect(
+      resolveTransactionDeductionCode(
+        {
+          type: "expense",
+          category: { name: "장보기", parent: { name: "식비" } },
+          payment_method: { name: "현금" },
+          card: null,
+          tags: [{ tag: { name: "전통시장" } }, { tag: { name: "현금영수증" } }],
+        },
+        cashReceiptRules,
+      ),
+    ).toBe("MARKET");
+
+    // EXCLUDED 카테고리 + 현금영수증 → EXCLUDED 우선
+    expect(
+      resolveTransactionDeductionCode(
+        {
+          type: "expense",
+          category: { name: "보험", parent: { name: "생활" } },
+          payment_method: { name: "계좌이체" },
+          card: null,
+          tags: [{ tag: { name: "현금영수증" } }],
+        },
+        cashReceiptRules,
+      ),
+    ).toBe("EXCLUDED");
+  });
+});
+
+describe("resolveBaseLimit", () => {
+  const limits: TaxBaseLimitRow[] = [
+    { max_total_salary: 70_000_000, min_child_count: 0, base_limit: 3_000_000, label: "7천만 이하 · 무자녀" },
+    { max_total_salary: 70_000_000, min_child_count: 1, base_limit: 3_500_000, label: "7천만 이하 · 자녀 1명" },
+    { max_total_salary: 70_000_000, min_child_count: 2, base_limit: 4_000_000, label: "7천만 이하 · 자녀 2명 이상" },
+    { max_total_salary: 120_000_000, min_child_count: 0, base_limit: 2_500_000, label: "7천만~1.2억" },
+    { max_total_salary: null, min_child_count: 0, base_limit: 2_000_000, label: "1.2억 초과" },
+  ];
+  const legacy = {
+    base_limit_under_70m: 3_000_000,
+    base_limit_70m_to_120m: 2_500_000,
+    base_limit_over_120m: 2_000_000,
+  };
+
+  it("총급여가 null이면 null을 반환한다", () => {
+    expect(resolveBaseLimit(null, 2, limits, legacy)).toBeNull();
+  });
+
+  it("7,000만원 이하 경계와 자녀 0·1·2·3명을 정확히 판정한다", () => {
+    expect(resolveBaseLimit(70_000_000, 0, limits, legacy)).toEqual({
+      base_limit: 3_000_000,
+      label: "7천만 이하 · 무자녀",
+    });
+    expect(resolveBaseLimit(70_000_000, 1, limits, legacy)).toEqual({
+      base_limit: 3_500_000,
+      label: "7천만 이하 · 자녀 1명",
+    });
+    expect(resolveBaseLimit(70_000_000, 2, limits, legacy)).toEqual({
+      base_limit: 4_000_000,
+      label: "7천만 이하 · 자녀 2명 이상",
+    });
+    expect(resolveBaseLimit(70_000_000, 3, limits, legacy)).toEqual({
+      base_limit: 4_000_000,
+      label: "7천만 이하 · 자녀 2명 이상",
+    });
+  });
+
+  it("7,000만원 초과·1.2억원 경계와 단일 자녀 행 구간을 처리한다", () => {
+    expect(resolveBaseLimit(70_000_001, 2, limits, legacy)?.base_limit).toBe(2_500_000);
+    expect(resolveBaseLimit(120_000_000, 0, limits, legacy)?.base_limit).toBe(2_500_000);
+    expect(resolveBaseLimit(120_000_001, 2, limits, legacy)?.base_limit).toBe(2_000_000);
+  });
+
+  it("한도 테이블이 비어 있으면 레거시 3개 컬럼으로 fallback한다", () => {
+    expect(resolveBaseLimit(50_000_000, 1, [], legacy)?.base_limit).toBe(3_000_000);
+    expect(resolveBaseLimit(90_000_000, 0, [], legacy)?.base_limit).toBe(2_500_000);
+    expect(resolveBaseLimit(150_000_000, 0, [], legacy)?.base_limit).toBe(2_000_000);
   });
 });

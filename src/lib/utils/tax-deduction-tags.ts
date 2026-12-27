@@ -1,10 +1,13 @@
 import { TAX_CARD_2027_DRAFT, type TaxDeductionCode } from '@/lib/data/tax-card-rules-2027';
 
-export type TaxDeductionTagName = '전통시장' | '도서공연';
+export const CASH_RECEIPT_TAG = '현금영수증' as const;
+
+export type TaxSpecialDeductionTagName = '전통시장' | '도서공연';
+export type TaxDeductionTagName = TaxSpecialDeductionTagName | typeof CASH_RECEIPT_TAG;
 
 export interface TaxDeductionTagMeta {
   code: Extract<TaxDeductionCode, 'MARKET' | 'BOOK_PERF'>;
-  tag: TaxDeductionTagName;
+  tag: TaxSpecialDeductionTagName;
   label: string;
   icon: string;
   /** 공제율(백분율 정수, 예: 40 = 40%). 기준표 초안에서 읽는다. */
@@ -14,7 +17,18 @@ export interface TaxDeductionTagMeta {
   matchCategories: ReadonlyArray<{ parent: string; name: string }>;
 }
 
-function getDraftRatePercent(code: Extract<TaxDeductionCode, 'MARKET' | 'BOOK_PERF'>): number {
+export interface CashReceiptTagMeta {
+  code: Extract<TaxDeductionCode, 'DEBIT_CASH'>;
+  tag: typeof CASH_RECEIPT_TAG;
+  label: string;
+  icon: string;
+  ratePercent: number;
+  guide: string;
+}
+
+function getDraftRatePercent(
+  code: Extract<TaxDeductionCode, 'MARKET' | 'BOOK_PERF' | 'DEBIT_CASH'>,
+): number {
   const row = TAX_CARD_2027_DRAFT.rates.find((rate) => rate.code === code);
   return row ? Math.round(row.rate * 100) : 0;
 }
@@ -50,11 +64,40 @@ export const TAX_DEDUCTION_TAGS: ReadonlyArray<TaxDeductionTagMeta> = [
   },
 ];
 
-const TAX_DEDUCTION_TAG_SET = new Set<string>(TAX_DEDUCTION_TAGS.map((item) => item.tag));
+/** 현금·계좌이체 지출의 현금영수증 발급 여부 표시용 태그 메타데이터. */
+export const CASH_RECEIPT_TAG_META: CashReceiptTagMeta = {
+  code: 'DEBIT_CASH',
+  tag: CASH_RECEIPT_TAG,
+  label: '현금영수증 발급',
+  icon: '🧾',
+  ratePercent: getDraftRatePercent('DEBIT_CASH'),
+  guide: '현금·계좌이체 지출 중 현금영수증을 발급받은 건만 선택',
+};
+
+const TAX_DEDUCTION_TAG_SET = new Set<string>([
+  ...TAX_DEDUCTION_TAGS.map((item) => item.tag),
+  CASH_RECEIPT_TAG,
+]);
 
 /** 지정한 태그 이름이 연말정산 수동 공제 태그인지 판별한다. */
 export function isTaxDeductionTag(tagName: string): tagName is TaxDeductionTagName {
   return TAX_DEDUCTION_TAG_SET.has(tagName);
+}
+
+/** 현금영수증 발급 토글을 적용할 수 있는 결제수단(현금·계좌이체)인지 판별한다. */
+export function isCashReceiptEligiblePayment(paymentMethodName?: string | null): boolean {
+  return paymentMethodName === '현금' || paymentMethodName === '계좌이체';
+}
+
+/** 결제수단 변경 시 카드 결제에 현금영수증 태그가 남지 않도록 정리한다. */
+export function sanitizeTaxDeductionTagsForPayment(
+  selectedTags: ReadonlyArray<TaxDeductionTagName>,
+  paymentMethodName?: string | null,
+): TaxDeductionTagName[] {
+  if (isCashReceiptEligiblePayment(paymentMethodName)) {
+    return [...selectedTags];
+  }
+  return selectedTags.filter((tag) => tag !== CASH_RECEIPT_TAG);
 }
 
 /** 거래의 전체 태그 목록에서 연말정산 공제 태그만 중복 없이 추출한다. */
@@ -106,7 +149,7 @@ export function toggleTaxDeductionTag(
 export function getHighlightedTaxDeductionTag(
   parentName?: string | null,
   categoryName?: string | null,
-): TaxDeductionTagName | null {
+): TaxSpecialDeductionTagName | null {
   if (!parentName || !categoryName) return null;
   for (const meta of TAX_DEDUCTION_TAGS) {
     if (
@@ -121,13 +164,16 @@ export function getHighlightedTaxDeductionTag(
 }
 
 /**
- * 공제 태그가 켜져 있는데 카드·현금이 아닌 결제수단(예: 계좌이체)이 선택된 경우
- * 안내 문구 표시 여부를 반환한다.
+ * 공제 태그(전통시장·도서공연)가 켜져 있는데 카드·현금이 아닌 결제수단(예: 계좌이체)에서
+ * 현금영수증 태그 없이 선택된 경우 안내 문구 표시 여부를 반환한다.
  */
 export function shouldShowNonEligiblePaymentHint(
   selectedTaxTags: ReadonlyArray<TaxDeductionTagName>,
   paymentMethodName?: string | null,
 ): boolean {
-  if (selectedTaxTags.length === 0 || !paymentMethodName) return false;
-  return paymentMethodName !== '카드' && paymentMethodName !== '현금';
+  if (!paymentMethodName) return false;
+  const hasSpecialTag = selectedTaxTags.some((tag) => tag !== CASH_RECEIPT_TAG);
+  if (!hasSpecialTag) return false;
+  if (paymentMethodName === '카드' || paymentMethodName === '현금') return false;
+  return !selectedTaxTags.includes(CASH_RECEIPT_TAG);
 }
