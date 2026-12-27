@@ -69,9 +69,9 @@
 | ID | 작업 | 완료 기준 | 검증 방법 | 상태 |
 |---|---|---|---|---|
 | M2-1 | 2027 공식 기준 확인 | 국세청·기재부 공식 자료로 공제율·한도·자녀 수별 한도 확인, 출처 URL을 `source_note`에 기록, `status`를 `confirmed`로 변경 | 공식 출처 링크 | ⬜ |
-| M2-2 | 자녀 수별 기본한도 | 기준표에 자녀 수 필드 추가, 0/1/2명 경계 테스트 통과 | 단위·통합 테스트 | 🟡 (S1~S6 완료, S7 커밋·재배포 대기) |
-| M2-3 | 현금영수증 플래그 | 현금·계좌이체 거래에 발급 여부 입력, 미발급분은 공제 제외 | 단위·통합 테스트 | 🟡 (S1~S6 완료, S7 커밋·재배포 대기) |
-| M2-4 | 공제 시나리오 안내 | "시작선 도달 전에는 신용카드, 도달 후에는 체크카드" 전환 시점과 남은 금액 표시 | 화면 + 단위 테스트 | ⬜ |
+| M2-2 | 자녀 수별 기본한도 | 기준표에 자녀 수 필드 추가, 0/1/2명 경계 테스트 통과 | 단위·통합 테스트 | ✅ |
+| M2-3 | 현금영수증 플래그 | 현금·계좌이체 거래에 발급 여부 입력, 미발급분은 공제 제외 | 단위·통합 테스트 | ✅ |
+| M2-4 | 공제 시나리오 안내 | "시작선 도달 전에는 신용카드, 도달 후에는 체크카드" 전환 시점과 남은 금액 표시 | 화면 + 단위·통합 테스트 | ✅ |
 | M2-5 | 홈택스 간소화 자료 대사 | 엑셀 업로드 → 유형별 앱 집계와 차이 표시, 차이 ±1% 이내 또는 차이 원인 목록화 | 2028-01 실제 자료로 최종 검증 (그 전에는 샘플로) | ⬜ |
 
 ### M3. 수입·소비 분석과 추천 — 목표 2027-04-30
@@ -152,6 +152,8 @@ M1은 1월 거래가 쌓이기 시작하는 시점이라 최우선이다. 단, �
 | 2026-12-27 | M1-2 | ✅ 완료 | `data/asset.m1-2-backup-20261227.db` 백업(`PRAGMA integrity_check=ok`) 후 `npm run db:seed` 2회 실행: `tax_deduction_mappings` 9건 → 32건, 2회차 완전 멱등(`IDEMPOTENCY_EXACT_MATCH`), `total_salary` 보존 확인. 2026 지출 238건 시뮬레이션 기준 `UNMAPPED` 76건(8,876,400원) → 34건(2,693,885원), `EXCLUDED` 43건(6,305,945원), `TRANSIT` 6→8건(+10,000원). 2027 API는 거래 0건 기준 정상 응답 |
 | 2026-12-27 | M2-2·M2-3 | 🟡 S1~S5 코드·테스트·문서 완료 | `tax_card_base_limits` 마이그레이션·`resolveBaseLimit`·`child_count` 프로필 API/UI, `#현금영수증` 태그(`cash_receipt:issued`, `payment_method:현금` 폐기) 및 거래 폼 토글 구현. 실제 DB(`data/asset.db`) 반영(S6) 및 커밋(S7)은 백업·승인 대기 |
 | 2026-12-27 | M2-2·M2-3 | ✅ S6 실제 DB 반영 완료 | `data/asset.m2-2-backup-20261227.db` 백업(`integrity_check=ok`) 후 기존 `db:push` 적용분 3건(`card_benefits`, `liability_installments`, `tax_card_tracker`) `migrate resolve --applied` 정리 → `20261227120000_add_tax_card_base_limits` 적용 → `npm run db:seed` 2회 완전 멱등(`tax_card_base_limits=5`, `NULL` 상한 1행, `tax_deduction_mappings=32`, `cash_receipt:issued` 추가·`payment_method:현금` 제거, `total_salary` 보존). 기존 PM2 서버 HTTP 200 호환 및 신규 서비스 조회 정상 확인. S7 커밋·자동 재배포만 대기 |
+| 2026-12-27 | M2-2·M2-3 | ✅ S7 커밋·PM2 반영 완료 | 커밋 `6ca7055` (`origin/main` 반영), 라이브 API 응답(`child_count`, `base_limit_label`, `status`) 확인 |
+| 2026-12-27 | M2-4 | ✅ 구현·검증 완료 | `computeTaxCardScenario` 순수 함수 및 `scenario` API 필드/검증 스키마/타입 추가, `/ledger/tax-card` 전환 시나리오 안내 카드 구현, 단위·통합 테스트 및 `docs/API_V1.md` 갱신 |
 
 ---
 

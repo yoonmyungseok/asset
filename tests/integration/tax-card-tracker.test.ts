@@ -87,6 +87,12 @@ describe("tax card tracker API", () => {
       base_limit: number;
       raw_deduction: string;
       expected_deduction: string;
+      scenario: {
+        phase: string;
+        recommended_payment: string | null;
+        remaining_to_threshold: string;
+        remaining_deduction_limit: string;
+      };
       by_code: { code: string; amount: string; deduction: string }[];
       monthly: { month: number; eligible: string }[];
     };
@@ -109,6 +115,10 @@ describe("tax card tracker API", () => {
     expect(Number(body.raw_deduction)).toBe(1005880);
     expect(Number(body.expected_deduction)).toBe(1005880);
     expect(body.base_limit).toBe(3000000);
+    expect(body.scenario.phase).toBe("after_threshold");
+    expect(body.scenario.recommended_payment).toBe("debit_cash");
+    expect(Number(body.scenario.remaining_to_threshold)).toBe(0);
+    expect(Number(body.scenario.remaining_deduction_limit)).toBe(6_000_000 - 1_005_880);
 
     const byMonth = new Map(body.monthly.map((row) => [row.month, Number(row.eligible)]));
     expect(byMonth.get(3)).toBe(10_000_000);
@@ -252,6 +262,13 @@ describe("tax card tracker API", () => {
     // 제외 9종(90만원)은 빠지고 외식+따릉이(150만원)만 남는다
     expect(Number(body.eligible_total)).toBe(1_500_000);
     expect(Number(body.unmapped_total)).toBe(0);
+
+    const scenarioCheck = body as {
+      scenario: { phase: string; recommended_payment: string | null; remaining_to_threshold: string };
+    };
+    expect(scenarioCheck.scenario.phase).toBe("before_threshold");
+    expect(scenarioCheck.scenario.recommended_payment).toBe("credit");
+    expect(Number(scenarioCheck.scenario.remaining_to_threshold)).toBe(11_000_000);
 
     const byCode = new Map(body.by_code.map((row) => [row.code, Number(row.amount)]));
     expect(byCode.get("CREDIT")).toBe(1_000_000);

@@ -211,6 +211,109 @@ export function resolveBaseLimit(
   return { base_limit: legacyRule.base_limit_over_120m, label: "총급여 1.2억원 초과" };
 }
 
+export type TaxCardPhase =
+  | "salary_required"
+  | "before_threshold"
+  | "after_threshold"
+  | "limit_reached";
+
+export interface TaxCardScenario {
+  phase: TaxCardPhase;
+  recommended_payment: "credit" | "debit_cash" | "any" | null;
+  remaining_to_threshold: Decimal;
+  remaining_deduction_limit: Decimal;
+  credit_rate_percent: number;
+  debit_cash_rate_percent: number;
+  summary: string;
+}
+
+export interface ComputeTaxCardScenarioInput {
+  totalSalary: number | null;
+  threshold: Decimal;
+  eligibleTotal: Decimal;
+  rawDeduction: Decimal;
+  expectedDeduction: Decimal;
+  totalLimit: Decimal | null;
+  creditRate: number;
+  debitCashRate: number;
+}
+
+function formatKrw(value: Decimal): string {
+  return `${Number(value.floor().toFixed(0)).toLocaleString("ko-KR")}원`;
+}
+
+/**
+ * 25% 시작선과 총 공제한도를 기준으로 현재 시점의 카드 사용 전환 시나리오를 산출한다.
+ * - 총급여 미입력(또는 0 이하): salary_required
+ * - 시작선 미도달: before_threshold (혜택 좋은 신용카드 우선)
+ * - 총 공제한도 도달: limit_reached (혜택 좋은 카드 자유 선택)
+ * - 시작선 도달·한도 여유: after_threshold (체크카드·현금영수증 우선)
+ */
+export function computeTaxCardScenario(
+  input: ComputeTaxCardScenarioInput,
+): TaxCardScenario {
+  const creditRatePercent = Math.round(input.creditRate * 100);
+  const debitCashRatePercent = Math.round(input.debitCashRate * 100);
+  const remainingToThreshold = Decimal.max(
+    0,
+    input.threshold.minus(input.eligibleTotal),
+  );
+  const remainingDeductionLimit =
+    input.totalLimit != null
+      ? Decimal.max(0, input.totalLimit.minus(input.expectedDeduction))
+      : new Decimal(0);
+
+  if (input.totalSalary == null || input.totalSalary <= 0 || input.threshold.lte(0)) {
+    return {
+      phase: "salary_required",
+      recommended_payment: null,
+      remaining_to_threshold: new Decimal(0),
+      remaining_deduction_limit: new Decimal(0),
+      credit_rate_percent: creditRatePercent,
+      debit_cash_rate_percent: debitCashRatePercent,
+      summary: "총급여를 입력하면 25% 시작선과 카드 전환 시점이 계산됩니다.",
+    };
+  }
+
+  if (input.eligibleTotal.lt(input.threshold)) {
+    return {
+      phase: "before_threshold",
+      recommended_payment: "credit",
+      remaining_to_threshold: remainingToThreshold,
+      remaining_deduction_limit: remainingDeductionLimit,
+      credit_rate_percent: creditRatePercent,
+      debit_cash_rate_percent: debitCashRatePercent,
+      summary: `25% 시작선까지 ${formatKrw(remainingToThreshold)} 남았습니다. 도달 전에는 혜택 좋은 신용카드 사용이 유리합니다.`,
+    };
+  }
+
+  if (input.totalLimit != null && input.rawDeduction.gte(input.totalLimit)) {
+    return {
+      phase: "limit_reached",
+      recommended_payment: "any",
+      remaining_to_threshold: new Decimal(0),
+      remaining_deduction_limit: new Decimal(0),
+      credit_rate_percent: creditRatePercent,
+      debit_cash_rate_percent: debitCashRatePercent,
+      summary: "예상 공제액이 총 한도(기본+추가)에 도달했습니다. 이후 결제는 혜택이 좋은 카드를 선택하세요.",
+    };
+  }
+
+  const limitNote =
+    input.totalLimit != null
+      ? ` (총 한도 잔여 ${formatKrw(remainingDeductionLimit)})`
+      : "";
+  return {
+    phase: "after_threshold",
+    recommended_payment: "debit_cash",
+    remaining_to_threshold: new Decimal(0),
+    remaining_deduction_limit: remainingDeductionLimit,
+    credit_rate_percent: creditRatePercent,
+    debit_cash_rate_percent: debitCashRatePercent,
+    summary: `25% 시작선을 넘었습니다. 체크카드·현금영수증(${debitCashRatePercent}%) 사용이 신용카드(${creditRatePercent}%)보다 유리합니다${limitNote}.`,
+  };
+}
+
 export interface TaxCardTrackerResult {
   year: number;
   total_salary: number | null;
@@ -226,6 +329,7 @@ export interface TaxCardTrackerResult {
   status: string;
   raw_deduction: Decimal;
   expected_deduction: Decimal;
+  scenario: TaxCardScenario;
   by_code: TaxCodeBreakdown[];
   monthly: TaxMonthly[];
 }
@@ -347,6 +451,18 @@ export async function getTaxCardTracker(
     ? null
     : new Decimal(baseLimit + rule.extra_limit);
   const expectedDeduction = cap == null ? rawDeduction : Decimal.min(rawDeduction, cap);
+  const draftRate = (code: string, fallback: number) =>
+    TAX_CARD_2027_DRAFT.rates.find((row) => row.code === code)?.rate ?? fallback;
+  const scenario = computeTaxCardScenario({
+    totalSalary: rule.total_salary,
+    threshold,
+    eligibleTotal,
+    rawDeduction,
+    expectedDeduction,
+    totalLimit: cap,
+    creditRate: rateByCode.get("CREDIT")?.rate ?? draftRate("CREDIT", 0.15),
+    debitCashRate: rateByCode.get("DEBIT_CASH")?.rate ?? draftRate("DEBIT_CASH", 0.3),
+  });
 
   return {
     year,
@@ -363,6 +479,7 @@ export async function getTaxCardTracker(
     status: rule.status,
     raw_deduction: rawDeduction,
     expected_deduction: expectedDeduction,
+    scenario,
     by_code: byCode,
     monthly: monthlyEligible.map((eligible, index) => ({
       month: index + 1,

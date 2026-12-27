@@ -334,6 +334,22 @@ export interface TaxProfile {
   child_count: number;
 }
 
+export type TaxCardPhase =
+  | 'salary_required'
+  | 'before_threshold'
+  | 'after_threshold'
+  | 'limit_reached';
+
+export interface TaxCardScenario {
+  phase: TaxCardPhase;
+  recommended_payment: 'credit' | 'debit_cash' | 'any' | null;
+  remaining_to_threshold: string;
+  remaining_deduction_limit: string;
+  credit_rate_percent: number;
+  debit_cash_rate_percent: number;
+  summary: string;
+}
+
 export interface TaxCardTracker {
   year: number;
   total_salary: number | null;
@@ -349,6 +365,7 @@ export interface TaxCardTracker {
   status: string;
   raw_deduction: string;
   expected_deduction: string;
+  scenario: TaxCardScenario;
   by_code: {
     code: string;
     label: string;

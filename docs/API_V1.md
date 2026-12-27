@@ -97,7 +97,7 @@
 집계: 총급여 × 25% 시작선 초과분을 유형별 금액 비례로 배분해 공제율 적용(단순화 가정).
 수치는 `tax_card_*` 기준표(가정치, `npm run db:seed`로 투입)에서 읽는다.
 `PUT /api/v1/tax/profile`은 `year`와 함께 `total_salary`·`child_count`(0~10, 공제 대상 자녀 수)를 부분 갱신할 수 있다.
-`GET /api/v1/tax/card-tracker`는 자녀 수(`child_count`), 적용된 기본한도 라벨(`base_limit_label`), 기준표 상태(`status`), 미분류 지출 건수(`unmapped_count`)와 금액(`unmapped_total`)을 함께 반환한다. 카테고리 매핑은 `category_path`(`부모/잎`)를 우선 사용하고 다른 부모 아래 동명 잎에는 하위 호환용 `category` 잎 매핑이 전파되지 않도록 차단하며, 현금·계좌이체는 카드가 없고 `#현금영수증` 태그가 있는 거래에만 `cash_receipt:issued` 파생 키로 `DEBIT_CASH`를 적용한다.
+`GET /api/v1/tax/card-tracker`는 자녀 수(`child_count`), 적용된 기본한도 라벨(`base_limit_label`), 기준표 상태(`status`), 카드 전환 시나리오(`scenario`: `phase`·`recommended_payment`·`remaining_to_threshold`·`remaining_deduction_limit`·`summary`), 미분류 지출 건수(`unmapped_count`)와 금액(`unmapped_total`)을 함께 반환한다. 카테고리 매핑은 `category_path`(`부모/잎`)를 우선 사용하고 다른 부모 아래 동명 잎에는 하위 호환용 `category` 잎 매핑이 전파되지 않도록 차단하며, 현금·계좌이체는 카드가 없고 `#현금영수증` 태그가 있는 거래에만 `cash_receipt:issued` 파생 키로 `DEBIT_CASH`를 적용한다.
 
 ## Recurring items
 

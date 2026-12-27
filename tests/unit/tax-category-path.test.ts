@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   buildCategoryPathKey,
   collectPathGovernedLeaves,
+  computeTaxCardScenario,
   resolveBaseLimit,
   resolveTransactionDeductionCode,
   type TaxBaseLimitRow,
   type TaxMappingRule,
 } from "@/lib/services/tax-card-tracker";
+import Decimal from "decimal.js";
 
 describe("buildCategoryPathKey", () => {
   it("부모가 있으면 부모/잎 경로를 반환한다", () => {
@@ -305,5 +307,99 @@ describe("resolveBaseLimit", () => {
     expect(resolveBaseLimit(50_000_000, 1, [], legacy)?.base_limit).toBe(3_000_000);
     expect(resolveBaseLimit(90_000_000, 0, [], legacy)?.base_limit).toBe(2_500_000);
     expect(resolveBaseLimit(150_000_000, 0, [], legacy)?.base_limit).toBe(2_000_000);
+  });
+});
+
+describe("computeTaxCardScenario", () => {
+  const base = {
+    totalSalary: 50_000_000,
+    threshold: new Decimal(12_500_000),
+    totalLimit: new Decimal(6_000_000),
+    creditRate: 0.15,
+    debitCashRate: 0.3,
+  };
+
+  it("총급여가 없거나 0이면 salary_required를 반환한다", () => {
+    const nullSalary = computeTaxCardScenario({
+      ...base,
+      totalSalary: null,
+      threshold: new Decimal(0),
+      eligibleTotal: new Decimal(1_000_000),
+      rawDeduction: new Decimal(0),
+      expectedDeduction: new Decimal(0),
+      totalLimit: null,
+    });
+    expect(nullSalary.phase).toBe("salary_required");
+    expect(nullSalary.recommended_payment).toBeNull();
+    expect(nullSalary.remaining_to_threshold.toFixed(0)).toBe("0");
+
+    const zeroSalary = computeTaxCardScenario({
+      ...base,
+      totalSalary: 0,
+      threshold: new Decimal(0),
+      eligibleTotal: new Decimal(0),
+      rawDeduction: new Decimal(0),
+      expectedDeduction: new Decimal(0),
+    });
+    expect(zeroSalary.phase).toBe("salary_required");
+  });
+
+  it("시작선 미도달 시 신용카드 우선과 남은 금액을 반환한다", () => {
+    const res = computeTaxCardScenario({
+      ...base,
+      eligibleTotal: new Decimal(12_499_999),
+      rawDeduction: new Decimal(0),
+      expectedDeduction: new Decimal(0),
+    });
+    expect(res.phase).toBe("before_threshold");
+    expect(res.recommended_payment).toBe("credit");
+    expect(res.remaining_to_threshold.toFixed(0)).toBe("1");
+    expect(res.remaining_deduction_limit.toFixed(0)).toBe("6000000");
+    expect(res.summary).toContain("1원");
+    expect(res.summary).toContain("신용카드");
+  });
+
+  it("시작선 정확히 도달·초과 시 체크카드·현금영수증 우선을 반환한다", () => {
+    const exact = computeTaxCardScenario({
+      ...base,
+      eligibleTotal: new Decimal(12_500_000),
+      rawDeduction: new Decimal(0),
+      expectedDeduction: new Decimal(0),
+    });
+    expect(exact.phase).toBe("after_threshold");
+    expect(exact.recommended_payment).toBe("debit_cash");
+    expect(exact.remaining_to_threshold.toFixed(0)).toBe("0");
+    expect(exact.summary).toContain("30%");
+    expect(exact.summary).toContain("15%");
+
+    const over = computeTaxCardScenario({
+      ...base,
+      eligibleTotal: new Decimal(20_000_000),
+      rawDeduction: new Decimal(5_999_999),
+      expectedDeduction: new Decimal(5_999_999),
+    });
+    expect(over.phase).toBe("after_threshold");
+    expect(over.remaining_deduction_limit.toFixed(0)).toBe("1");
+  });
+
+  it("총 공제한도 도달·초과 시 limit_reached를 반환한다", () => {
+    const exactCap = computeTaxCardScenario({
+      ...base,
+      eligibleTotal: new Decimal(40_000_000),
+      rawDeduction: new Decimal(6_000_000),
+      expectedDeduction: new Decimal(6_000_000),
+    });
+    expect(exactCap.phase).toBe("limit_reached");
+    expect(exactCap.recommended_payment).toBe("any");
+    expect(exactCap.remaining_deduction_limit.toFixed(0)).toBe("0");
+
+    const overCap = computeTaxCardScenario({
+      ...base,
+      eligibleTotal: new Decimal(60_000_000),
+      rawDeduction: new Decimal(8_500_000),
+      expectedDeduction: new Decimal(6_000_000),
+    });
+    expect(overCap.phase).toBe("limit_reached");
+    expect(overCap.remaining_deduction_limit.toFixed(0)).toBe("0");
   });
 });

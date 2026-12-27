@@ -212,6 +212,65 @@ export default function TaxCardPage() {
               )}
             </section>
 
+            {data.scenario && (() => {
+              const { scenario } = data;
+              const style =
+                scenario.phase === 'after_threshold'
+                  ? {
+                      box: 'border-emerald-500/35 bg-emerald-950/25',
+                      badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+                      label: `체크카드·현금영수증 우선 (${scenario.debit_cash_rate_percent}%)`,
+                    }
+                  : scenario.phase === 'before_threshold'
+                    ? {
+                        box: 'border-blue-500/35 bg-blue-950/25',
+                        badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+                        label: `신용카드 우선 (${scenario.credit_rate_percent}%)`,
+                      }
+                    : scenario.phase === 'limit_reached'
+                      ? {
+                          box: 'border-indigo-500/35 bg-indigo-950/25',
+                          badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+                          label: '총 공제한도 도달',
+                        }
+                      : {
+                          box: 'border-[#272a33] bg-[#1a1c22]',
+                          badge: 'bg-[#252834] text-gray-300 border-[#343846]',
+                          label: '총급여 입력 대기',
+                        };
+
+              return (
+                <section className={`rounded-2xl border p-5 ${style.box}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-white">카드 전환 시나리오 안내</h2>
+                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}>
+                      {style.label}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm text-gray-200">{scenario.summary}</p>
+                  {scenario.phase !== 'salary_required' && (
+                    <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                      <div className="rounded-xl border border-[#272a33]/80 bg-[#121316]/60 px-3 py-2">
+                        <div className="text-gray-400">시작선까지 남은 금액</div>
+                        <div className="mt-0.5 text-sm font-bold text-white">
+                          {formatMoney(scenario.remaining_to_threshold)}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-[#272a33]/80 bg-[#121316]/60 px-3 py-2">
+                        <div className="text-gray-400">총 한도 잔여(기본+추가)</div>
+                        <div className="mt-0.5 text-sm font-bold text-white">
+                          {formatMoney(scenario.remaining_deduction_limit)}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  <p className="mt-2 text-[11px] text-gray-400">
+                    참고: 초과분 비례배분 단순화 가정치 기준 안내입니다. 전통시장·대중교통·도서공연 추가한도 항목은 별도 공제율이 적용됩니다.
+                  </p>
+                </section>
+              );
+            })()}
+
             <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
                 { label: '공제대상 누적', value: formatMoney(data.eligible_total), sub: null, draft: false },

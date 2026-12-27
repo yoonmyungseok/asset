@@ -26,6 +26,21 @@ export const taxMonthlySchema = z.object({
   eligible: decimalSchema,
 });
 
+export const taxCardScenarioSchema = z.object({
+  phase: z.enum([
+    "salary_required",
+    "before_threshold",
+    "after_threshold",
+    "limit_reached",
+  ]),
+  recommended_payment: z.enum(["credit", "debit_cash", "any"]).nullable(),
+  remaining_to_threshold: decimalSchema,
+  remaining_deduction_limit: decimalSchema,
+  credit_rate_percent: z.number(),
+  debit_cash_rate_percent: z.number(),
+  summary: z.string(),
+});
+
 export const taxTrackerResponseSchema = z.object({
   year: z.number().int(),
   total_salary: z.number().int().nullable(),
@@ -41,6 +56,7 @@ export const taxTrackerResponseSchema = z.object({
   status: z.string(),
   raw_deduction: decimalSchema,
   expected_deduction: decimalSchema,
+  scenario: taxCardScenarioSchema,
   by_code: z.array(taxCodeBreakdownSchema),
   monthly: z.array(taxMonthlySchema),
 });
