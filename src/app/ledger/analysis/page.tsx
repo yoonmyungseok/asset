@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import CategorySpendingBreakdown from '@/components/ledger/CategorySpendingBreakdown';
 import MonthNavigator from '@/components/ledger/MonthNavigator';
+import SurplusRecommendationCard from '@/components/ledger/SurplusRecommendationCard';
 import { useLedgerMonth } from '@/hooks/useLedgerMonth';
 import type { LedgerSummary } from '@/types/api';
 import { CARD_TYPES, formatMoney } from '@/lib/utils/format';
@@ -173,6 +174,11 @@ export default function LedgerAnalysisPage() {
             </div>
           </div>
         </section>
+      )}
+
+      {/* 잉여 자금 배분 추천 카드 (M3-3) */}
+      {summary.surplus_allocation && (
+        <SurplusRecommendationCard allocation={summary.surplus_allocation} year={year} />
       )}
 
       {/* 전월 대비 지출 변화 카드 */}

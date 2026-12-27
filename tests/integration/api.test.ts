@@ -359,6 +359,146 @@ describe("API integration", () => {
     expect(Number(summary.net_expense)).toBe(70000);
   });
 
+  it("test_summary_surplus_allocation_priorities", async () => {
+    const checkingTypeId = await getAccountTypeId("CHECKING");
+    const isaTypeId = await getAccountTypeId("ISA");
+    const irpTypeId = await getAccountTypeId("IRP");
+    const incomeCategoryId = await getCategoryId("본봉", "급여");
+    const expenseCategoryId = await getCategoryId("외식", "식비");
+    const cashPaymentId = await getPaymentMethodId("현금");
+
+    // 1. 비상금(입출금 계좌): 100,000원 (수입 1,000,000 + 반환입금 100,000 입금 후 잔액 1,200,000원)
+    const cashAccountRes = await apiClient.post("/api/v1/accounts", {
+      json: {
+        account_type_id: checkingTypeId,
+        name: "비상금 입출금",
+        cash_balance: 100000,
+      },
+    });
+    expect(cashAccountRes.status).toBe(201);
+    const { id: cashAccountId } = await cashAccountRes.json<{ id: number }>();
+
+    // 2. IRP·ISA 계좌 + 당해 연도 납입 한도 등록
+    const irpRes = await apiClient.post("/api/v1/accounts", {
+      json: { account_type_id: irpTypeId, name: "테스트 IRP", cash_balance: 0 },
+    });
+    expect(irpRes.status).toBe(201);
+    const { id: irpId } = await irpRes.json<{ id: number }>();
+
+    const isaRes = await apiClient.post("/api/v1/accounts", {
+      json: { account_type_id: isaTypeId, name: "테스트 ISA", cash_balance: 0 },
+    });
+    expect(isaRes.status).toBe(201);
+    const { id: isaId } = await isaRes.json<{ id: number }>();
+
+    await apiClient.put("/api/v1/account-limits", {
+      json: {
+        account_id: irpId,
+        year,
+        contribution_limit: 200000,
+      },
+    });
+    await apiClient.put("/api/v1/account-limits", {
+      json: {
+        account_id: isaId,
+        year,
+        contribution_limit: 200000,
+      },
+    });
+
+    // 3. 활성 부채: 고금리(연 9%, 150,000원) + 저금리(연 4%, 500,000원)
+    const highDebtRes = await apiClient.post("/api/v1/liabilities", {
+      json: {
+        type: "loan",
+        name: "고금리 대출",
+        original_amount: 150000,
+        current_balance: 150000,
+        interest_rate: 9,
+      },
+    });
+    expect(highDebtRes.status).toBe(201);
+
+    const lowDebtRes = await apiClient.post("/api/v1/liabilities", {
+      json: {
+        type: "loan",
+        name: "저금리 대출",
+        original_amount: 500000,
+        current_balance: 500000,
+        interest_rate: 4,
+      },
+    });
+    expect(lowDebtRes.status).toBe(201);
+
+    // 4. 수입 1,000,000원 + 지출 600,000원(현금) + 반환입금 100,000원 → 실소비 500,000원, 잉여금 500,000원
+    //    최근 6개월 지출 합계 600,000원 → 월평균 100,000원 → 비상금 목표 600,000원 (충족)
+    await apiClient.post("/api/v1/ledger-transactions", {
+      json: {
+        transaction_date: today,
+        type: "income",
+        amount: 1000000,
+        category_id: incomeCategoryId,
+        account_id: cashAccountId,
+      },
+    });
+    await apiClient.post("/api/v1/ledger-transactions", {
+      json: {
+        transaction_date: today,
+        type: "expense",
+        amount: 600000,
+        category_id: expenseCategoryId,
+        payment_method_id: cashPaymentId,
+      },
+    });
+    await apiClient.post("/api/v1/ledger-transactions", {
+      json: {
+        transaction_date: today,
+        type: "reimbursement_in",
+        amount: 100000,
+        account_id: cashAccountId,
+      },
+    });
+
+    const summary = await (
+      await apiClient.get(
+        `/api/v1/ledger-transactions/summary?year=${year}&month=${month}&group_by=category`,
+      )
+    ).json<{
+      net_expense: string;
+      surplus_allocation: {
+        surplus: string;
+        emergency_fund: string;
+        avg_monthly_expense: string;
+        emergency: { target: string; shortfall: string; allocated: string; skipped_reason: string | null };
+        debts: {
+          allocated: string;
+          items: { key: string; allocated: string; skipped_reason: string | null }[];
+        };
+        pension: { remaining: string | null; allocated: string; skipped_reason: string | null };
+        isa: { remaining: string | null; allocated: string; skipped_reason: string | null };
+        general: { allocated: string };
+      };
+    }>();
+
+    expect(Number(summary.net_expense)).toBe(500000);
+    const alloc = summary.surplus_allocation;
+    expect(Number(alloc.surplus)).toBe(500000);
+    expect(Number(alloc.emergency.target)).toBe(600000);
+    expect(Number(alloc.emergency.allocated)).toBe(0);
+    expect(alloc.emergency.skipped_reason).toBe("NO_SHORTFALL");
+
+    // 고금리(150,000) 전액 상환 → 잔여 350,000 → 연금 잔여(200,000) → 잔여 150,000 → ISA(150,000) → 일반 투자 0
+    expect(Number(alloc.debts.allocated)).toBe(150000);
+    expect(alloc.debts.items.find((d) => d.key === "고금리 대출")?.allocated).toBe("150000");
+    expect(alloc.debts.items.find((d) => d.key === "저금리 대출")?.skipped_reason).toBe(
+      "BELOW_THRESHOLD",
+    );
+    expect(Number(alloc.pension.remaining)).toBe(200000);
+    expect(Number(alloc.pension.allocated)).toBe(200000);
+    expect(Number(alloc.isa.remaining)).toBe(200000);
+    expect(Number(alloc.isa.allocated)).toBe(150000);
+    expect(Number(alloc.general.allocated)).toBe(0);
+  });
+
   it("test_checking_account_investment_tx_policy", async () => {
     const checkingTypeId = await getAccountTypeId("CHECKING");
 

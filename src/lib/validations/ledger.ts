@@ -139,6 +139,45 @@ export const ledgerSummaryCardSchema = z.object({
   ratio: decimalSchema,
 });
 
+export const ledgerSummarySurplusDebtItemSchema = z.object({
+  key: z.string(),
+  balance: decimalSchema,
+  annual_rate_percent: decimalSchema.nullable(),
+  allocated: decimalSchema,
+  skipped_reason: z.string().nullable(),
+});
+
+export const ledgerSummarySurplusAllocationSchema = z.object({
+  surplus: decimalSchema,
+  emergency_target_months: z.number().int(),
+  high_interest_rate_threshold: decimalSchema,
+  emergency_fund: decimalSchema,
+  avg_monthly_expense: decimalSchema,
+  emergency: z.object({
+    target: decimalSchema,
+    shortfall: decimalSchema,
+    allocated: decimalSchema,
+    skipped_reason: z.string().nullable(),
+  }),
+  debts: z.object({
+    allocated: decimalSchema,
+    items: z.array(ledgerSummarySurplusDebtItemSchema),
+  }),
+  pension: z.object({
+    remaining: decimalSchema.nullable(),
+    allocated: decimalSchema,
+    skipped_reason: z.string().nullable(),
+  }),
+  isa: z.object({
+    remaining: decimalSchema.nullable(),
+    allocated: decimalSchema,
+    skipped_reason: z.string().nullable(),
+  }),
+  general: z.object({
+    allocated: decimalSchema,
+  }),
+});
+
 export const ledgerSummaryResponseSchema = z.object({
   period: z.object({ year: z.number().int(), month: z.number().int() }),
   total_income: decimalSchema,
@@ -150,6 +189,7 @@ export const ledgerSummaryResponseSchema = z.object({
   by_category: z.array(ledgerSummaryCategorySchema),
   by_card: z.array(ledgerSummaryCardSchema).default([]),
   comparison: ledgerSummaryComparisonSchema.nullable().optional(),
+  surplus_allocation: ledgerSummarySurplusAllocationSchema.optional(),
 });
 
 export const tagResponseSchema = z.object({

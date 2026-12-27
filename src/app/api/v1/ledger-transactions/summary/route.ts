@@ -17,6 +17,7 @@ import {
   getCashflowMonthComparison,
 } from "@/lib/services/ledger-comparison";
 import { getCategoryDescendantIds } from "@/lib/services/core";
+import { getMonthlySurplusAllocation } from "@/lib/services/surplus-allocation";
 
 export async function GET(request: NextRequest) {
   try {
@@ -124,6 +125,14 @@ export async function GET(request: NextRequest) {
       expenseTotal,
     );
 
+    const surplusAllocation = await getMonthlySurplusAllocation(
+      prisma,
+      year,
+      month,
+      incomeTotal,
+      expenseBreakdown.net_expense,
+    );
+
     return jsonOk({
       period: { year, month },
       total_income: incomeTotal,
@@ -137,6 +146,51 @@ export async function GET(request: NextRequest) {
       comparison: {
         prev_month_expense: monthComparison.prev_month_expense,
         expense_change_rate: monthComparison.expense_change_rate,
+      },
+      surplus_allocation: {
+        surplus: surplusAllocation.surplus,
+        emergency_target_months: surplusAllocation.emergency_target_months,
+        high_interest_rate_threshold: surplusAllocation.high_interest_rate_threshold,
+        emergency_fund: surplusAllocation.emergency_fund,
+        avg_monthly_expense: surplusAllocation.avg_monthly_expense.toDecimalPlaces(
+          2,
+          Decimal.ROUND_HALF_UP,
+        ),
+        emergency: {
+          target: surplusAllocation.emergency.target.toDecimalPlaces(
+            2,
+            Decimal.ROUND_HALF_UP,
+          ),
+          shortfall: surplusAllocation.emergency.shortfall.toDecimalPlaces(
+            2,
+            Decimal.ROUND_HALF_UP,
+          ),
+          allocated: surplusAllocation.emergency.allocated,
+          skipped_reason: surplusAllocation.emergency.skippedReason,
+        },
+        debts: {
+          allocated: surplusAllocation.debts.allocated,
+          items: surplusAllocation.debts.items.map((item) => ({
+            key: item.key,
+            balance: item.balance,
+            annual_rate_percent: item.annualRatePercent,
+            allocated: item.allocated,
+            skipped_reason: item.skippedReason,
+          })),
+        },
+        pension: {
+          remaining: surplusAllocation.pension.remaining,
+          allocated: surplusAllocation.pension.allocated,
+          skipped_reason: surplusAllocation.pension.skippedReason,
+        },
+        isa: {
+          remaining: surplusAllocation.isa.remaining,
+          allocated: surplusAllocation.isa.allocated,
+          skipped_reason: surplusAllocation.isa.skippedReason,
+        },
+        general: {
+          allocated: surplusAllocation.general.allocated,
+        },
       },
     });
   } catch (error) {

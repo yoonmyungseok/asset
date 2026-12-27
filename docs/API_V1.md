@@ -60,8 +60,9 @@
 | PATCH, DELETE | `/api/v1/ledger-transactions/[transactionId]` |
 | GET | `/api/v1/ledger-transactions/summary` |
 
-`GET /api/v1/ledger-transactions/summary?year=&month=&group_by=category`는 기존 결제 총액(`total_expense`, `by_category`, `by_card`)을 유지하고, 정산(반환) 거래 분리 집계 필드 `reimbursement_out_total`, `reimbursement_in_total`, `net_expense`를 함께 반환한다.
+`GET /api/v1/ledger-transactions/summary?year=&month=&group_by=category`는 기존 결제 총액(`total_expense`, `by_category`, `by_card`)을 유지하고, 정산(반환) 거래 분리 집계 필드 `reimbursement_out_total`, `reimbursement_in_total`, `net_expense`와 월 잉여금 우선순위 배분 결과(`surplus_allocation`)를 함께 반환한다.
 실소비는 `net_expense = max(0, total_expense - max(0, reimbursement_in_total - reimbursement_out_total))`로 계산한다(같은 달 왕복 대납인 `reimbursement_out`과 `reimbursement_in`을 먼저 상계해 이중 차감을 방지하고 하한을 0원으로 유지). 원거래 연결 FK가 없는 스키마 기준이라 전월 대납분 당월 정산처럼 월 경계를 넘는 경우의 초과분은 내부 서비스(`computeNetExpenseBreakdown`)의 `unapplied_reimbursement_excess`로 분리된다. 연말정산 카드 트래커(`GET /api/v1/tax/card-tracker`)는 기존과 동일하게 결제 총액(`type=expense`) 기준이며 `reimbursement_in`을 차감하지 않는다.
+`surplus_allocation`은 실소비 기준 잉여금(`total_income - net_expense`)을 비상금(최근 6개월 평균 지출 × 6개월 목표 부족분) → 고금리 부채(연 7% 이상, 금리 내림차순) → 연금 세액공제 한도(`IRP`·`PENSION_SAVINGS` 당해 연도 잔여 한도) → `ISA` 당해 연도 잔여 한도 → 일반 투자 순으로 배분하고, 각 단계의 근거 수치(`emergency_fund`, `avg_monthly_expense`, 잔여 한도)와 미배분 사유(`skipped_reason`)를 포함한다.
 
 ## Categories, tags, payment methods
 

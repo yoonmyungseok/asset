@@ -181,6 +181,43 @@ export interface LedgerTransaction {
   tags: string[];
 }
 
+export interface LedgerSummarySurplusAllocation {
+  surplus: string;
+  emergency_target_months: number;
+  high_interest_rate_threshold: string;
+  emergency_fund: string;
+  avg_monthly_expense: string;
+  emergency: {
+    target: string;
+    shortfall: string;
+    allocated: string;
+    skipped_reason: string | null;
+  };
+  debts: {
+    allocated: string;
+    items: {
+      key: string;
+      balance: string;
+      annual_rate_percent: string | null;
+      allocated: string;
+      skipped_reason: string | null;
+    }[];
+  };
+  pension: {
+    remaining: string | null;
+    allocated: string;
+    skipped_reason: string | null;
+  };
+  isa: {
+    remaining: string | null;
+    allocated: string;
+    skipped_reason: string | null;
+  };
+  general: {
+    allocated: string;
+  };
+}
+
 export interface LedgerSummary {
   period: { year: number; month: number };
   total_income: string;
@@ -209,6 +246,7 @@ export interface LedgerSummary {
     prev_month_expense: string;
     expense_change_rate: string;
   } | null;
+  surplus_allocation?: LedgerSummarySurplusAllocation;
 }
 
 export interface RecurringItem {
