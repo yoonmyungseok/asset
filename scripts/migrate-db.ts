@@ -4,6 +4,8 @@ import path from "path";
 import { Prisma, PrismaClient } from "@prisma/client";
 import Database from "better-sqlite3";
 
+import { resolveDatabaseFilePath } from "../src/lib/database-path";
+
 const TABLES = [
   "account_types",
   "categories",
@@ -45,21 +47,6 @@ function resolveDefaultSource(): string {
     return backup;
   }
   return current;
-}
-
-function resolveDatabaseUrl(): string {
-  const configured = process.env.DATABASE_URL;
-  if (!configured) {
-    return path.join(process.cwd(), "data", "asset.db");
-  }
-  if (configured.startsWith("file:./")) {
-    const relativePath = configured.slice("file:".length);
-    return path.join(process.cwd(), relativePath);
-  }
-  if (configured.startsWith("file:")) {
-    return configured.slice("file:".length);
-  }
-  return configured;
 }
 
 function countRows(db: Database.Database, table: TableName): number {
@@ -538,7 +525,7 @@ async function main() {
     return;
   }
 
-  const targetPath = resolveDatabaseUrl();
+  const targetPath = resolveDatabaseFilePath();
   backupTargetDb(targetPath);
 
   const prisma = new PrismaClient();

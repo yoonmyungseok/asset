@@ -8,6 +8,7 @@ data/*.db.bak
 data/*.bak
 data/*.db-journal
 data/test_*.db
+prisma/data/*.db
 google-service-account.json
 secrets/
 .env

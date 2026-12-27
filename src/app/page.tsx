@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/AppLayout';
 import { AssetAllocationChart } from '@/components/dashboard/AssetAllocationChart';
 import { CashflowCard, formatAsOf } from '@/components/dashboard/CashflowCard';
 import { InsightCards } from '@/components/dashboard/InsightCards';
+import { TAX_TRACKER_YEAR, TaxCardSummary } from '@/components/dashboard/TaxCardSummary';
 import { InvestmentSnapshot } from '@/components/dashboard/InvestmentSnapshot';
 import { DashboardAlerts } from '@/components/dashboard/DashboardAlerts';
 import { NetWorthTrendChart } from '@/components/dashboard/NetWorthTrendChart';
@@ -16,11 +17,13 @@ import { formatMoney } from '@/lib/utils/format';
 import styles from './dashboard.module.css';
 
 const requestCashflow = () => api.getCashflowTrend(6);
+const requestTaxTracker = () => api.getTaxCardTracker(TAX_TRACKER_YEAR);
 
 export default function DashboardPage() {
   const summary = useDashboardQuery(api.getDashboardOverview);
   const cashflow = useDashboardQuery(requestCashflow);
   const liabilities = useDashboardQuery(api.getLiabilities);
+  const taxTracker = useDashboardQuery(requestTaxTracker);
   const performance = useDashboardQuery(api.getAccountPerformance);
   const overview = summary.data;
 
@@ -117,6 +120,8 @@ export default function DashboardPage() {
             <p className={styles.empty}>등록된 부채가 없습니다.</p>
           )}
         </Card>
+
+        <TaxCardSummary query={taxTracker} />
 
         <InsightCards overview={overview} />
       </div>

@@ -12,6 +12,12 @@
 | CLI | `npm run db:*` → `scripts/run-prisma.ts`가 `DATABASE_URL` 설정 |
 | Client | `src/lib/db.ts` (싱글톤) |
 
+### CLI 실행 규칙
+
+- **DB에 닿는 Prisma 명령은 `npx prisma`로 직접 실행하지 않는다.** 대신 `npm run db:*`(`db:migrate`, `db:push`, `db:seed`, `db:studio` 등)를 사용한다.
+- `npx prisma`를 직접 실행하면 상대경로 `DATABASE_URL`이 스키마(`prisma/schema.prisma`) 위치 기준으로 해석돼 `prisma/data/asset.db` 같은 분리본이 생길 수 있다. 정본은 프로젝트 루트 기준 `data/asset.db`다.
+- `scripts/run-prisma.ts`는 `src/lib/database-path.ts`로 `DATABASE_URL`을 cwd 기준 절대경로로 정규화한 뒤 Prisma CLI에 전달한다. 스크립트에서 직접 경로를 해석할 때도 자체 구현을 만들지 말고 같은 공용 함수를 사용한다.
+
 ## 스키마
 
 파일: `prisma/schema.prisma`
