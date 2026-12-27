@@ -168,6 +168,17 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
+  getTaxSavingSimulation: (
+    year: number,
+    options?: { pension_contribution?: number; isa_conversion_amount?: number },
+  ) =>
+    request<import('@/types/api').TaxSavingSimulation>(
+      `/tax/saving-simulation${qs({
+        year,
+        pension_contribution: options?.pension_contribution,
+        isa_conversion_amount: options?.isa_conversion_amount,
+      })}`,
+    ),
   reconcileTaxCard: async (year: number, file: File) => {
     const form = new FormData();
     form.append('year', String(year));

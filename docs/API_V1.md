@@ -118,12 +118,14 @@
 | GET | `/api/v1/tax/card-tracker?year=` |
 | PUT | `/api/v1/tax/profile` |
 | POST | `/api/v1/tax/reconcile` |
+| GET | `/api/v1/tax/saving-simulation?year=&pension_contribution=&isa_conversion_amount=` |
 
 집계: 총급여 × 25% 시작선 초과분을 유형별 금액 비례로 배분해 공제율 적용(단순화 가정).
 수치는 `tax_card_*` 기준표(M2-1 확정값, `npm run db:seed`로 투입)에서 읽는다.
 `PUT /api/v1/tax/profile`은 `year`와 함께 `total_salary`·`child_count`(0~10, 공제 대상 자녀 수)를 부분 갱신할 수 있다.
 `GET /api/v1/tax/card-tracker`는 자녀 수(`child_count`), 적용된 기본한도 라벨(`base_limit_label`), 기준표 상태(`status`), 카드 전환 시나리오(`scenario`: `phase`·`recommended_payment`·`remaining_to_threshold`·`remaining_deduction_limit`·`summary`), 미분류 지출 건수(`unmapped_count`)와 금액(`unmapped_total`)을 함께 반환한다. 카테고리 매핑은 `category_path`(`부모/잎`)를 우선 사용하고 다른 부모 아래 동명 잎에는 하위 호환용 `category` 잎 매핑이 전파되지 않도록 차단하며, 현금·계좌이체는 카드가 없고 `#현금영수증` 태그가 있는 거래에만 `cash_receipt:issued` 파생 키로 `DEBIT_CASH`를 적용한다.
 `POST /api/v1/tax/reconcile`은 `multipart/form-data`(`year`, `file`: `.xlsx`/`.csv`/HTML `.xls`, 최대 10MB)로 홈택스 간소화 자료를 메모리에서 파싱해 유형별 앱 집계와 차이·차이율(±1% 허용 오차 판정) 및 차이 원인 후보(`discrepancy_causes`)를 반환한다(DB 무변경).
+`GET /api/v1/tax/saving-simulation`은 카드 예상 소득공제(`expected_deduction`)에 총급여 기준 간이 한계세율(5,000만원 이하 6.6%·8,800만원 이하 16.5%·1.5억원 이하 26.4%·초과 38.5%, 지방소득세 포함 추정치)을 곱한 절세액, 연금저축·IRP 납입 예정 총액(`pension_contribution`, 생략 시 해당 연도 기납입 합계)과 ISA 전환액(`isa_conversion_amount`, 생략 시 0원)을 합산해 기본 900만원 + 전환액 10%(최대 300만원) 한도로 캡한 뒤 세액공제율(총급여 5,500만원 이하 16.5%·초과 13.2%)을 곱한 세액공제액, 그리고 합계 예상 환급액(`total_saving`)을 반환한다. 총급여 미입력 시 카드 절세액·합계는 `null`이고 `warnings`에 `NO_SALARY`를 담는다. 전부 참고용 추정치이며 `/ledger/tax-card`의 통합 절세 시뮬레이터 섹션이 이 API를 호출한다.
 
 ## Recurring items
 

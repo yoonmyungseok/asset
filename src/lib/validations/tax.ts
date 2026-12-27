@@ -96,6 +96,42 @@ export const taxReconcileCauseSchema = z.object({
   detail: z.string(),
 });
 
+export const taxSavingSimulationQuerySchema = z.object({
+  year: z.number().int().min(2000).max(2100),
+  pension_contribution: z.number().int().min(0).max(100_000_000).optional(),
+  isa_conversion_amount: z.number().int().min(0).max(100_000_000).optional(),
+});
+
+export const taxSavingSimulationResponseSchema = z.object({
+  year: z.number().int(),
+  total_salary: z.number().int().nullable(),
+  pension_contributed_so_far: decimalSchema,
+  isa_conversion_applied: decimalSchema,
+  card: z.object({
+    expected_deduction: decimalSchema,
+    marginal_rate: z.number().nullable(),
+    marginal_rate_label: z.string().nullable(),
+    saving: decimalSchema.nullable(),
+  }),
+  pension: z.object({
+    contribution: decimalSchema,
+    credit_rate: z.number(),
+    credit_rate_label: z.string(),
+    eligible: decimalSchema,
+    base_limit: decimalSchema,
+    isa_bonus_limit: decimalSchema,
+    total_limit: decimalSchema,
+    credit: decimalSchema,
+  }),
+  total_saving: decimalSchema.nullable(),
+  warnings: z.array(z.string()),
+  assumptions: z.array(z.string()),
+});
+
+export type TaxSavingSimulationQuery = z.infer<
+  typeof taxSavingSimulationQuerySchema
+>;
+
 export const taxReconcileResponseSchema = z.object({
   year: z.number().int(),
   file_name: z.string(),

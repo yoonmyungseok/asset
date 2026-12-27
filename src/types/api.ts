@@ -508,6 +508,32 @@ export interface TaxCardTracker {
   }[];
 }
 
+export interface TaxSavingSimulation {
+  year: number;
+  total_salary: number | null;
+  pension_contributed_so_far: string;
+  isa_conversion_applied: string;
+  card: {
+    expected_deduction: string;
+    marginal_rate: number | null;
+    marginal_rate_label: string | null;
+    saving: string | null;
+  };
+  pension: {
+    contribution: string;
+    credit_rate: number;
+    credit_rate_label: string;
+    eligible: string;
+    base_limit: string;
+    isa_bonus_limit: string;
+    total_limit: string;
+    credit: string;
+  };
+  total_saving: string | null;
+  warnings: string[];
+  assumptions: string[];
+}
+
 export type TaxReconcileStatus = 'matched' | 'within_tolerance' | 'mismatch';
 
 export interface TaxReconcileRow {
