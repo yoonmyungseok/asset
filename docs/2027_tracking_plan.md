@@ -1,7 +1,7 @@
 # 2027 자산 관리 대시보드 — 진행 추적 계획
 
-- 기준 시각: 2026-12-27 (최신화)
-- 기준 커밋: `c59954e` (main = origin/main) → M1 완료분 커밋 포함 (26개 파일: 수정 21 + 신규 5, `tsconfig.tsbuildinfo` 제외)
+- 기준 시각: 2026-12-27 13:28 (최신화)
+- 기준 커밋: `5723d26` (main = origin/main) → M2-1 완료분 커밋 포함 (12개 파일: 수정 11 + 신규 1)
 - 상위 검토 문서: [2027_asset_dashboard_review.md](file:///Users/yoonms5319/.gemini/antigravity/brain/c7972fbb-812f-4eff-a397-f665a447c44e/2027_asset_dashboard_review.md)
 
 상태 표기: ✅ 완료 · 🟡 진행 중(미커밋/부분) · ⬜ 미착수 · ⛔ 사용자 결정·입력 대기
@@ -10,22 +10,23 @@
 
 ## 0. 현재 진행 현황 (점검 결과)
 
-### 영역 ① 연말정산 카드 트래커 — M1 100% 완료 (M2~M5 남음)
+### 영역 ① 연말정산 카드 트래커 — M1 100% 완료, M2-1~M2-4 완료 (M2-5·M3~M5 남음)
 
 | 구분 | 상태 | 근거 |
 |---|---|---|
-| 스키마·마이그레이션 (`tax_card_rule_years`, `tax_card_rates`, `tax_deduction_mappings`) | ✅ | `20261227000000_add_tax_card_tracker` |
-| 2027 기준표 초안 (`draft-assumption`) | ✅ | [tax-card-rules-2027.ts](file:///Users/yoonms5319/Desktop/AI/asset/src/lib/data/tax-card-rules-2027.ts) |
-| 집계 서비스·API (`/api/v1/tax/card-tracker`, `/tax/profile`) | ✅ | [tax-card-tracker.ts](file:///Users/yoonms5319/Desktop/AI/asset/src/lib/services/tax-card-tracker.ts) |
+| 스키마·마이그레이션 (`tax_card_rule_years`, `tax_card_rates`, `tax_deduction_mappings`) | ✅ | `20261227000000_add_tax_card_tracker` + `tax_card_base_limits` 마이그레이션(M2-2) + `extra_limit_over_70m` 컬럼(M2-1) |
+| 2027 기준표 확정 (`confirmed`) | ✅ | [tax-card-rules-2027.ts](file:///Users/yoonms5319/Desktop/AI/asset/src/lib/data/tax-card-rules-2027.ts) — 조특법 제126조의2·시행령 제121조의2 ⑱ 근거와 법령 URL을 `source_note`에 기록 (M2-1) |
+| 집계 서비스·API (`/api/v1/tax/card-tracker`, `/tax/profile`) | ✅ | [tax-card-tracker.ts](file:///Users/yoonms5319/Desktop/AI/asset/src/lib/services/tax-card-tracker.ts) — 응답 필드 `child_count`(자녀 수)·`scenario`(전환 시나리오) 포함 (M2-2·M2-4) |
 | 화면 `/ledger/tax-card` + 홈 요약 카드 | ✅ | `TaxCardSummary.tsx`, 미분류 건수·금액 상시 표시(M1-5) |
-| 통합 테스트 (시드·트래커) | ✅ | `tests/integration/tax-card-*.test.ts` |
+| 공제 시나리오 안내 (전환 시점·잔여 금액) | ✅ | `computeTaxCardScenario` 순수 함수·`scenario` API 필드, `/ledger/tax-card` 전환 시나리오 안내 카드 (M2-4) |
+| 통합 테스트 (시드·트래커) + 단위 테스트 (시나리오·태그·카테고리 경로) | ✅ | `tests/integration/tax-card-*.test.ts`, `tests/unit/tax-category-path.test.ts`(`computeTaxCardScenario`), `tests/unit/tax-deduction-tags.test.ts` |
 | 전통시장·도서공연 태그 입력 UI, 태그 유틸·단위 테스트 | ✅ | `TransactionFormModal.tsx`, `tax-deduction-tags.ts` (M1-1 커밋 포함) |
 | 카테고리 → 공제유형 매핑표 초안 | ✅ | [TAX_DEDUCTION_MAPPING_DRAFT.md](file:///Users/yoonms5319/Desktop/AI/asset/docs/TAX_DEDUCTION_MAPPING_DRAFT.md) (M1-1 커밋 포함) |
-| 확장 시드 매핑 (월세·따릉이·로또·보험·카드대금 등) | ✅ | `seed.ts` 및 실제 DB 모두 32행 반영·멱등 재실행 확인 완료 (M1-2) |
+| 확장 시드 매핑 (월세·따릉이·로또·보험·카드대금 등) | ✅ | `seed.ts` 및 실제 DB 모두 28행 반영·멱등 재실행 확인 완료 (M1-2, 대중교통 삭제에 따라 M2-1에서 32→28행) |
 | 2027 총급여 | ✅ | 로컬 DB에 입력 완료 (M1-4, 민감 정보라 문서에 금액 미기재) |
 | 카테고리 잎 이름 중복 문제 (`기타` 6곳, `식비`, `문화`) | ✅ | `category_path`(전체 경로) 우선 매칭 + `생활/기타`≠`용돈/기타` 통합 테스트 (M1-3) |
-| 계좌이체 현금영수증 플래그 | ⬜ | 미구현 |
-| 2026 세법개정 반영 (일몰 2028 연장, 자녀 수별 한도) | ⬜ | 기준표에 자녀 수 항목 없음, 공식 확인 전 |
+| 계좌이체 현금영수증 플래그 | ✅ | 현금·계좌이체 거래에 `#현금영수증` 태그(`cash_receipt:issued`)·거래 폼 토글 구현, 미발급분은 공제 제외 (M2-3) |
+| 2026 세법개정 반영 (일몰 2028 연장, 자녀 수별 한도) | ✅ | 공식 기준 확인·`confirmed` 전환 완료, 자녀 수별 기본한도(`tax_card_base_limits` 9행) 반영 (M2-1·M2-2) |
 | 홈택스 간소화 자료 대사 | ⬜ | 미구현 |
 
 ### 영역 ② 수입·소비 분석·추천 — 0% (기반 기능만 존재)
@@ -38,9 +39,9 @@
 
 ### 검증 상태 (2026-12-27 갱신)
 - `tsc --noEmit`: 통과
-- `npm test`: **33개 파일, 661개 테스트 통과** (미커밋 변경 포함, 프록시 환경변수 해제 실행 기준 — 샌드박스 주입 시 `run-account-sheet` 29건이 설계상 `UNSAFE_ENVIRONMENT`로 실패)
+- `npm test`: **33개 파일, 672개 테스트 통과** (프록시 환경변수 해제 실행 기준 — 샌드박스 주입 시 `run-account-sheet` 29건이 설계상 `UNSAFE_ENVIRONMENT`로 실패)
 - ESLint: **오류 0건** (경고 22건은 기존). 기존 오류 3건(`ledger/page.tsx` 2건, `ledger/analysis/page.tsx` 1건)은 해소했고(M1-0), `ledger/page.tsx` 초기 마운트 시 당월 오늘 날짜 선택 회귀 수정 및 마이크로태스크 취소 처리 추가. `logs/` 빌드 산출물을 제외 목록에 추가
-- `data/asset.db` SHA-256 무변경 확인: `50279ce19fe94015665def9ff7b42e19043e1c2c43d5e13e39a2db9c830d6d87`
+- `data/asset.db` SHA-256: `249d4929b6dbf60c9006b9765abeccea864151305c7958fe59dc30708dd7e3d0` (M2-1·M2-2/M2-3 DB 반영 이후 기준)
 
 ---
 
