@@ -64,6 +64,13 @@
 실소비는 `net_expense = max(0, total_expense - max(0, reimbursement_in_total - reimbursement_out_total))`로 계산한다(같은 달 왕복 대납인 `reimbursement_out`과 `reimbursement_in`을 먼저 상계해 이중 차감을 방지하고 하한을 0원으로 유지). 원거래 연결 FK가 없는 스키마 기준이라 전월 대납분 당월 정산처럼 월 경계를 넘는 경우의 초과분은 내부 서비스(`computeNetExpenseBreakdown`)의 `unapplied_reimbursement_excess`로 분리된다. 연말정산 카드 트래커(`GET /api/v1/tax/card-tracker`)는 기존과 동일하게 결제 총액(`type=expense`) 기준이며 `reimbursement_in`을 차감하지 않는다.
 `surplus_allocation`은 실소비 기준 잉여금(`total_income - net_expense`)을 비상금(최근 6개월 평균 지출 × 6개월 목표 부족분) → 고금리 부채(연 7% 이상, 금리 내림차순) → 연금 세액공제 한도(`IRP`·`PENSION_SAVINGS` 당해 연도 잔여 한도) → `ISA` 당해 연도 잔여 한도 → 일반 투자 순으로 배분하고, 각 단계의 근거 수치(`emergency_fund`, `avg_monthly_expense`, 잔여 한도)와 미배분 사유(`skipped_reason`)를 포함한다.
 
+| Method | Path |
+|--------|------|
+| GET, POST | `/api/v1/budgets` |
+| PATCH, DELETE | `/api/v1/budgets/[budgetId]` |
+
+`GET /api/v1/budgets?year=&month=`는 해당 월의 예산별 실적(`budget`, 결제 총액 기준 `spent`, `usage_rate_percent = spent ÷ budget × 100`(소수 둘째 자리, 예산 0원이면 `null`), `overrun = max(0, spent − budget)`, `is_overrun`)을 초과액 내림차순으로 반환한다. `POST`는 `(category_id, year, month)` 기준 upsert이며, `PATCH`는 금액 수정, `DELETE`는 삭제를 수행한다. 예산은 최상위(`parent_id = null`) 지출(`type = expense`) 활성 카테고리에만 설정할 수 있고, 잎 카테고리 지정은 422로 거부된다.
+
 ## Categories, tags, payment methods
 
 | Method | Path |

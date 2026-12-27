@@ -119,8 +119,24 @@ model Category {
   children            Category[]          @relation("CategoryTree")
   ledger_transactions LedgerTransaction[]
   recurring_items     RecurringItem[]
+  budgets             Budget[]
 
   @@map("categories")
+}
+
+// 월별 지출 예산. M3-1에서 최상위 지출 카테고리 단위로 관리한다.
+// 집계·M3-4 적자 대응은 부모 카테고리명 키로 연결된다.
+model Budget {
+  id          Int     @id @default(autoincrement())
+  category_id Int
+  year        Int
+  month       Int
+  amount      Decimal @default(0)
+
+  category Category @relation(fields: [category_id], references: [id], onDelete: Restrict)
+
+  @@unique([category_id, year, month])
+  @@map("budgets")
 }
 
 model PaymentMethod {

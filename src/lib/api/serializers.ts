@@ -1,4 +1,5 @@
 import type {
+  Budget,
   Card,
   CardBenefit,
   Category,
@@ -60,6 +61,7 @@ type RecurringItemWithRelations = RecurringItem & {
   to_account?: { name: string } | null;
   card?: Card | null;
 };
+type BudgetWithRelations = Budget & { category: CategoryWithParent };
 
 export function serializeCategoryBrief(category: CategoryWithParent): CategoryBrief {
   return {
@@ -163,6 +165,17 @@ export function serializeRecurringItem(item: RecurringItemWithRelations): Recurr
     frequency: item.frequency,
     day_of_month: item.day_of_month,
     is_active: item.is_active,
+  };
+}
+
+export function serializeBudget(item: BudgetWithRelations) {
+  return {
+    id: item.id,
+    category_id: item.category_id,
+    category_name: item.category.name,
+    year: item.year,
+    month: item.month,
+    amount: toDecimal(item.amount),
   };
 }
 

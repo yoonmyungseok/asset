@@ -144,6 +144,16 @@ export const api = {
     request<import('@/types/api').LedgerSummary>(
       `/ledger-transactions/summary${qs({ year, month, group_by: 'category' })}`,
     ),
+  getBudgets: (year: number, month: number) =>
+    request<import('@/types/api').BudgetListResponse>(
+      `/budgets${qs({ year, month })}`,
+    ),
+  upsertBudget: (data: { category_id: number; year: number; month: number; amount: number | string }) =>
+    request<import('@/types/api').Budget>('/budgets', { method: 'POST', body: JSON.stringify(data) }),
+  updateBudget: (id: number, data: { amount: number | string }) =>
+    request<import('@/types/api').Budget>(`/budgets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteBudget: (id: number) =>
+    request(`/budgets/${id}`, { method: 'DELETE' }),
   getTaxCardTracker: (year: number) =>
     request<import('@/types/api').TaxCardTracker>(
       `/tax/card-tracker${qs({ year })}`,

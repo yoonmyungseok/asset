@@ -56,6 +56,16 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
     paramNames: [],
   },
   {
+    pattern: /^\/api\/v1\/budgets$/,
+    importPath: "@/app/api/v1/budgets/route",
+    paramNames: [],
+  },
+  {
+    pattern: /^\/api\/v1\/budgets\/(\d+)$/,
+    importPath: "@/app/api/v1/budgets/[budgetId]/route",
+    paramNames: ["budgetId"],
+  },
+  {
     pattern: /^\/api\/v1\/holdings$/,
     importPath: "@/app/api/v1/holdings/route",
     paramNames: [],

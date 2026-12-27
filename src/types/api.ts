@@ -267,6 +267,25 @@ export interface RecurringItem {
   is_active: boolean;
 }
 
+export interface Budget {
+  id: number;
+  category_id: number;
+  category_name: string;
+  year: number;
+  month: number;
+  budget: string;
+  spent: string;
+  usage_rate_percent: string | null;
+  overrun: string;
+  is_overrun: boolean;
+}
+
+export interface BudgetListResponse {
+  year: number;
+  month: number;
+  items: Budget[];
+}
+
 export interface LiabilityInstallment {
   id: number;
   liability_id: number;
