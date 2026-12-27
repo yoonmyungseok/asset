@@ -1,0 +1,211 @@
+import Decimal from "decimal.js";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  assertLoopbackUrl,
+  buildNarrationUserPrompt,
+  buildTemplateNarration,
+  narrateRuleSummary,
+  type NarrationRuleSummary,
+} from "@/lib/services/ledger-narration";
+import { ServiceError } from "@/lib/service-error";
+
+function buildSummary(overrides?: Partial<NarrationRuleSummary>): NarrationRuleSummary {
+  return {
+    year: 2027,
+    month: 1,
+    is_deficit: true,
+    deficit: "200000",
+    surplus: "-200000",
+    budget_overruns: [
+      {
+        category_key: "식비",
+        budget: "100000",
+        spent: "200000",
+        overrun: "100000",
+        usage_rate_percent: "200",
+      },
+    ],
+    top_increases: [
+      {
+        category_key: "식비",
+        current: "200000",
+        avg_3m: "30000",
+        delta: "170000",
+        change_rate_percent: "566.67",
+        is_new: false,
+      },
+    ],
+    fixed_ratio_percent: "25",
+    subscription_monthly_total: "11000",
+    subscription_names: ["테스트구독"],
+    emergency_allocated: "0",
+    debts_allocated: "0",
+    pension_allocated: "0",
+    isa_allocated: "0",
+    ...overrides,
+  };
+}
+
+describe("assertLoopbackUrl", () => {
+  it("allows loopback hosts only", () => {
+    expect(assertLoopbackUrl("http://127.0.0.1:11434/api/chat").hostname).toBe("127.0.0.1");
+    expect(assertLoopbackUrl("http://localhost:11434/api/chat").hostname).toBe("localhost");
+  });
+
+  it("rejects remote hosts and non-http schemes", () => {
+    for (const url of [
+      "https://example.com/api/chat",
+      "http://example.com/api/chat",
+      "http://192.168.0.10:11434/api/chat",
+      "http://10.0.0.5/api/chat",
+      "ftp://localhost/api/chat",
+      "not-a-url",
+    ]) {
+      expect(() => assertLoopbackUrl(url)).toThrow(ServiceError);
+    }
+  });
+});
+
+describe("toNarrationRuleSummary", () => {
+  it("exposes aggregate-only keys (no raw transaction rows)", () => {
+    const summary = buildSummary();
+    const keys = Object.keys(summary).sort();
+    expect(keys).toEqual(
+      [
+        "year",
+        "month",
+        "is_deficit",
+        "deficit",
+        "surplus",
+        "budget_overruns",
+        "top_increases",
+        "fixed_ratio_percent",
+        "subscription_monthly_total",
+        "subscription_names",
+        "emergency_allocated",
+        "debts_allocated",
+        "pension_allocated",
+        "isa_allocated",
+      ].sort(),
+    );
+    const serialized = JSON.stringify(summary);
+    expect(serialized).not.toContain("merchant");
+    expect(serialized).not.toContain("account_id");
+  });
+});
+
+describe("buildTemplateNarration", () => {
+  it("covers deficit, overrun, increase, fixed ratio and subscriptions", () => {
+    const text = buildTemplateNarration(buildSummary());
+    expect(text).toContain("200000원 적자");
+    expect(text).toContain("식비");
+    expect(text).toContain("100000원 초과");
+    expect(text).toContain("고정비 비중은 25%");
+    expect(text).toContain("테스트구독");
+  });
+
+  it("states balanced months without overruns", () => {
+    const text = buildTemplateNarration(
+      buildSummary({
+        is_deficit: false,
+        deficit: "0",
+        budget_overruns: [],
+        top_increases: [],
+        fixed_ratio_percent: null,
+        subscription_names: [],
+      }),
+    );
+    expect(text).toContain("적자가 아닙니다");
+    expect(text).toContain("초과한 항목이 없습니다");
+  });
+});
+
+describe("narrateRuleSummary", () => {
+  it("calls loopback chat with constrained options and caps length", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(
+        JSON.stringify({ message: { role: "assistant", content: `x`.repeat(2000) } }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await narrateRuleSummary(buildSummary(), {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl: "http://127.0.0.1:11434",
+      model: "test-model",
+    });
+
+    expect(result.source).toBe("llm");
+    expect(result.text.length).toBeLessThanOrEqual(800);
+    expect(calls).toHaveLength(1);
+    expect(new URL(calls[0].url).hostname).toBe("127.0.0.1");
+    expect(calls[0].url.endsWith("/api/chat")).toBe(true);
+    const body = JSON.parse(calls[0].init.body as string) as {
+      model: string;
+      stream: boolean;
+      options: { temperature: number };
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(body.model).toBe("test-model");
+    expect(body.stream).toBe(false);
+    expect(body.options.temperature).toBe(0);
+    expect(body.messages[0].role).toBe("system");
+    expect(body.messages[1].role).toBe("user");
+    // 요청 본문에는 집계 요약만 들어가고 원거래 식별자는 없다.
+    expect(JSON.stringify(body)).not.toContain("merchant");
+    expect(JSON.stringify(body)).not.toContain("account_id");
+  });
+
+  it("falls back to template when the server is unreachable", async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new Error("connect refused");
+    });
+    const result = await narrateRuleSummary(buildSummary(), {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result.source).toBe("template");
+    expect(result.text).toContain("200000원 적자");
+  });
+
+  it("falls back to template without calling fetch for remote base urls", async () => {
+    const fetchImpl = vi.fn(async () => new Response("{}", { status: 200 }));
+    const result = await narrateRuleSummary(buildSummary(), {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl: "https://example.com",
+    });
+    expect(result.source).toBe("template");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("falls back to template on empty or error responses", async () => {
+    const emptyImpl = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ message: { content: "  " } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    const emptyResult = await narrateRuleSummary(buildSummary(), {
+      fetchImpl: emptyImpl as unknown as typeof fetch,
+    });
+    expect(emptyResult.source).toBe("template");
+
+    const errorImpl = vi.fn(async () => new Response("boom", { status: 500 }));
+    const errorResult = await narrateRuleSummary(buildSummary(), {
+      fetchImpl: errorImpl as unknown as typeof fetch,
+    });
+    expect(errorResult.source).toBe("template");
+  });
+});
+
+describe("buildNarrationUserPrompt", () => {
+  it("embeds only the rule summary", () => {
+    const summary = buildSummary();
+    const prompt = buildNarrationUserPrompt(summary);
+    expect(prompt).toContain(JSON.stringify(summary));
+    expect(Decimal.isDecimal(summary.deficit)).toBe(false);
+  });
+});

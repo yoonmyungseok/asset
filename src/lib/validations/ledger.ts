@@ -245,6 +245,18 @@ export const ledgerSummaryResponseSchema = z.object({
   deficit_response: ledgerSummaryDeficitResponseSchema.optional(),
 });
 
+export const narrationRequestSchema = z.object({
+  year: z.number().int().min(2000).max(2100),
+  month: z.number().int().min(1).max(12),
+});
+
+export const narrationResponseSchema = z.object({
+  year: z.number().int(),
+  month: z.number().int(),
+  text: z.string(),
+  source: z.enum(["llm", "template"]),
+});
+
 export const tagResponseSchema = z.object({
   id: z.number().int(),
   name: z.string(),

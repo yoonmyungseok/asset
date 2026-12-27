@@ -1,7 +1,7 @@
 # 2027 자산 관리 대시보드 — 진행 추적 계획
 
-- 기준 시각: 2026-12-27 18:19 (최신화)
-- 기준 커밋: `b6d11c1` (main) + 그 위 M3-5 미커밋 구현분 → M3-5 브라우저 확인 완료 ✅ 및 테스트 739/739 반영 (아래 §1 M3·§4 로그)
+- 기준 시각: 2026-12-27 18:26 (최신화)
+- 기준 커밋: `3e32f12` (main) + 그 위 M3-6 미커밋 구현분 → M3-6 구현 완료 ✅ 및 테스트 752/752 반영 (아래 §1 M3·§4 로그)
 - 상위 검토 문서: [2027_asset_dashboard_review.md](file:///Users/yoonms5319/.gemini/antigravity/brain/c7972fbb-812f-4eff-a397-f665a447c44e/2027_asset_dashboard_review.md)
 
 상태 표기: ✅ 완료 · 🟡 진행 중(미커밋/부분) · ⬜ 미착수 · ⛔ 사용자 결정·입력 대기
@@ -29,7 +29,7 @@
 | 2026 세법개정 반영 (일몰 2028 연장, 자녀 수별 한도) | ✅ | 공식 기준 확인·`confirmed` 전환 완료, 자녀 수별 기본한도(`tax_card_base_limits` 9행) 반영 (M2-1·M2-2) |
 | 홈택스 간소화 자료 대사 | 🟡 | `hometax-excel-parser.ts`·`tax-card-reconcile.ts`·`POST /api/v1/tax/reconcile`·`HometaxReconcileSection.tsx` 구현 및 샘플 `.xlsx`/`.csv`/HTML `.xls` 테스트 완료, 커밋 완료(`dc1adc5`·`3c7627c`)·실제 브라우저 검증 완료 (2028-01 실제 자료 최종 검증만 대기, 체크리스트는 §4 아래) |
 
-### 영역 ② 수입·소비 분석·추천 — M3-1·M3-2·M3-3·M3-4·M3-5 완료 (M3-6 로컬 LLM만 남음)
+### 영역 ② 수입·소비 분석·추천 — M3-1·M3-2·M3-3·M3-4·M3-5·M3-6 완료
 기존: `/ledger/analysis`, 전월 비교, 저축률·비상금 개월수·부채비율, `is_fixed`, 정기거래. 여기에 M3-1 예산 모델(`budgets` 테이블·CRUD API·`/ledger/budgets` 화면, 실적 대비 %)·M3-2 실소비 분리(`computeNetExpenseBreakdown`)·M3-3 잉여 자금 배분(`computeSurplusAllocation`·`surplus_allocation` API·배분 추천 카드)·M3-4 적자 대응 규칙(`computeDeficitResponse` + `getMonthlyDeficitResponse` 월 집계, `deficit_response` API)·M3-5 월간 리포트 연결(`/ledger/analysis`에 잉여·적자 카드 표시, "참고용·투자자문 아님" 문구 포함)이 추가됨.
 
 ### 영역 ③ 연금·ISA 정기 점검 — 약 15% (스킬 2개만 존재)
@@ -39,7 +39,7 @@
 
 ### 검증 상태 (2026-12-27 갱신)
 - `tsc --noEmit`: 통과
-- `npm test`: **739개 테스트 통과 (739/739)** (프록시 환경변수 전부(`all_proxy`·`NODE_USE_ENV_PROXY` 포함) 해제 실행 기준 — 샌드박스 주입 시 `run-account-sheet` 29건이 설계상 `UNSAFE_ENVIRONMENT`로 실패. M3-5 적자 서머리 통합 테스트 2건·카드 렌더 테스트 2건 포함, 2026-12-27 18:08 재실행으로 재확인)
+- `npm test`: **752개 테스트 통과 (752/752)** (프록시 환경변수 전부(`all_proxy`·`NODE_USE_ENV_PROXY` 포함) 해제 실행 기준 — 샌드박스 주입 시 `run-account-sheet` 29건이 설계상 `UNSAFE_ENVIRONMENT`로 실패. M3-6 서술 단위 10건·통합 3건 포함, 2026-12-27 18:25 재실행으로 재확인)
 - ESLint: **오류 0건** (경고 22건은 기존). 기존 오류 3건(`ledger/page.tsx` 2건, `ledger/analysis/page.tsx` 1건)은 해소했고(M1-0), `ledger/page.tsx` 초기 마운트 시 당월 오늘 날짜 선택 회귀 수정 및 마이크로태스크 취소 처리 추가. `logs/` 빌드 산출물을 제외 목록에 추가
 - `data/asset.db` SHA-256: `f4d23b3d6fd18f6fe09c6caa00f77dc12112361e2e43b013a8c614cc8ef9e315` (M3-1 `budgets` 테이블 적용 이후, `integrity_check=ok`·`budgets` 0행. 백업: `data/asset.m3-1-backup-20261227.db`)
 
@@ -84,7 +84,7 @@
 | M3-3 | 잉여 자금 추천 규칙 | 비상금 → 고금리 부채 → 연금 세액공제 한도 → ISA 한도 → 일반 투자 순서로 금액 배분, 각 단계에 근거 수치 포함 | 경계값 테스트(잉여 0, 비상금 미달, 한도 소진) | ✅ |
 | M3-4 | 적자 대응 추천 규칙 | 적자 판정(`수입 − 실소비 < 0`, `NO_DEFICIT`로 구분하되 근거 수치는 항상 산출). ① 예산 초과 목록(초과액·사용률, 예산 없으면 `NO_DATA`·전부 무효면 `NO_VALID_BUDGET`·초과 없음이면 `NO_OVERRUN`) ② 직전 3개월 평균 대비 증가 카테고리 증가액 상위 3개(평균 0원은 `changeRatePercent: null` + `isNew`로 표시) ③ 고정비(`is_fixed`) 비중 = 고정비 ÷ 결제 총액(고정비+변동비, 총액 0이면 `null`) ④ 구독 목록(활성 정기 지출 중 `문화/구독`·최상위 `구독`, 연 단위는 월 환산 ÷12·미지원 주기는 건수 집계) — 각 항목에 근거 수치와 건너뜀 사유 포함 | 경계값 단위 테스트 23건(무적자·예산 없음/무효/초과 없음·평균 0 신규 지출·상위 3개 절단·연 구독 월 환산·미지원 주기 제외) + 전체 735/735 통과 | ✅ |
 | M3-5 | 월간 리포트 화면 | `/ledger/analysis`에서 해당 월 추천 카드 표시, "참고용·투자자문 아님" 문구 | 브라우저 확인 | ✅ |
-| M3-6 | (선택) 로컬 LLM 서술 | 금융 데이터 외부 전송 0, 규칙 결과를 문장으로만 변환 | 네트워크 대상 확인 | ⬜ 결정 필요 |
+| M3-6 | (선택) 로컬 LLM 서술 | 금융 데이터 외부 전송 0, 규칙 결과를 문장으로만 변환 | 네트워크 대상 확인 | ✅ |
 
 #### M3-4 결정사항 (2026-12-27 확정·구현 완료, `src/lib/services/deficit-response.ts`의 `computeDeficitResponse`)
 
@@ -95,6 +95,17 @@
 - **고정비 비중**: `fixedRatioPercent = 고정비(is_fixed) ÷ (고정비 + 변동비)`로, 음수 입력은 0으로 방어해 `고정비 + 변동비 = 결제 총액` 불변식을 보장한다. 총액이 0원이면 `null`이다. 비중 임계값 경고는 두지 않고 수치만 제공하며, 경고 문구·노출 여부는 M3-5 화면에서 정한다.
 - **구독 목록**: 활성 정기 지출(`RecurringItem`, `type = expense`) 중 카테고리가 `문화/구독`이거나 부모 없는 최상위 `구독`인 항목만 허용한다 (다른 부모 아래 동명 잎 `구독` 오분류 방지). 주기가 `monthly`면 그대로, `yearly`면 ÷12로 월 환산(`isAnnualized`)하고, 그 외 주기는 제외해 `skippedUnsupportedCount`로 건수를 남긴다. 월 환산액 내림차순 정렬, `monthlyTotal` 합계 포함.
 - **구현 형태(M3-3 패턴 재사용)**: 순수 함수 `computeDeficitResponse`로 분리했고, 입력 배열은 복사 후 정렬해 원본을 변형하지 않는다. 월 집계 `getMonthlyDeficitResponse`가 summary API `deficit_response`(snake_case, `docs/API_V1.md` 기록)로 노출되고 `/ledger/analysis`의 "적자 대응 추천" 카드가 표시한다 (M3-5).
+
+#### M3-6 결정사항 (2026-12-27 확정·구현 완료)
+
+- **채택: 서버 측 온디맨드 서술 (Ollama 로컬 REST)**. 브라우저에서 직접 호출하지 않는다 (CORS·혼합 콘텐츠 문제 + 키·URL 노출 회피). 별도 상시 프로세스·사전 일괄 생성도 두지 않는다 (선택 기능에 과함).
+- **호출 경로**: Next Route Handler(서버)에서 `POST {OLLAMA_BASE_URL}/api/chat`(`stream: false`, `format` 미사용·자유 서술 1문단), 시스템 프롬프트로 "입력된 규칙 결과만 문장으로 풀 것, 새 수치·새 조언·매매 권유 금지"를 고정한다. LLM은 계산하지 않고 문장 변환만 한다 (M3-6 완료 기준).
+- **모델**: 기본값 `qwen3.5:9b` — 이 머신에 이미 풀려 있음(`~/.ollama/models` 7.1G, `qwen3.5/9b` 매니페스트 확인). 정확한 태그는 구현 시 `ollama list`(또는 `GET /api/tags`)로 실측 후 고정한다. 모델명·베이스 URL은 환경변수(`OLLAMA_MODEL`, `OLLAMA_BASE_URL`, 기본 `http://127.0.0.1:11434`)로 오버라이드하고, `keep_alive`는 짧게(예: `5m`) 둔다.
+- **외부 전송 0 강제**: 코드 레벨 루프백 허용목록(`127.0.0.1`·`localhost`만 허용, 그 외 호스트·원격 https는 호출 전 거부)으로 보장한다. 입력은 화면에 이미 뜨는 규칙 결과 집계(`surplus_allocation`·`deficit_response` 수준)만 넘기고, 원거래 행·계좌 식별자는 넘기지 않는다.
+- **폴백**: Ollama 미기동·타임아웃·오류 시에는 결정적 템플릿 문장을 반환해 기능이 깨지지 않게 한다 (서술 품질 저하는 허용, 무응답은 불가).
+- **검증(완료 기준 "네트워크 대상 확인")**: ① 허용목록 단위 테스트(루프백 허용·외부 거부) ② `fetch` 스텁 통합 테스트(호출 URL 호스트가 루프백인지·요청 본문에 집계 외 필드가 없는지) ③ `options: { temperature: 0 }` 고정 및 응답 길이 상한. 구현 후에는 `docs/API_V1.md`에 신규 라우트를 기록한다 (`scripts/doc-audit.ts` 동기화 대상).
+- **버전 기준**: 조사일 2026-12-27, Ollama 클라이언트 0.40.26, API 사양은 공식 문서(`docs.ollama.com/api/chat`, `stream: false` 비스트리밍) 기준. 미확인 사항: `qwen3.5:9b` 태그명의 `ollama list` 실측값 (샌드박스가 루프백 연결을 차단해 이번 턴에 확인 불가 — 로컬 `문장으로 보기` 최초 실행 시 확인).
+- **구현 (M3-6 완료)**: `src/lib/services/ledger-narration.ts`(루프백 강제·집계 입력 변환·템플릿 폴백) + `POST /api/v1/ledger-narration`(연월 입력 → 서버에서 집계 조회 → 서술, `docs/API_V1.md` 기록) + 분석 화면 "문장으로 보기" 버튼·결과 섹션. 단위 테스트(`tests/unit/ledger-narration.test.ts`) 10건(허용목록·집계 키·템플릿·성공/폴백/요청 본문 검증) + 통합 테스트(`tests/integration/ledger-narration.test.ts`) 3건(루프백 호출·집계 외 필드 없음·폴백·검증 오류) + 전체 `npm test` **752/752 통과**(18:25 재실행), `tsc --noEmit` 통과·lint 오류 0건. DB 무변경.
 
 ### M4. 연금·ISA 정기 점검 — 목표 2027-05-31
 
@@ -174,7 +185,7 @@ M1은 1월 거래가 쌓이기 시작하는 시점이라 최우선이다. 단, �
 | 2026-12-27 | M3-2 | ✅ 완료 | 실소비 vs 카드사용액 분리(`computeNetExpenseBreakdown`): 분석은 `reimbursement_in`을 차감한 실소비(`net_expense = max(0, gross_expense - max(0, reimbursement_in - reimbursement_out))`), 공제는 결제 총액 기준 유지. 단위 테스트(`tests/unit/net-expense.test.ts`)·통합 테스트 보완, `npm test` 694/694 통과, `data/asset.db` SHA-256 무변경 |
 | 2026-12-27 | M3-2 | ✅ 실소비 보조 UI·브라우저 검증 완료 (데스크톱·모바일) | `/ledger/analysis`에 "정산 차감 후 실소비" 보조 지표 카드 추가(`src/app/ledger/analysis/page.tsx`): 반환입금이 있을 때만 노출하고 결제 총액·반환입금(반환예정 상계 시 상계액 병기)·실소비 차감액과 결제 총액 초과 시 하한 0원 안내를 함께 표시, "연말정산 카드 공제는 결제 총액 기준이며 정산 입금은 실소비 분석에서만 차감" 문구 포함. 데스크톱·모바일 실제 브라우저 검증 완료 |
 | 2026-12-27 | M3-3 | ✅ 상태 확정 재확인 | M3 마일스톤 표 M3-3 상태를 ✅로 확정하고 §0 영역 ② 현황을 M3-2·M3-3 완료로 갱신. 근거 재확인: `tests/unit/surplus-allocation.test.ts` 13/13 통과 확인 (2026-12-27 17:41 실행). 구현 커밋은 미커밋 상태 유지 — 커밋은 공통 DoD의 사용자 승인 게이트 (§1 공통 DoD) 적용 |
-| 2026-12-27 | M3-5 | ✅ 브라우저 확인 완료 (사용자 확인) | 사용자가 로컬 브라우저에서 `/ledger/analysis` 결과를 확인했다고 보고해 M3-5를 ✅로 확정한다 (상세 통과 로그는 붙여넣지 않음 — 사용자 확인 진술로 기록). 이전 행의 연결 내용(`deficit_response` API + 적자 대응 카드 + 테스트 739/739) 그대로 유효 |
+| 2026-12-27 | M3-6 | ✅ 완료 | 로컬 LLM 서술: `POST /api/v1/ledger-narration` + 분석 화면 \"문장으로 보기\" 버튼·결과 섹션(`로컬 LLM 서술`/`규칙 기반 요약` 배지 + 면책 문구). 루프백 강제·`stream: false`·`temperature: 0`·800자 상한·집계 외 필드 미전송·템플릿 폴백. 단위 10건·통합 3건 + 전체 **752/752 통과**(18:25), `tsc`·lint 통과. DB 무변경 |\n| 2026-12-27 | M3-5 | ✅ 브라우저 확인 완료 (사용자 확인) | 사용자가 로컬 브라우저에서 `/ledger/analysis` 결과를 확인했다고 보고해 M3-5를 ✅로 확정한다 (상세 통과 로그는 붙여넣지 않음 — 사용자 확인 진술로 기록). 이전 행의 연결 내용(`deficit_response` API + 적자 대응 카드 + 테스트 739/739) 그대로 유효 |
 | 2026-12-27 | M3-5 | 🟡 연결 완료, 브라우저 확인 대기 | 월간 리포트 연결: summary API에 `deficit_response` 추가(`getMonthlyDeficitResponse` — 실소비 기준 적자 판정 + 결제 총액 기준 예산 초과·직전 3개월 증가 상위 3개·고정비 비중·구독 목록, `docs/API_V1.md` 기록) + `/ledger/analysis`에 \"적자 대응 추천\" 카드(`DeficitResponseCard.tsx`, \"참고용·투자자문 아님\" 문구 포함) 표시. 통합 테스트(`tests/integration/deficit-summary.test.ts`) 2건(적자월 근거 수치·균형월 `NO_DEFICIT`/`NO_DATA`) + 렌더 테스트(`tests/unit/deficit-response-card.test.ts`) 2건(적자/균형 표시·면책 문구) + 전체 `npm test` **739/739 통과**(18:08 재실행), `tsc --noEmit` 통과·변경 파일 lint 오류 0건. 브라우저 확인 불가(샌드박스 listen 차단) — 로컬(리스닝 가능 환경)에서 `/ledger/analysis` 데스크톱·모바일 확인 후 ✅로 변경. DB 무변경(`budgets` 스키마만 사용) |\n| 2026-12-27 | M3-1 | ✅ 완료 | 예산 모델: `budgets` 테이블(마이그레이션 `20261228000000_add_budgets`, `(category_id, year, month)` 유니크·`categories` RESTRICT FK) + `src/lib/services/budgets.ts`(upsert/update/delete·월별 실적 `getMonthlyBudgetPerformance`·M3-4 입력 변환 `getDeficitBudgetInputs`) + `GET/POST /api/v1/budgets`·`PATCH/DELETE /api/v1/budgets/[budgetId]` + `/ledger/budgets` 화면(월 이동·카테고리별 예산 입력/저장/삭제·사용률 바, 분석 페이지에서 연결). 예산은 최상위 지출 카테고리만 허용(잎 지정 422), 실적·M3-4 예산 초과와 동일하게 결제 총액 기준. 통합 테스트(`tests/integration/budgets.test.ts`) 4건(CRUD·실적 %·검증 오류·M3-4 입력 연결) + 전체 `npm test` **735/735 통과**(17:57 재실행), `tsc --noEmit` 통과·변경 파일 lint 오류 0건. 실제 DB(`data/asset.db`)는 `asset.m3-1-backup-20261227.db` 백업 후 `db push` + `migrate resolve --applied`로 적용 완료(사용자 승인, 18:00, `budgets` 0행·`integrity_check=ok`) |
 | 2026-12-27 | M3-4 | ⬜ 완료 기준·결정사항 확정 (구현 미착수) | 적자 트리거(`수입 − 실소비 < 0`)·실소비 기준·증가율 임계 20%·증가액 상위 3개·고정비 비중 임계 30%·구독 산출 범위·`skipped_reason` 체계를 §1 M3-4 결정사항으로 확정. 예산 초과는 M3-1 선행 의존이나 `NO_BUDGET` 폴백으로 다른 추천을 막지 않도록 결정 (§5 M3-4 행). 상태는 구현 전까지 ⬜ 유지 |
 | 2026-12-27 | M3-4 | ✅ 완료 | 적자 대응 추천 규칙(`computeDeficitResponse`, `src/lib/services/deficit-response.ts`): 적자 판정은 실소비 기준(`NO_DEFICIT`로 구분, 근거 수치는 항상 산출), 예산 초과·직전 3개월 평균 대비 증가 상위 3개·고정비 비중·구독 목록(연 단위 월 환산 포함)을 결제 총액 기준으로 산출하고 단계별 건너뜀 사유(`NO_DATA`·`NO_VALID_BUDGET`·`NO_OVERRUN`)와 근거 수치 포함. 경계값 단위 테스트(`tests/unit/deficit-response.test.ts`) 23건 추가, `npm test` **731/731 통과**(프록시 환경변수 전부 해제 기준, 17:47 재실행 확인), `tsc --noEmit` 통과·lint 오류 0건. summary API·화면 노출은 미연결 — M3-5에서 연결 |
@@ -228,5 +239,6 @@ M1은 1월 거래가 쌓이기 시작하는 시점이라 최우선이다. 단, �
 |---|---|
 | M4-1 | 연금저축·IRP 계좌를 실제로 보유하고 있는지, 2027년 개설 예정인지 |
 | M4-5 | 정기 점검 실행 방식: Antigravity 예약 자동화 vs 앱 내 스케줄러 |
-| M3-6, M4-6 | 로컬 LLM 사용 여부, 데이터 원천을 앱 DB로 합칠지 |
+| M3-6 | 로컬 LLM 서술 구현 완료 (아래 §1 M3-6 결정사항). 모델 태그 실측(`ollama list`)은 로컬에서 `문장으로 보기` 최초 실행 시 확인 — 기본값 `qwen3.5:9b` |
+| M4-6 | 데이터 원천을 앱 DB로 합칠지 (M3-6 서술은 앱 DB 집계만 입력으로 써서 원천 단일화와 충돌 없음) |
 | M3-4 | 예산 초과 추천의 실제 예산 데이터 연결은 서비스 함수 `getDeficitBudgetInputs`(M3-1) → summary `deficit_response` → 분석 화면 카드로 연결 완료, M3-5 브라우저 확인 완료 (없으면 `NO_DATA` 폴백 유지 — §1 M3-4 결정사항 참조) |

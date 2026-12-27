@@ -61,6 +61,11 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
     paramNames: [],
   },
   {
+    pattern: /^\/api\/v1\/ledger-narration$/,
+    importPath: "@/app/api/v1/ledger-narration/route",
+    paramNames: [],
+  },
+  {
     pattern: /^\/api\/v1\/budgets\/(\d+)$/,
     importPath: "@/app/api/v1/budgets/[budgetId]/route",
     paramNames: ["budgetId"],

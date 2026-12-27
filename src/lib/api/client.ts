@@ -154,6 +154,11 @@ export const api = {
     request<import('@/types/api').Budget>(`/budgets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteBudget: (id: number) =>
     request(`/budgets/${id}`, { method: 'DELETE' }),
+  narrateLedgerMonth: (year: number, month: number) =>
+    request<import('@/types/api').LedgerNarration>('/ledger-narration', {
+      method: 'POST',
+      body: JSON.stringify({ year, month }),
+    }),
   getTaxCardTracker: (year: number) =>
     request<import('@/types/api').TaxCardTracker>(
       `/tax/card-tracker${qs({ year })}`,

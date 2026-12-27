@@ -333,6 +333,13 @@ export interface BudgetListResponse {
   items: Budget[];
 }
 
+export interface LedgerNarration {
+  year: number;
+  month: number;
+  text: string;
+  source: "llm" | "template";
+}
+
 export interface LiabilityInstallment {
   id: number;
   liability_id: number;

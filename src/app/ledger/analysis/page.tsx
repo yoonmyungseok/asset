@@ -8,7 +8,7 @@ import DeficitResponseCard from '@/components/ledger/DeficitResponseCard';
 import MonthNavigator from '@/components/ledger/MonthNavigator';
 import SurplusRecommendationCard from '@/components/ledger/SurplusRecommendationCard';
 import { useLedgerMonth } from '@/hooks/useLedgerMonth';
-import type { LedgerSummary } from '@/types/api';
+import type { LedgerNarration, LedgerSummary } from '@/types/api';
 import { CARD_TYPES, formatMoney } from '@/lib/utils/format';
 
 export default function LedgerAnalysisPage() {
@@ -16,6 +16,9 @@ export default function LedgerAnalysisPage() {
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [narration, setNarration] = useState<LedgerNarration | null>(null);
+  const [narrating, setNarrating] = useState(false);
+  const [narrationError, setNarrationError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -48,6 +51,19 @@ export default function LedgerAnalysisPage() {
       await loadData();
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleNarrate = async () => {
+    setNarrating(true);
+    setNarrationError(null);
+    try {
+      const result = await api.narrateLedgerMonth(year, month);
+      setNarration(result);
+    } catch (e) {
+      setNarrationError(e instanceof Error ? e.message : '문장 변환에 실패했습니다.');
+    } finally {
+      setNarrating(false);
     }
   };
 
@@ -108,6 +124,14 @@ export default function LedgerAnalysisPage() {
           >
             예산 관리
           </Link>
+          <button
+            type="button"
+            onClick={handleNarrate}
+            disabled={narrating}
+            className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white disabled:opacity-50"
+          >
+            <span>{narrating ? '문장 변환 중...' : '문장으로 보기'}</span>
+          </button>
         </div>
       </header>
 
@@ -115,6 +139,30 @@ export default function LedgerAnalysisPage() {
       <div className="mb-4">
         <MonthNavigator />
       </div>
+
+      {/* 로컬 LLM 서술 결과 (M3-6) */}
+      {narrationError && (
+        <p role="alert" className="mb-4 rounded-xl border border-red-900/50 bg-red-950/40 px-4 py-3 text-sm text-red-300">
+          {narrationError}
+        </p>
+      )}
+      {narration && (
+        <section
+          aria-label="이달의 가계부 한 문단 요약"
+          className="mb-4 rounded-2xl border border-[#262932] bg-[#1c1e24] p-5 shadow-sm"
+        >
+          <div className="mb-1 flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-bold text-white">이달의 가계부 요약</h2>
+            <span className="rounded-md border border-[#333845] bg-[#232630] px-2 py-0.5 text-[11px] font-semibold text-gray-300">
+              {narration.source === 'llm' ? '로컬 LLM 서술' : '규칙 기반 요약'}
+            </span>
+          </div>
+          <p className="text-sm leading-relaxed text-gray-200">{narration.text}</p>
+          <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
+            ※ 규칙 결과를 문장으로만 푼 것으로 투자자문·매매 권유가 아닙니다. 데이터는 이 기기의 로컬 모델(또는 내장 규칙)으로만 처리됩니다.
+          </p>
+        </section>
+      )}
 
       {/* 카테고리별 지출 카드 */}
       <CategorySpendingBreakdown
