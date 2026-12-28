@@ -46,6 +46,17 @@ http://localhost:4000
 
 `scripts/start.sh`는 빌드된 프로덕션 서버를 포트 4000에서 실행한다. 먼저 `npm run build`를 실행하고, 코드 변경을 반영하려면 다시 빌드한다. 빌드가 없으면 기존 서버를 종료하지 않고 오류를 출력한다. 빌드가 있는 경우 포트 4000을 사용 중인 프로세스를 종료한 뒤 서버를 시작한다.
 
+## 재빌드 및 서버 재기동 (PM2)
+
+프로덕션 서버(`next-server`)가 실행 중인 상태에서 `npm run build`만 실행하면 메모리 상의 기존 서버와 디스크의 `.next/` 산출물 시점이 어긋나 전역 CSS 등이 `404`로 실패할 수 있다. 반드시 재기동을 함께 수행한다.
+
+```bash
+npm run build && pm2 restart asset
+```
+
+- **이중 실행 방지**: PM2(`asset`)와 `scripts/start.sh`가 동시에 포트 `4000`을 점유하면 `EADDRINUSE`로 PM2가 `errored` 상태가 된다. 상시 운영 환경에서는 **PM2 또는 `scripts/start.sh` 중 하나만** 사용한다.
+- **재기동 후 확인**: `pm2 status`에서 `asset`이 `online`인지 확인하고, 화면이 깨지면 브라우저에서 강력 새로고침(`Cmd + Shift + R`)으로 기존 캐시를 비운다.
+
 ## 레거시 self-care DB
 
 ```bash
