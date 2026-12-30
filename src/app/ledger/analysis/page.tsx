@@ -122,7 +122,7 @@ export default function LedgerAnalysisPage() {
             href={`/ledger/budgets${monthQuery}`}
             className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white"
           >
-            예산 관리
+            월 예산
           </Link>
           <button
             type="button"

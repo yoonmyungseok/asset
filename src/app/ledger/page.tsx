@@ -342,15 +342,17 @@ export default function LedgerPage() {
         <header className="mb-4 flex items-center justify-between pt-1">
           <h1 className="text-xl font-bold tracking-tight text-white">가계부</h1>
           <div className="flex items-center gap-3.5 text-gray-400">
-            {/* 분석 바로가기 아이콘 (스파클) */}
+            {/* 분석 바로가기 아이콘 (막대 차트) */}
             <Link
               href={`/ledger/analysis${monthQuery}`}
               className="transition-colors hover:text-white"
-              title="소비 분석"
-              aria-label="소비 분석"
+              title="가계부 분석"
+              aria-label="가계부 분석"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
               </svg>
             </Link>
             {/* 설정 바로가기 아이콘 */}
@@ -363,19 +365,6 @@ export default function LedgerPage() {
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-            </Link>
-            {/* 전체 메뉴 아이콘 */}
-            <Link
-              href={`/ledger/analysis${monthQuery}`}
-              className="transition-colors hover:text-white"
-              title="더보기"
-              aria-label="더보기"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="4" y1="12" x2="20" y2="12" />
-                <line x1="4" y1="6" x2="20" y2="6" />
-                <line x1="4" y1="18" x2="20" y2="18" />
               </svg>
             </Link>
           </div>
@@ -433,7 +422,7 @@ export default function LedgerPage() {
               href={`/ledger/analysis${monthQuery}`}
               className="shrink-0 rounded-lg bg-[#272b35] px-2.5 py-1 text-xs font-medium text-gray-300 transition-colors hover:bg-[#323742] hover:text-white"
             >
-              분석
+              가계부 분석
             </Link>
           </div>
 
