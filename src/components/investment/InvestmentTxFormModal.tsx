@@ -47,7 +47,7 @@ export default function InvestmentTxFormModal({
   const isEditing = Boolean(transaction);
   const [txType, setTxType] = useState('deposit');
   const [date, setDate] = useState(todayISO());
-  const [assetClass, setAssetClass] = useState<'stock' | 'deposit'>('stock');
+  const [assetClass, setAssetClass] = useState<'stock' | 'deposit' | 'bond_mixed'>('stock');
   const [holdingId, setHoldingId] = useState('');
   const [symbol, setSymbol] = useState('');
   const [name, setName] = useState('');
@@ -110,9 +110,10 @@ export default function InvestmentTxFormModal({
   }, [accountMode, isCrypto, isEditing, transaction]);
 
   const needsStock = isInvestmentMode && ['buy', 'sell'].includes(txType);
-  const needsStockBuy = txType === 'buy' && assetClass === 'stock';
-  const needsStockSell = txType === 'sell' && assetClass === 'stock';
-  const needsQtyPrice = needsStock && assetClass === 'stock';
+  const isMarketAsset = assetClass === 'stock' || assetClass === 'bond_mixed';
+  const needsStockBuy = txType === 'buy' && isMarketAsset;
+  const needsStockSell = txType === 'sell' && isMarketAsset;
+  const needsQtyPrice = needsStock && isMarketAsset;
   const needsDepositBuy = txType === 'buy' && assetClass === 'deposit';
   const needsDepositSell = txType === 'sell' && assetClass === 'deposit';
   const needsDepositHolding = needsDepositBuy || needsDepositSell;
@@ -177,7 +178,13 @@ export default function InvestmentTxFormModal({
       if (holding) {
         setName(holding.name);
         setSymbol(holding.symbol);
-        setAssetClass(holding.asset_class === 'deposit' ? 'deposit' : 'stock');
+        setAssetClass(
+          holding.asset_class === 'deposit'
+            ? 'deposit'
+            : holding.asset_class === 'bond_mixed'
+              ? 'bond_mixed'
+              : 'stock',
+        );
       }
     });
   }, [holdingId, holdings]);
@@ -238,7 +245,7 @@ export default function InvestmentTxFormModal({
           transaction_date: date,
           asset_class: needsStock ? (isCrypto ? 'crypto' : assetClass) : null,
           holding_id: holdingId ? Number(holdingId) : null,
-          symbol: needsStock && assetClass === 'stock' ? symbol : null,
+          symbol: needsStock && isMarketAsset ? symbol : null,
           name: needsStock || (needsInterestHolding && holdingId) ? name : null,
           quantity: resolvedQuantity,
           price: resolvedPrice,
@@ -313,7 +320,7 @@ export default function InvestmentTxFormModal({
           <select
             value={assetClass}
             onChange={(e) => {
-              setAssetClass(e.target.value as 'stock' | 'deposit');
+              setAssetClass(e.target.value as 'stock' | 'deposit' | 'bond_mixed');
               setHoldingId('');
               setSymbol('');
               setName('');
@@ -323,6 +330,7 @@ export default function InvestmentTxFormModal({
           >
             <option value="stock">주식/ETF</option>
             <option value="deposit">예금</option>
+            <option value="bond_mixed">채권혼합형(안전자산)</option>
           </select>
         </div>
       )}

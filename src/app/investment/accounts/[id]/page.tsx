@@ -277,7 +277,14 @@ export default function AccountDetailPage() {
   const openEditHoldingForm = (holding: Holding) => {
     setEditingHoldingId(holding.id);
     setHoldingForm({
-      asset_class: holding.asset_class === 'deposit' ? 'deposit' : holding.asset_class === 'crypto' ? 'crypto' : 'stock',
+      asset_class:
+        holding.asset_class === 'deposit'
+          ? 'deposit'
+          : holding.asset_class === 'crypto'
+            ? 'crypto'
+            : holding.asset_class === 'bond_mixed'
+              ? 'bond_mixed'
+              : 'stock',
       symbol: holding.symbol,
       name: holding.name,
       quantity: holding.asset_class === 'deposit'
