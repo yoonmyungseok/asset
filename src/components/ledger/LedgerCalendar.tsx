@@ -73,12 +73,12 @@ export default function LedgerCalendar({
     return (
       <div className="w-full">
         {/* 이번 달 무지출 배너 카드 */}
-        <div className="mb-4 flex items-center justify-between rounded-2xl border border-[#262932] bg-[#1c1e24] px-4 py-3 shadow-sm">
+        <div className="mb-4 flex items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[#f43f5e]" />
-            <span className="text-[13px] font-medium text-gray-200">이번 달 무지출</span>
+            <span className="text-[13px] font-medium text-gray-700">이번 달 무지출</span>
           </div>
-          <div className="flex items-center gap-1 text-[13px] font-semibold text-gray-300">
+          <div className="flex items-center gap-1 text-[13px] font-semibold text-gray-600">
             <span>총 {noSpendDaysCount}일</span>
             <span className="text-xs text-gray-500">›</span>
           </div>
@@ -87,7 +87,7 @@ export default function LedgerCalendar({
         {/* 요일 헤더 */}
         <div className="mb-2 grid grid-cols-7 text-center">
           {WEEKDAYS.map((label) => (
-            <div key={label} className="py-1 text-[13px] font-medium text-[#717786]">
+            <div key={label} className="py-1 text-[13px] font-medium text-gray-500">
               {label}
             </div>
           ))}
@@ -115,10 +115,10 @@ export default function LedgerCalendar({
                   {hasWeekTotals && (
                     <>
                       {weekIncome > 0 && (
-                        <span className="text-[#00d282]">+{formatMoney(weekIncome)}</span>
+                        <span className="text-green-600">+{formatMoney(weekIncome)}</span>
                       )}
                       {weekExpense > 0 && (
-                        <span className="text-white">-{formatMoney(weekExpense)}</span>
+                        <span className="text-gray-900">-{formatMoney(weekExpense)}</span>
                       )}
                     </>
                   )}
@@ -147,8 +147,8 @@ export default function LedgerCalendar({
                         onClick={() => onSelectDate(date)}
                         className={`flex min-h-[58px] flex-col items-center rounded-xl pt-0.5 pb-1 transition-all ${
                           isSelected
-                            ? 'bg-[#1e232d] shadow-[inset_0_0_0_1.5px_#10b981]'
-                            : 'hover:bg-[#181a20]'
+                            ? 'bg-emerald-50 shadow-[inset_0_0_0_1.5px_#10b981]'
+                            : 'hover:bg-gray-100'
                         }`}
                       >
                         {/* 무지출 핑크 점 */}
@@ -160,10 +160,10 @@ export default function LedgerCalendar({
                         <span
                           className={`text-[13px] leading-tight ${
                             isToday
-                              ? 'font-bold text-[#00d282]'
+                              ? 'font-bold text-green-600'
                               : hasActivity
-                                ? 'font-medium text-white'
-                                : 'font-normal text-[#4a505e]'
+                                ? 'font-medium text-gray-900'
+                                : 'font-normal text-gray-400'
                           }`}
                         >
                           {day}
@@ -172,12 +172,12 @@ export default function LedgerCalendar({
                         {/* 지출 / 수입 금액 */}
                         <div className="mt-0.5 flex flex-col items-center">
                           {expense > 0 && (
-                            <span className="text-[10px] leading-tight text-gray-200">
+                            <span className="text-[10px] leading-tight text-gray-700">
                               -{formatMoney(expense)}
                             </span>
                           )}
                           {income > 0 && (
-                            <span className="text-[10px] leading-tight text-[#00d282]">
+                            <span className="text-[10px] leading-tight text-green-600">
                               +{formatMoney(income)}
                             </span>
                           )}
@@ -189,7 +189,7 @@ export default function LedgerCalendar({
 
                 {/* 주간 구분선 */}
                 {wIdx < weeks.length - 1 && (
-                  <div className="my-2 border-b border-[#1b1e25]" />
+                  <div className="my-2 border-b border-gray-200" />
                 )}
               </div>
             );

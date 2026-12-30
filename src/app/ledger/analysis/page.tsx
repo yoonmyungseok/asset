@@ -69,7 +69,7 @@ export default function LedgerAnalysisPage() {
 
   if (loading && !summary) {
     return (
-      <div className="flex min-h-[60vh] w-full items-center justify-center bg-[#121316] text-sm text-gray-400">
+      <div className="flex min-h-[60vh] w-full items-center justify-center bg-gray-50 text-sm text-gray-500">
         <div className="flex items-center gap-2">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
           <span>분석 데이터를 불러오는 중...</span>
@@ -93,34 +93,34 @@ export default function LedgerAnalysisPage() {
   const unappliedExcess = Math.max(0, reimbursementOffset - totalExpenseAmount);
 
   return (
-    <div className="w-full min-h-screen bg-[#121316] p-4 pb-[calc(7.2rem+max(12px,env(safe-area-inset-bottom,0px)))] lg:p-6 lg:pb-6 font-sans text-gray-200 overflow-x-hidden">
+    <div className="w-full font-sans text-gray-900 overflow-x-hidden">
       {/* 상단 헤더: 다른 페이지의 PageHeader(mb-6, text-xl lg:text-2xl)와 동일한 규격 */}
       <header className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold tracking-tight text-white lg:text-2xl">가계부 분석</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 lg:text-2xl">가계부 분석</h1>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white disabled:opacity-50"
+            className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
           >
             <span>{refreshing ? '갱신 중...' : '새로고침 ↻'}</span>
           </button>
           <Link
             href={`/ledger${monthQuery}`}
-            className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white"
+            className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
           >
             <span>←</span> 거래목록
           </Link>
           <Link
             href="/ledger/tax-card"
-            className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white"
+            className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
           >
             연말정산 카드 트래커
           </Link>
           <Link
             href={`/ledger/budgets${monthQuery}`}
-            className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white"
+            className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
           >
             월 예산
           </Link>
@@ -128,7 +128,7 @@ export default function LedgerAnalysisPage() {
             type="button"
             onClick={handleNarrate}
             disabled={narrating}
-            className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white disabled:opacity-50"
+            className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
           >
             <span>{narrating ? '문장 변환 중...' : '문장으로 보기'}</span>
           </button>
@@ -142,22 +142,22 @@ export default function LedgerAnalysisPage() {
 
       {/* 로컬 LLM 서술 결과 (M3-6) */}
       {narrationError && (
-        <p role="alert" className="mb-4 rounded-xl border border-red-900/50 bg-red-950/40 px-4 py-3 text-sm text-red-300">
+        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {narrationError}
         </p>
       )}
       {narration && (
         <section
           aria-label="이달의 가계부 한 문단 요약"
-          className="mb-4 rounded-2xl border border-[#262932] bg-[#1c1e24] p-5 shadow-sm"
+          className="mb-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
         >
           <div className="mb-1 flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-bold text-white">이달의 가계부 요약</h2>
-            <span className="rounded-md border border-[#333845] bg-[#232630] px-2 py-0.5 text-[11px] font-semibold text-gray-300">
+            <h2 className="text-base font-bold text-gray-900">이달의 가계부 요약</h2>
+            <span className="rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
               {narration.source === 'llm' ? '로컬 LLM 서술' : '규칙 기반 요약'}
             </span>
           </div>
-          <p className="text-sm leading-relaxed text-gray-200">{narration.text}</p>
+          <p className="text-sm leading-relaxed text-gray-700">{narration.text}</p>
           <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
             ※ 규칙 결과를 문장으로만 푼 것으로 투자자문·매매 권유가 아닙니다. 데이터는 이 기기의 로컬 모델(또는 내장 규칙)으로만 처리됩니다.
           </p>
@@ -174,55 +174,55 @@ export default function LedgerAnalysisPage() {
       {showNetExpense && (
         <section
           aria-label="정산 차감 후 실소비"
-          className="mb-4 rounded-2xl border border-emerald-800/40 bg-[#1c1e24] p-5 shadow-sm"
+          className="mb-4 rounded-2xl border border-emerald-300 bg-white p-5 shadow-sm"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-white">정산 차감 후 실소비</h2>
-                <span className="rounded-md border border-emerald-800/50 bg-emerald-950/50 px-2 py-0.5 text-[11px] font-semibold text-[#00d282]">
+                <h2 className="text-base font-bold text-gray-900">정산 차감 후 실소비</h2>
+                <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-green-600">
                   보조 지표
                 </span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-gray-400">
+              <p className="mt-1 text-xs leading-relaxed text-gray-500">
                 연말정산 카드 공제는 결제 총액 기준이며, 정산 입금은 실소비 분석에서만 차감됩니다.
               </p>
             </div>
             <div className="shrink-0 sm:text-right">
-              <span className="mb-0.5 block text-xs text-gray-400">실소비</span>
-              <span className="whitespace-nowrap text-xl font-bold tracking-tight tabular-nums text-[#00d282] sm:text-2xl">
+              <span className="mb-0.5 block text-xs text-gray-500">실소비</span>
+              <span className="whitespace-nowrap text-xl font-bold tracking-tight tabular-nums text-green-600 sm:text-2xl">
                 {formatMoney(summary.net_expense)}
               </span>
             </div>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3">
-              <span className="mb-1 block text-xs text-gray-400">결제 총액</span>
-              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-white">
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+              <span className="mb-1 block text-xs text-gray-500">결제 총액</span>
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-gray-900">
                 {formatMoney(summary.total_expense)}
               </span>
             </div>
-            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3">
-              <span className="mb-1 block text-xs text-gray-400">
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+              <span className="mb-1 block text-xs text-gray-500">
                 반환입금{reimbursementOutAmount > 0 ? ' (반환예정 상계)' : ''}
               </span>
-              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-gray-200">
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-gray-700">
                 {formatMoney(summary.reimbursement_in_total)}
               </span>
               {reimbursementOutAmount > 0 && (
-                <span className="mt-0.5 block text-[11px] tabular-nums text-gray-400">
+                <span className="mt-0.5 block text-[11px] tabular-nums text-gray-500">
                   반환예정 {formatMoney(summary.reimbursement_out_total)} 상계
                 </span>
               )}
             </div>
-            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3">
-              <span className="mb-1 block text-xs text-gray-400">실소비 차감액</span>
-              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-[#00d282]">
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+              <span className="mb-1 block text-xs text-gray-500">실소비 차감액</span>
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-green-600">
                 {reimbursementOffset > 0 ? `-${formatMoney(reimbursementOffset)}` : formatMoney(0)}
               </span>
               {unappliedExcess > 0 && (
-                <span className="mt-0.5 block text-[11px] tabular-nums text-gray-400">
+                <span className="mt-0.5 block text-[11px] tabular-nums text-gray-500">
                   결제 총액 초과분 {formatMoney(unappliedExcess)} 하한 0원 적용
                 </span>
               )}
@@ -243,15 +243,15 @@ export default function LedgerAnalysisPage() {
 
       {/* 전월 대비 지출 변화 카드 */}
       {summary.comparison && (
-        <div className="mb-4 rounded-2xl border border-[#262932] bg-[#1c1e24] p-5 shadow-sm">
+        <div className="mb-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-white">전월 대비</h2>
+            <h2 className="text-base font-bold text-gray-900">전월 대비</h2>
             {summary.comparison.expense_change_rate && (
               <span
                 className={`rounded-lg px-2.5 py-1 text-xs font-bold border ${
                   Number(summary.comparison.expense_change_rate) > 0
-                    ? 'bg-red-950/40 text-red-400 border-red-800/40'
-                    : 'bg-emerald-950/40 text-[#00d282] border-emerald-800/40'
+                    ? 'bg-red-50 text-red-600 border-red-300'
+                    : 'bg-emerald-50 text-green-600 border-emerald-300'
                 }`}
               >
                 {Number(summary.comparison.expense_change_rate) > 0 ? '+' : ''}
@@ -261,21 +261,21 @@ export default function LedgerAnalysisPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3.5">
-              <span className="mb-1 block text-xs text-gray-400">이번 달 지출</span>
-              <span className="text-lg font-bold text-white">{formatMoney(summary.total_expense)}</span>
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5">
+              <span className="mb-1 block text-xs text-gray-500">이번 달 지출</span>
+              <span className="text-lg font-bold text-gray-900">{formatMoney(summary.total_expense)}</span>
             </div>
-            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3.5">
-              <span className="mb-1 block text-xs text-gray-400">전월 지출</span>
-              <span className="text-lg font-bold text-gray-300">
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5">
+              <span className="mb-1 block text-xs text-gray-500">전월 지출</span>
+              <span className="text-lg font-bold text-gray-600">
                 {formatMoney(summary.comparison.prev_month_expense)}
               </span>
             </div>
-            <div className="rounded-xl border border-[#262932]/70 bg-[#15171c] p-3.5">
-              <span className="mb-1 block text-xs text-gray-400">전월 대비 변화</span>
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5">
+              <span className="mb-1 block text-xs text-gray-500">전월 대비 변화</span>
               <span
                 className={`text-lg font-bold ${
-                  Number(summary.comparison.expense_change_rate) > 0 ? 'text-red-400' : 'text-[#00d282]'
+                  Number(summary.comparison.expense_change_rate) > 0 ? 'text-red-600' : 'text-green-600'
                 }`}
               >
                 {Number(summary.comparison.expense_change_rate) > 0 ? '+' : ''}
@@ -288,11 +288,11 @@ export default function LedgerAnalysisPage() {
 
       {/* 카드별 사용 카드 */}
       {sortedCards.length > 0 && (
-        <div className="mb-4 rounded-2xl border border-[#262932] bg-[#1c1e24] p-5 shadow-sm">
+        <div className="mb-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="mb-4">
-            <h2 className="text-base font-bold text-white">카드별 사용</h2>
-            <p className="mt-1 text-xs sm:text-[13px] text-gray-400">
-              이번 달 카드 결제 합계 <strong className="font-semibold text-white">{formatMoney(totalCardExpense)}</strong>
+            <h2 className="text-base font-bold text-gray-900">카드별 사용</h2>
+            <p className="mt-1 text-xs sm:text-[13px] text-gray-500">
+              이번 달 카드 결제 합계 <strong className="font-semibold text-gray-900">{formatMoney(totalCardExpense)}</strong>
               {' '}(전체 지출의 {summary.total_expense !== '0'
                 ? ((totalCardExpense / Number(summary.total_expense)) * 100).toFixed(1)
                 : '0'}%)
@@ -301,23 +301,23 @@ export default function LedgerAnalysisPage() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#262932] text-xs font-semibold text-gray-400">
+                <tr className="border-b border-gray-200 text-xs font-semibold text-gray-500">
                   <th className="pb-3 font-medium">카드</th>
                   <th className="pb-3 font-medium">유형</th>
                   <th className="pb-3 font-medium text-right">사용액</th>
                   <th className="pb-3 font-medium text-right">비중</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#262932]/50">
+              <tbody className="divide-y divide-gray-200">
                 {sortedCards.map((c) => (
-                  <tr key={c.card_id} className="transition-colors hover:bg-[#20222a]">
-                    <td className="py-3 font-medium text-gray-200">
+                  <tr key={c.card_id} className="transition-colors hover:bg-gray-50">
+                    <td className="py-3 font-medium text-gray-700">
                       {c.card_name}
                       {c.last_four ? <span className="font-normal text-gray-500"> · {c.last_four}</span> : null}
                     </td>
-                    <td className="py-3 text-xs text-gray-400">{CARD_TYPES[c.card_type] ?? c.card_type}</td>
-                    <td className="py-3 text-right font-bold text-white">{formatMoney(c.amount)}</td>
-                    <td className="py-3 text-right text-xs font-medium text-gray-400">{c.ratio}%</td>
+                    <td className="py-3 text-xs text-gray-500">{CARD_TYPES[c.card_type] ?? c.card_type}</td>
+                    <td className="py-3 text-right font-bold text-gray-900">{formatMoney(c.amount)}</td>
+                    <td className="py-3 text-right text-xs font-medium text-gray-500">{c.ratio}%</td>
                   </tr>
                 ))}
               </tbody>

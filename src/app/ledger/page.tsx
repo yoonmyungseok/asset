@@ -15,12 +15,12 @@ function renderTransactionTagBadges(tags: string[]) {
   return tags.map((tag) => {
     const badgeClass =
       tag === '전통시장'
-        ? 'border-amber-500/35 bg-amber-500/15 text-amber-300'
+        ? 'border-amber-300 bg-amber-50 text-amber-700'
         : tag === '도서공연'
-          ? 'border-violet-500/35 bg-violet-500/15 text-violet-300'
+          ? 'border-violet-300 bg-violet-50 text-violet-700'
           : tag === '현금영수증'
-            ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
-            : 'border-[#323644] bg-[#252832] text-gray-300';
+            ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+            : 'border-gray-200 bg-gray-100 text-gray-600';
     return (
       <span
         key={tag}
@@ -39,7 +39,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
   const text = `${tx.category.name} ${tx.category.parent_name || ''} ${tx.merchant || ''} ${tx.memo || ''}`.toLowerCase();
 
   if (tx.type === 'transfer') {
-    return { icon: '↔️', bg: 'bg-[#252832]' };
+    return { icon: '↔️', bg: 'bg-gray-100' };
   }
   if (
     text.includes('이자') ||
@@ -50,7 +50,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('금융') ||
     text.includes('은행')
   ) {
-    return { icon: '🏦', bg: 'bg-[#202936]' };
+    return { icon: '🏦', bg: 'bg-blue-100' };
   }
   if (
     text.includes('용돈') ||
@@ -62,7 +62,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('케이뱅크') ||
     text.includes('토스')
   ) {
-    return { icon: '📱', bg: 'bg-[#1b2c27]' };
+    return { icon: '📱', bg: 'bg-emerald-100' };
   }
   if (
     text.includes('식비') ||
@@ -77,7 +77,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('피자') ||
     text.includes('식당')
   ) {
-    return { icon: '🍔', bg: 'bg-[#33261f]' };
+    return { icon: '🍔', bg: 'bg-orange-100' };
   }
   if (
     text.includes('카페') ||
@@ -87,7 +87,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('디저트') ||
     text.includes('음료')
   ) {
-    return { icon: '☕', bg: 'bg-[#312822]' };
+    return { icon: '☕', bg: 'bg-amber-100' };
   }
   if (
     text.includes('교통') ||
@@ -98,7 +98,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('기차') ||
     text.includes('ktx')
   ) {
-    return { icon: '🚌', bg: 'bg-[#202834]' };
+    return { icon: '🚌', bg: 'bg-sky-100' };
   }
   if (
     text.includes('쇼핑') ||
@@ -110,7 +110,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('컬리') ||
     text.includes('올리브영')
   ) {
-    return { icon: '🛍️', bg: 'bg-[#2f212d]' };
+    return { icon: '🛍️', bg: 'bg-pink-100' };
   }
   if (
     text.includes('급여') ||
@@ -119,7 +119,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('수당') ||
     text.includes('알바')
   ) {
-    return { icon: '💰', bg: 'bg-[#1b2c20]' };
+    return { icon: '💰', bg: 'bg-green-100' };
   }
   if (
     text.includes('주거') ||
@@ -131,7 +131,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('수도') ||
     text.includes('통신')
   ) {
-    return { icon: '🏠', bg: 'bg-[#252631]' };
+    return { icon: '🏠', bg: 'bg-slate-200' };
   }
   if (
     text.includes('의료') ||
@@ -140,7 +140,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('치과') ||
     text.includes('건강')
   ) {
-    return { icon: '💊', bg: 'bg-[#2f2023]' };
+    return { icon: '💊', bg: 'bg-red-100' };
   }
   if (
     text.includes('여가') ||
@@ -151,7 +151,7 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('취미') ||
     text.includes('여행')
   ) {
-    return { icon: '🎬', bg: 'bg-[#282233]' };
+    return { icon: '🎬', bg: 'bg-violet-100' };
   }
   if (
     text.includes('교육') ||
@@ -161,12 +161,12 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
     text.includes('강의') ||
     text.includes('학원')
   ) {
-    return { icon: '📚', bg: 'bg-[#1e2731]' };
+    return { icon: '📚', bg: 'bg-cyan-100' };
   }
   if (tx.type === 'income' || tx.type === 'reimbursement_in') {
-    return { icon: '🪙', bg: 'bg-[#1b2c22]' };
+    return { icon: '🪙', bg: 'bg-green-100' };
   }
-  return { icon: '💳', bg: 'bg-[#22242b]' };
+  return { icon: '💳', bg: 'bg-gray-100' };
 }
 
 function formatGroupDateHeader(dateStr: string): string {
@@ -336,16 +336,16 @@ export default function LedgerPage() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#121316] px-4 pt-[max(12px,env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] font-sans text-gray-200 select-none overflow-x-hidden lg:p-6 lg:pb-12">
+    <div className="w-full font-sans text-gray-900 select-none overflow-x-hidden">
       <div className="mx-auto w-full max-w-md lg:max-w-none">
         {/* 상단 헤더: 타이틀 & 우측 아이콘 버튼들 */}
         <header className="mb-4 flex items-center justify-between pt-1">
-          <h1 className="text-xl font-bold tracking-tight text-white">가계부</h1>
-          <div className="flex items-center gap-3.5 text-gray-400">
+          <h1 className="text-xl font-bold tracking-tight text-gray-900">가계부</h1>
+          <div className="flex items-center gap-3.5 text-gray-500">
             {/* 분석 바로가기 아이콘 (막대 차트) */}
             <Link
               href={`/ledger/analysis${monthQuery}`}
-              className="transition-colors hover:text-white"
+              className="transition-colors hover:text-gray-900"
               title="가계부 분석"
               aria-label="가계부 분석"
             >
@@ -358,7 +358,7 @@ export default function LedgerPage() {
             {/* 설정 바로가기 아이콘 */}
             <Link
               href="/settings"
-              className="transition-colors hover:text-white"
+              className="transition-colors hover:text-gray-900"
               title="설정"
               aria-label="설정"
             >
@@ -376,16 +376,16 @@ export default function LedgerPage() {
             <button
               type="button"
               onClick={goPrev}
-              className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#1c1e24] text-base text-gray-300 transition-colors hover:bg-[#252832] hover:text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-gray-200 bg-white text-base text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
               aria-label="이전 달"
             >
               ‹
             </button>
-            <span className="px-1 text-xl font-bold tracking-tight text-white whitespace-nowrap">{month}월</span>
+            <span className="px-1 text-xl font-bold tracking-tight text-gray-900 whitespace-nowrap">{month}월</span>
             <button
               type="button"
               onClick={goNext}
-              className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#1c1e24] text-base text-gray-300 transition-colors hover:bg-[#252832] hover:text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-gray-200 bg-white text-base text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
               aria-label="다음 달"
             >
               ›
@@ -394,14 +394,14 @@ export default function LedgerPage() {
 
           <div className="flex flex-col gap-1 shrink-0 text-right">
             <div className="flex items-baseline justify-between gap-3.5">
-              <span className="text-[13px] font-medium text-[#8e95a3] whitespace-nowrap">지출</span>
-              <span className="text-[19px] font-bold leading-tight tracking-tight text-white whitespace-nowrap">
+              <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">지출</span>
+              <span className="text-[19px] font-bold leading-tight tracking-tight text-gray-900 whitespace-nowrap">
                 {formatMoney(summary.expense)}
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-3.5">
-              <span className="text-[13px] font-medium text-[#8e95a3] whitespace-nowrap">수입</span>
-              <span className="text-[16px] font-bold leading-tight tracking-tight text-[#00d282] whitespace-nowrap">
+              <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">수입</span>
+              <span className="text-[16px] font-bold leading-tight tracking-tight text-green-600 whitespace-nowrap">
                 {formatMoney(summary.income)}
               </span>
             </div>
@@ -409,18 +409,18 @@ export default function LedgerPage() {
         </div>
 
         {/* 스마트 인사이트 카드 */}
-        <div className="mb-5 rounded-2xl border border-[#262932] bg-[#1c1e24] p-4 shadow-sm">
+        <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           {/* 전월 대비 분석 row */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="shrink-0 text-xl" role="img" aria-label="insight">
                 🐱
               </span>
-              <span className="truncate text-[13px] font-medium text-gray-200">{comparisonText}</span>
+              <span className="truncate text-[13px] font-medium text-gray-700">{comparisonText}</span>
             </div>
             <Link
               href={`/ledger/analysis${monthQuery}`}
-              className="shrink-0 rounded-lg bg-[#272b35] px-2.5 py-1 text-xs font-medium text-gray-300 transition-colors hover:bg-[#323742] hover:text-white"
+              className="shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
             >
               가계부 분석
             </Link>
@@ -432,11 +432,11 @@ export default function LedgerPage() {
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {/* 세그먼트 버튼 (목록 / 달력) */}
-            <div className="flex items-center rounded-xl border border-[#272a33] bg-[#1a1c22] p-1">
+            <div className="flex items-center rounded-xl border border-gray-200 bg-gray-100 p-1">
               <button
                 type="button"
                 className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                  view === 'list' ? 'bg-[#2c303c] text-white shadow-sm' : 'text-[#7e8494] hover:text-gray-300'
+                  view === 'list' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
                 }`}
                 onClick={() => setView('list')}
               >
@@ -453,7 +453,7 @@ export default function LedgerPage() {
               <button
                 type="button"
                 className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                  view === 'calendar' ? 'bg-[#2c303c] text-white shadow-sm' : 'text-[#7e8494] hover:text-gray-300'
+                  view === 'calendar' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
                 }`}
                 onClick={() => setView('calendar')}
               >
@@ -472,7 +472,7 @@ export default function LedgerPage() {
               <select
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value as FilterType)}
-                className="cursor-pointer appearance-none rounded-xl border border-[#272a33] bg-[#1a1c22] px-3 py-1.5 pr-6 text-base sm:text-xs font-semibold text-gray-200 transition-colors focus:border-gray-500 focus:outline-none min-h-[36px]"
+                className="cursor-pointer appearance-none rounded-xl border border-gray-200 bg-white px-3 py-1.5 pr-6 text-base sm:text-xs font-semibold text-gray-700 transition-colors focus:border-blue-500 focus:outline-none min-h-[36px]"
               >
                 <option value="all">필터 ∨</option>
                 <option value="expense">지출만</option>
@@ -490,8 +490,8 @@ export default function LedgerPage() {
               onClick={() => setShowSearch(!showSearch)}
               className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all active:scale-90 touch-manipulation ${
                 showSearch
-                  ? 'border-gray-500 bg-[#2b2e38] text-white'
-                  : 'border-[#272a33] bg-[#1a1c22] text-gray-400 hover:text-white'
+                  ? 'border-gray-900 bg-gray-900 text-white'
+                  : 'border-gray-200 bg-white text-gray-500 hover:text-gray-900'
               }`}
               aria-label="검색"
             >
@@ -518,7 +518,7 @@ export default function LedgerPage() {
 
         {/* 펼침 검색 바 */}
         {showSearch && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3 py-2">
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400">
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -528,14 +528,14 @@ export default function LedgerPage() {
               placeholder="내역, 가맹점, 메모 검색..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-transparent text-base sm:text-xs text-white placeholder-gray-500 focus:outline-none"
+              className="w-full bg-transparent text-base sm:text-xs text-gray-900 placeholder-gray-400 focus:outline-none"
               autoFocus
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="text-xs text-gray-500 hover:text-white"
+                className="text-xs text-gray-500 hover:text-gray-900"
               >
                 ✕
               </button>
@@ -558,16 +558,16 @@ export default function LedgerPage() {
             />
 
             {selectedDate && (
-              <div className="rounded-2xl border border-[#262932] bg-[#1c1e24] p-4">
+              <div className="rounded-2xl border border-gray-200 bg-white p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-gray-300">
+                    <h3 className="text-sm font-bold text-gray-700">
                       {formatGroupDateHeader(selectedDate)}
                     </h3>
                     <button
                       type="button"
                       onClick={() => openCreateForm(selectedDate)}
-                      className="rounded-lg bg-[#252834] border border-[#323644] px-2 py-0.5 text-[11px] font-semibold text-blue-400 hover:text-blue-300 hover:bg-[#2b3040] active:scale-95 touch-manipulation transition-all"
+                      className="rounded-lg bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-100 active:scale-95 touch-manipulation transition-all"
                     >
                       + 추가
                     </button>
@@ -582,10 +582,10 @@ export default function LedgerPage() {
                     return (
                       <div className="flex items-center gap-2.5 text-xs sm:text-[13px] font-semibold">
                         {selIncome > 0 && (
-                          <span className="text-[#00d282]">수입 {formatMoney(selIncome)}</span>
+                          <span className="text-green-600">수입 {formatMoney(selIncome)}</span>
                         )}
                         {selExpense > 0 && (
-                          <span className="text-gray-300">지출 {formatMoney(selExpense)}</span>
+                          <span className="text-gray-700">지출 {formatMoney(selExpense)}</span>
                         )}
                         {selIncome === 0 && selExpense === 0 && (
                           <span className="text-gray-500">
@@ -616,7 +616,7 @@ export default function LedgerPage() {
                         <div
                           key={tx.id}
                           onClick={() => openEditForm(tx)}
-                          className="flex cursor-pointer items-center justify-between rounded-xl px-2 py-2.5 transition-colors hover:bg-[#232630] active:bg-[#282c38]"
+                          className="flex cursor-pointer items-center justify-between rounded-xl px-2 py-2.5 transition-colors hover:bg-gray-50 active:bg-gray-100"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <div
@@ -625,10 +625,10 @@ export default function LedgerPage() {
                               {visual.icon}
                             </div>
                             <div className="min-w-0">
-                              <div className="truncate text-[15px] font-medium tracking-tight text-white">
+                              <div className="truncate text-[15px] font-medium tracking-tight text-gray-900">
                                 {primaryLabel}
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
                                 <span className="truncate">{secondaryLabel}</span>
                                 {renderTransactionTagBadges(tx.tags)}
                               </div>
@@ -639,10 +639,10 @@ export default function LedgerPage() {
                             <div
                               className={`text-[15px] font-bold tracking-tight ${
                                 isIncome
-                                  ? 'text-[#00d282]'
+                                  ? 'text-green-600'
                                   : isTransfer || tx.type === 'card_bill_payment'
-                                    ? 'text-gray-300'
-                                    : 'text-white'
+                                    ? 'text-gray-600'
+                                    : 'text-gray-900'
                               }`}
                             >
                               {isIncome ? `+${formatMoney(tx.amount)}` : isTransfer ? `↔${formatMoney(tx.amount)}` : `-${formatMoney(tx.amount)}`}
@@ -661,10 +661,10 @@ export default function LedgerPage() {
             )}
           </div>
         ) : filteredTransactions.length === 0 ? (
-          <div className="my-10 rounded-2xl border border-[#262932] bg-[#1c1e24] p-8 text-center">
+          <div className="my-10 rounded-2xl border border-gray-200 bg-white p-8 text-center">
             <div className="mb-2 text-3xl">📝</div>
-            <div className="text-base font-semibold text-white">거래 내역이 없습니다</div>
-            <p className="mt-1 text-xs text-gray-400">첫 수입/지출을 기록해보세요.</p>
+            <div className="text-base font-semibold text-gray-900">거래 내역이 없습니다</div>
+            <p className="mt-1 text-xs text-gray-500">첫 수입/지출을 기록해보세요.</p>
             <button
               type="button"
               onClick={() => openCreateForm()}
@@ -692,15 +692,15 @@ export default function LedgerPage() {
                 <div key={date}>
                   {/* 날짜 헤더 & 일별 수입/지출 */}
                   <div className="flex items-center justify-between pb-1.5 pt-1">
-                    <span className="text-[13px] font-semibold text-gray-400">
+                    <span className="text-[13px] font-semibold text-gray-500">
                       {formatGroupDateHeader(date)}
                     </span>
                     <div className="flex items-center gap-2.5 text-xs sm:text-[13px] font-semibold">
                       {dayIncome > 0 && (
-                        <span className="text-[#00d282]">수입 {formatMoney(dayIncome)}</span>
+                        <span className="text-green-600">수입 {formatMoney(dayIncome)}</span>
                       )}
                       {dayExpense > 0 && (
-                        <span className="text-gray-300">지출 {formatMoney(dayExpense)}</span>
+                        <span className="text-gray-700">지출 {formatMoney(dayExpense)}</span>
                       )}
                       {dayIncome === 0 && dayExpense === 0 && (
                         <span className="text-gray-500">
@@ -729,7 +729,7 @@ export default function LedgerPage() {
                         <div
                           key={tx.id}
                           onClick={() => openEditForm(tx)}
-                          className="flex cursor-pointer items-center justify-between rounded-xl px-1.5 py-2.5 transition-colors hover:bg-[#181a21] active:bg-[#20232d]"
+                          className="flex cursor-pointer items-center justify-between rounded-xl px-1.5 py-2.5 transition-colors hover:bg-gray-50 active:bg-gray-100"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <div
@@ -738,10 +738,10 @@ export default function LedgerPage() {
                               {visual.icon}
                             </div>
                             <div className="min-w-0">
-                              <div className="truncate text-[15px] font-medium tracking-tight text-white">
+                              <div className="truncate text-[15px] font-medium tracking-tight text-gray-900">
                                 {primaryLabel}
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
                                 <span className="truncate">{secondaryLabel}</span>
                                 {renderTransactionTagBadges(tx.tags)}
                               </div>
@@ -752,10 +752,10 @@ export default function LedgerPage() {
                             <div
                               className={`text-[15px] font-bold tracking-tight ${
                                 isIncome
-                                  ? 'text-[#00d282]'
+                                  ? 'text-green-600'
                                   : isTransfer || tx.type === 'card_bill_payment'
-                                    ? 'text-gray-300'
-                                    : 'text-white'
+                                    ? 'text-gray-600'
+                                    : 'text-gray-900'
                               }`}
                             >
                               {isIncome ? `+${formatMoney(tx.amount)}` : isTransfer ? `↔${formatMoney(tx.amount)}` : `-${formatMoney(tx.amount)}`}

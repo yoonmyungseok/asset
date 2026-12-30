@@ -106,9 +106,9 @@ export default function TaxCardPage() {
     : 1;
 
   return (
-    <div className="w-full min-h-screen bg-[#121316] p-4 pb-[calc(7.2rem+max(12px,env(safe-area-inset-bottom,0px)))] lg:p-6 lg:pb-6 font-sans text-gray-200 overflow-x-hidden">
+    <div className="w-full font-sans text-gray-900 overflow-x-hidden">
       <header className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold tracking-tight text-white lg:text-2xl">
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 lg:text-2xl">
           연말정산 카드 트래커
         </h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -121,13 +121,13 @@ export default function TaxCardPage() {
               setLoading(true);
               setYear(Number.parseInt(e.target.value, 10) || DEFAULT_YEAR);
             }}
-            className="w-24 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3 py-2 text-sm text-gray-200 outline-none focus:border-blue-500"
+            className="w-24 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 outline-none focus:border-blue-500"
             aria-label="귀속 연도"
           />
-          <span className="text-sm text-gray-400">귀속연도</span>
+          <span className="text-sm text-gray-500">귀속연도</span>
           <Link
             href="/ledger/analysis"
-            className="flex items-center gap-1 rounded-xl border border-[#272a33] bg-[#1a1c22] px-3.5 py-2 text-sm font-semibold text-gray-300 transition-colors hover:bg-[#252834] hover:text-white"
+            className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
           >
             가계부 분석
           </Link>
@@ -135,15 +135,15 @@ export default function TaxCardPage() {
       </header>
 
       {loading && !data && !error ? (
-        <div className="flex min-h-[40vh] items-center justify-center text-sm text-gray-400">
+        <div className="flex min-h-[40vh] items-center justify-center text-sm text-gray-500">
           집계 데이터를 불러오는 중...
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-red-900 bg-red-950/40 p-6 text-sm text-red-300">
+        <div className="rounded-2xl border border-red-900 bg-red-50 p-6 text-sm text-red-700">
           <p className="font-semibold">데이터를 불러오지 못했습니다.</p>
-          <p className="mt-1 text-red-400">{error}</p>
+          <p className="mt-1 text-red-600">{error}</p>
           {error.includes('기준표') && (
-            <p className="mt-2 text-gray-400">
+            <p className="mt-2 text-gray-500">
               터미널에서 <code className="rounded bg-black/40 px-1.5 py-0.5">npm run db:seed</code>를
               실행해 2027년 기준표를 먼저 넣어주세요.
             </p>
@@ -152,9 +152,9 @@ export default function TaxCardPage() {
       ) : (
         data && (
           <div className="space-y-4">
-            <section className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-5">
+            <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <label className="flex-1 text-sm text-gray-400">
+                <label className="flex-1 text-sm text-gray-500">
                   총급여 (원)
                   <input
                     type="text"
@@ -162,10 +162,10 @@ export default function TaxCardPage() {
                     value={salaryInput}
                     onChange={(e) => setSalaryInput(e.target.value)}
                     placeholder="예: 50000000"
-                    className="mt-1 block w-full rounded-xl border border-[#272a33] bg-[#121316] px-3.5 py-2 text-base text-white outline-none focus:border-blue-500"
+                    className="mt-1 block w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-base text-gray-900 outline-none focus:border-blue-500"
                   />
                 </label>
-                <label className="w-full text-sm text-gray-400 sm:w-36">
+                <label className="w-full text-sm text-gray-500 sm:w-36">
                   공제 대상 자녀 수
                   <input
                     type="number"
@@ -175,7 +175,7 @@ export default function TaxCardPage() {
                     value={childCountInput}
                     onChange={(e) => setChildCountInput(e.target.value)}
                     aria-label="공제 대상 자녀 수"
-                    className="mt-1 block w-full rounded-xl border border-[#272a33] bg-[#121316] px-3.5 py-2 text-base text-white outline-none focus:border-blue-500"
+                    className="mt-1 block w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-base text-gray-900 outline-none focus:border-blue-500"
                   />
                 </label>
                 <button
@@ -192,12 +192,12 @@ export default function TaxCardPage() {
               </p>
             </section>
 
-            <section className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-5">
+            <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="flex items-baseline justify-between">
-                <h2 className="text-sm font-semibold text-gray-300">25% 시작선 진행률</h2>
-                <span className="text-2xl font-bold text-white">{progress.toFixed(1)}%</span>
+                <h2 className="text-sm font-semibold text-gray-600">25% 시작선 진행률</h2>
+                <span className="text-2xl font-bold text-gray-900">{progress.toFixed(1)}%</span>
               </div>
-              <div className="relative mt-3 h-4 overflow-hidden rounded-full bg-[#121316]">
+              <div className="relative mt-3 h-4 overflow-hidden rounded-full bg-gray-50">
                 <div
                   className={`h-full rounded-full transition-all ${progress >= 100 ? 'bg-emerald-500' : 'bg-blue-500'}`}
                   style={{ width: `${barWidth}%` }}
@@ -208,7 +208,7 @@ export default function TaxCardPage() {
                 <span>시작선 {formatMoney(data.threshold)}</span>
               </div>
               {data.total_salary == null && (
-                <p className="mt-2 text-xs text-amber-400">
+                <p className="mt-2 text-xs text-amber-700">
                   총급여를 입력하면 시작선과 예상 공제액이 계산됩니다.
                 </p>
               )}
@@ -219,54 +219,54 @@ export default function TaxCardPage() {
               const style =
                 scenario.phase === 'after_threshold'
                   ? {
-                      box: 'border-emerald-500/35 bg-emerald-950/25',
-                      badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+                      box: 'border-emerald-200 bg-emerald-50',
+                      badge: 'bg-emerald-100 text-emerald-700 border-emerald-300',
                       label: `체크카드·현금영수증 우선 (${scenario.debit_cash_rate_percent}%)`,
                     }
                   : scenario.phase === 'before_threshold'
                     ? {
-                        box: 'border-blue-500/35 bg-blue-950/25',
-                        badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+                        box: 'border-blue-200 bg-blue-50',
+                        badge: 'bg-blue-100 text-blue-700 border-blue-300',
                         label: `신용카드 우선 (${scenario.credit_rate_percent}%)`,
                       }
                     : scenario.phase === 'limit_reached'
                       ? {
-                          box: 'border-indigo-500/35 bg-indigo-950/25',
-                          badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+                          box: 'border-indigo-500/35 bg-indigo-50',
+                          badge: 'bg-indigo-100 text-indigo-300 border-indigo-300',
                           label: '총 공제한도 도달',
                         }
                       : {
-                          box: 'border-[#272a33] bg-[#1a1c22]',
-                          badge: 'bg-[#252834] text-gray-300 border-[#343846]',
+                          box: 'border-gray-200 bg-white',
+                          badge: 'bg-gray-100 text-gray-600 border-gray-300',
                           label: '총급여 입력 대기',
                         };
 
               return (
                 <section className={`rounded-2xl border p-5 ${style.box}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold text-white">카드 전환 시나리오 안내</h2>
+                    <h2 className="text-sm font-semibold text-gray-900">카드 전환 시나리오 안내</h2>
                     <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}>
                       {style.label}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-gray-200">{scenario.summary}</p>
+                  <p className="mt-2 text-sm text-gray-700">{scenario.summary}</p>
                   {scenario.phase !== 'salary_required' && (
                     <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                      <div className="rounded-xl border border-[#272a33]/80 bg-[#121316]/60 px-3 py-2">
-                        <div className="text-gray-400">시작선까지 남은 금액</div>
-                        <div className="mt-0.5 text-sm font-bold text-white">
+                      <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                        <div className="text-gray-500">시작선까지 남은 금액</div>
+                        <div className="mt-0.5 text-sm font-bold text-gray-900">
                           {formatMoney(scenario.remaining_to_threshold)}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#272a33]/80 bg-[#121316]/60 px-3 py-2">
-                        <div className="text-gray-400">총 한도 잔여(기본+추가)</div>
-                        <div className="mt-0.5 text-sm font-bold text-white">
+                      <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                        <div className="text-gray-500">총 한도 잔여(기본+추가)</div>
+                        <div className="mt-0.5 text-sm font-bold text-gray-900">
                           {formatMoney(scenario.remaining_deduction_limit)}
                         </div>
                       </div>
                     </div>
                   )}
-                  <p className="mt-2 text-[11px] text-gray-400">
+                  <p className="mt-2 text-[11px] text-gray-500">
                     참고: 초과분 비례배분 단순화 가정치 기준 안내입니다. 전통시장·도서공연 추가한도 항목은 별도 공제율이 적용됩니다.
                   </p>
                 </section>
@@ -290,18 +290,18 @@ export default function TaxCardPage() {
                   draft: data.status === 'draft-assumption',
                 },
               ].map((card) => (
-                <div key={card.label} className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-4">
+                <div key={card.label} className="rounded-2xl border border-gray-200 bg-white p-4">
                   <div className="flex items-center justify-between gap-1.5 text-xs text-gray-500">
                     <span>{card.label}</span>
                     {card.draft && (
-                      <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                      <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
                         가정치
                       </span>
                     )}
                   </div>
-                  <div className="mt-1 truncate text-lg font-bold text-white">{card.value}</div>
+                  <div className="mt-1 truncate text-lg font-bold text-gray-900">{card.value}</div>
                   {card.sub && (
-                    <div className="mt-1 truncate text-[11px] text-gray-400" title={card.sub}>
+                    <div className="mt-1 truncate text-[11px] text-gray-500" title={card.sub}>
                       {card.sub}
                     </div>
                   )}
@@ -309,8 +309,8 @@ export default function TaxCardPage() {
               ))}
             </section>
 
-            <section className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-5">
-              <h2 className="text-sm font-semibold text-gray-300">공제 유형별 breakdown</h2>
+            <section className="rounded-2xl border border-gray-200 bg-white p-5">
+              <h2 className="text-sm font-semibold text-gray-600">공제 유형별 breakdown</h2>
               {data.by_code.length === 0 && (
                 <p className="mt-3 text-sm text-gray-500">집계된 공제대상 사용액이 없습니다.</p>
               )}
@@ -323,23 +323,23 @@ export default function TaxCardPage() {
                   return (
                     <li key={row.code}>
                       <div className="flex items-baseline justify-between text-sm">
-                        <span className="font-medium text-gray-200">
+                        <span className="font-medium text-gray-700">
                           {row.label}
                           <span className="ml-2 text-xs text-gray-500">
                             {(row.rate * 100).toFixed(0)}%
                           </span>
                         </span>
-                        <span className="text-gray-300">{formatMoney(row.amount)}</span>
+                        <span className="text-gray-600">{formatMoney(row.amount)}</span>
                       </div>
-                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#121316]">
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-50">
                         <div className="h-full rounded-full bg-indigo-500" style={{ width: `${width}%` }} />
                       </div>
                       {isZeroTagged && tagMeta ? (
-                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[#343846] bg-[#14161c] px-2.5 py-1.5 text-xs text-gray-400">
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-500">
                           <span>{tagMeta.zeroHint}</span>
                           <Link
                             href="/ledger"
-                            className="shrink-0 font-semibold text-blue-400 hover:text-blue-300"
+                            className="shrink-0 font-semibold text-blue-600 hover:text-blue-700"
                           >
                             가계부에서 태그 달기 →
                           </Link>
@@ -362,18 +362,18 @@ export default function TaxCardPage() {
                   return (
                     <li key={meta.code}>
                       <div className="flex items-baseline justify-between text-sm">
-                        <span className="font-medium text-gray-400">
+                        <span className="font-medium text-gray-500">
                           {label}
                           <span className="ml-2 text-xs text-gray-500">{ratePercent}%</span>
                         </span>
                         <span className="text-gray-500">0원</span>
                       </div>
-                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#121316]" />
-                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[#343846] bg-[#14161c] px-2.5 py-1.5 text-xs text-gray-400">
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-50" />
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-500">
                         <span>{meta.zeroHint}</span>
                         <Link
                           href="/ledger"
-                          className="shrink-0 font-semibold text-blue-400 hover:text-blue-300"
+                          className="shrink-0 font-semibold text-blue-600 hover:text-blue-700"
                         >
                           가계부에서 태그 달기 →
                         </Link>
@@ -385,8 +385,8 @@ export default function TaxCardPage() {
               <div
                 className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
                   data.unmapped_count > 0
-                    ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
-                    : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-700'
                 }`}
               >
                 <span>
@@ -398,7 +398,7 @@ export default function TaxCardPage() {
                 {data.unmapped_count > 0 && (
                   <Link
                     href="/ledger"
-                    className="shrink-0 font-semibold text-amber-300 underline-offset-2 hover:underline"
+                    className="shrink-0 font-semibold text-amber-700 underline-offset-2 hover:underline"
                   >
                     가계부에서 확인 →
                   </Link>
@@ -406,8 +406,8 @@ export default function TaxCardPage() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-5">
-              <h2 className="text-sm font-semibold text-gray-300">월별 공제대상 추이</h2>
+            <section className="rounded-2xl border border-gray-200 bg-white p-5">
+              <h2 className="text-sm font-semibold text-gray-600">월별 공제대상 추이</h2>
               <div className="mt-4 flex h-32 items-end gap-1.5">
                 {data.monthly.map((row) => (
                   <div key={row.month} className="flex min-w-0 flex-1 flex-col items-center gap-1">

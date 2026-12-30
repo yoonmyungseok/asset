@@ -392,13 +392,12 @@ function TransactionForm({
       open={open}
       onClose={onClose}
       title={isEditing ? '거래 수정' : '거래 추가'}
-      theme="dark"
       footer={
         <div className="flex w-full items-center gap-2.5">
           {isEditing && onDelete && (
             <button
               type="button"
-              className="flex h-11 items-center justify-center rounded-xl border border-red-500/30 px-3.5 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/10 active:scale-95 touch-manipulation sm:h-10 sm:text-sm"
+              className="flex h-11 items-center justify-center rounded-xl border border-red-300 px-3.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 active:scale-95 touch-manipulation sm:h-10 sm:text-sm"
               onClick={() => {
                 if (confirm('이 거래 내역을 삭제하시겠습니까?')) {
                   onDelete(transaction!.id);
@@ -411,7 +410,7 @@ function TransactionForm({
           )}
           <button
             type="button"
-            className="flex h-11 flex-1 items-center justify-center rounded-xl bg-[#252832] px-4 text-xs font-semibold text-gray-300 transition-colors hover:bg-[#2e323e] hover:text-white active:scale-95 touch-manipulation sm:h-10 sm:flex-initial sm:text-sm"
+            className="flex h-11 flex-1 items-center justify-center rounded-xl border border-gray-200 bg-white px-4 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 active:scale-95 touch-manipulation sm:h-10 sm:flex-initial sm:text-sm"
             onClick={onClose}
           >
             취소
@@ -429,14 +428,14 @@ function TransactionForm({
     >
       {loaded ? <div className="space-y-4">
         {/* 납부의 카드와 결제 계좌는 기록 시점의 연결을 유지한다. */}
-        {!editingCardBill && <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#121316] p-1.5 border border-[#232630]">
+        {!editingCardBill && <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-gray-50 p-1.5 border border-gray-200">
           <button
             type="button"
             onClick={() => switchType('expense')}
             className={`flex h-11 items-center justify-center rounded-xl text-sm font-bold transition-all active:scale-[0.98] touch-manipulation ${
               type === 'expense'
-                ? 'bg-[#2b181e] text-[#ff5370] shadow-sm shadow-rose-950/50 border border-rose-500/30'
-                : 'text-gray-400 hover:text-gray-200'
+                ? 'bg-red-50 text-red-600 shadow-sm border border-red-300'
+                : 'text-gray-500 hover:text-gray-700'
             }`}
           >
             지출
@@ -446,8 +445,8 @@ function TransactionForm({
             onClick={() => switchType('income')}
             className={`flex h-11 items-center justify-center rounded-xl text-sm font-bold transition-all active:scale-[0.98] touch-manipulation ${
               type === 'income'
-                ? 'bg-[#152a20] text-[#00d282] shadow-sm shadow-emerald-950/50 border border-emerald-500/30'
-                : 'text-gray-400 hover:text-gray-200'
+                ? 'bg-emerald-50 text-green-600 shadow-sm border border-emerald-200'
+                : 'text-gray-500 hover:text-gray-700'
             }`}
           >
             수입
@@ -460,8 +459,8 @@ function TransactionForm({
             onClick={() => switchType('reimbursement_out')}
             className={`flex-1 rounded-xl py-2 px-2 text-center text-xs font-semibold transition-all active:scale-95 touch-manipulation border ${
               type === 'reimbursement_out'
-                ? 'border-amber-500/50 bg-[#292214] text-amber-300'
-                : 'border-[#252832] bg-[#16181f] text-gray-400 hover:text-gray-200'
+                ? 'border-amber-300 bg-amber-50 text-amber-700'
+                : 'border-[#252832] bg-gray-50 text-gray-500 hover:text-gray-700'
             }`}
           >
             반환예정 이체
@@ -471,8 +470,8 @@ function TransactionForm({
             onClick={() => switchType('reimbursement_in')}
             className={`flex-1 rounded-xl py-2 px-2 text-center text-xs font-semibold transition-all active:scale-95 touch-manipulation border ${
               type === 'reimbursement_in'
-                ? 'border-cyan-500/50 bg-[#14262b] text-cyan-300'
-                : 'border-[#252832] bg-[#16181f] text-gray-400 hover:text-gray-200'
+                ? 'border-cyan-300 bg-cyan-50 text-cyan-700'
+                : 'border-[#252832] bg-gray-50 text-gray-500 hover:text-gray-700'
             }`}
           >
             반환 입금
@@ -484,8 +483,8 @@ function TransactionForm({
               onClick={() => switchType('card_bill_payment')}
               className={`flex-1 whitespace-nowrap rounded-xl border px-2 py-2 text-xs font-semibold transition-all active:scale-95 touch-manipulation ${
                 isCardBillPayment
-                  ? 'border-blue-500/50 bg-blue-950 text-blue-200'
-                  : 'border-[#252832] bg-[#16181f] text-gray-400 hover:text-gray-200'
+                  ? 'border-blue-300 bg-blue-50 text-blue-700'
+                  : 'border-[#252832] bg-gray-50 text-gray-500 hover:text-gray-700'
               }`}
             >
               카드대금 납부
@@ -494,11 +493,11 @@ function TransactionForm({
         </div>}
 
         {/* 금액 입력 영역 (Hero Input) */}
-        <div className="rounded-2xl border border-[#272b36] bg-[#13151a] p-3.5 sm:p-4">
+        <div className="rounded-2xl border border-gray-200 bg-white p-3.5 sm:p-4">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-gray-400">금액</span>
+            <span className="text-xs font-semibold text-gray-500">금액</span>
             {koreanAmountText && (
-              <span className="text-xs font-bold text-blue-400">
+              <span className="text-xs font-bold text-blue-600">
                 {koreanAmountText}
               </span>
             )}
@@ -514,39 +513,39 @@ function TransactionForm({
                 setAmount(raw);
               }}
               placeholder="0"
-              className="w-full bg-transparent text-2xl sm:text-3xl font-extrabold text-white placeholder-gray-600 focus:outline-none pr-8 tracking-tight"
+              className="w-full bg-transparent text-2xl sm:text-3xl font-extrabold text-gray-900 placeholder-gray-600 focus:outline-none pr-8 tracking-tight"
               autoFocus={!isEditing}
             />
-            <span className="pointer-events-none absolute right-0 text-base sm:text-lg font-bold text-gray-400">원</span>
+            <span className="pointer-events-none absolute right-0 text-base sm:text-lg font-bold text-gray-500">원</span>
           </div>
 
           {/* 모바일 5열 균등 퀵 금액 증액 칩 */}
-          <div className="mt-3 grid grid-cols-5 gap-1.5 pt-2.5 border-t border-[#1f222b]">
+          <div className="mt-3 grid grid-cols-5 gap-1.5 pt-2.5 border-t border-gray-200">
             <button
               type="button"
               onClick={() => handleAddQuickAmount(10000)}
-              className="flex h-8 items-center justify-center rounded-lg bg-[#20232c] text-xs font-medium text-gray-300 hover:bg-[#2b303d] hover:text-white active:scale-95 touch-manipulation transition-all"
+              className="flex h-8 items-center justify-center rounded-lg bg-gray-100 text-xs font-medium text-gray-600 hover:bg-gray-200 hover:text-gray-900 active:scale-95 touch-manipulation transition-all"
             >
               +1만
             </button>
             <button
               type="button"
               onClick={() => handleAddQuickAmount(50000)}
-              className="flex h-8 items-center justify-center rounded-lg bg-[#20232c] text-xs font-medium text-gray-300 hover:bg-[#2b303d] hover:text-white active:scale-95 touch-manipulation transition-all"
+              className="flex h-8 items-center justify-center rounded-lg bg-gray-100 text-xs font-medium text-gray-600 hover:bg-gray-200 hover:text-gray-900 active:scale-95 touch-manipulation transition-all"
             >
               +5만
             </button>
             <button
               type="button"
               onClick={() => handleAddQuickAmount(100000)}
-              className="flex h-8 items-center justify-center rounded-lg bg-[#20232c] text-xs font-medium text-gray-300 hover:bg-[#2b303d] hover:text-white active:scale-95 touch-manipulation transition-all"
+              className="flex h-8 items-center justify-center rounded-lg bg-gray-100 text-xs font-medium text-gray-600 hover:bg-gray-200 hover:text-gray-900 active:scale-95 touch-manipulation transition-all"
             >
               +10만
             </button>
             <button
               type="button"
               onClick={() => handleAddQuickAmount(500000)}
-              className="flex h-8 items-center justify-center rounded-lg bg-[#20232c] text-xs font-medium text-gray-300 hover:bg-[#2b303d] hover:text-white active:scale-95 touch-manipulation transition-all"
+              className="flex h-8 items-center justify-center rounded-lg bg-gray-100 text-xs font-medium text-gray-600 hover:bg-gray-200 hover:text-gray-900 active:scale-95 touch-manipulation transition-all"
             >
               +50만
             </button>
@@ -554,7 +553,7 @@ function TransactionForm({
               type="button"
               onClick={handleClearAmount}
               disabled={!amount}
-              className="flex h-8 items-center justify-center rounded-lg bg-red-950/40 border border-red-500/20 text-xs font-medium text-red-400 hover:bg-red-900/50 active:scale-95 touch-manipulation transition-all disabled:opacity-30 disabled:border-transparent"
+              className="flex h-8 items-center justify-center rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-600 hover:bg-red-100 active:scale-95 touch-manipulation transition-all disabled:opacity-30 disabled:border-transparent"
             >
               지우기
             </button>
@@ -563,18 +562,18 @@ function TransactionForm({
 
         {/* 날짜 입력 */}
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-gray-400">날짜</label>
+          <label className="mb-1.5 block text-xs font-semibold text-gray-500">날짜</label>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="flex h-12 w-full items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 text-base text-white focus:border-blue-500 focus:outline-none transition-colors"
+            className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors"
           />
         </div>
 
         {isCardBillPayment && (
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-gray-400" htmlFor="bill-credit-card">납부할 신용카드</label>
+            <label className="block text-xs font-semibold text-gray-500" htmlFor="bill-credit-card">납부할 신용카드</label>
             <select
               id="bill-credit-card"
               value={cardId}
@@ -584,7 +583,7 @@ function TransactionForm({
                 setCardId(selected?.id ?? '');
                 setFromAccountId(selected?.settlement_account_id ?? '');
               }}
-              className="h-12 w-full rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 text-base text-white"
+              className="h-12 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900"
             >
               <option value="">신용카드 선택</option>
               {editingCardBill && transaction.card
@@ -592,9 +591,9 @@ function TransactionForm({
                 : billCards.map((card) => <option key={card.id} value={card.id}>{card.name}</option>)}
             </select>
             {!editingCardBill && billCards.length === 0 ? (
-              <p className="text-xs text-gray-400">카드 설정에서 신용카드에 결제 계좌를 연결해 주세요.</p>
+              <p className="text-xs text-gray-500">카드 설정에서 신용카드에 결제 계좌를 연결해 주세요.</p>
             ) : (
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 결제 계좌 · {editingCardBill ? transaction.account_name : billCard?.settlement_account_name || '카드를 선택해 주세요'}
               </p>
             )}
@@ -604,7 +603,7 @@ function TransactionForm({
         {/* 결제 수단 (지출일 때) */}
         {type === 'expense' && (
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-400">결제 수단</label>
+            <label className="mb-1.5 block text-xs font-semibold text-gray-500">결제 수단</label>
             <div className="relative">
               <select
                 value={paymentMethodId}
@@ -620,16 +619,16 @@ function TransactionForm({
                   setToAccountId('');
                   setTransferMode('external');
                 }}
-                className="flex h-12 w-full appearance-none items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 pr-9 text-base text-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
               >
                 <option value="">결제 수단 선택</option>
                 {paymentMethods.map((m) => (
-                  <option key={m.id} value={m.id} className="bg-[#181a20] text-white">
+                  <option key={m.id} value={m.id}>
                     {m.name}
                   </option>
                 ))}
               </select>
-              <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-400">
+              <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
                 ▼
               </div>
             </div>
@@ -640,12 +639,12 @@ function TransactionForm({
         {showCategory && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-gray-400">카테고리</label>
+              <label className="text-xs font-semibold text-gray-500">카테고리</label>
               <span
                 className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                   type === 'income'
-                    ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/30'
-                    : 'bg-rose-950 text-rose-400 border border-rose-500/30'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-red-50 text-red-600 border border-red-300'
                 }`}
               >
                 {type === 'income' ? '수입' : '지출'}
@@ -655,20 +654,20 @@ function TransactionForm({
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(Number(e.target.value) || '')}
-                className="flex h-12 w-full appearance-none items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 pr-9 text-base text-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
               >
                 <option value="">카테고리 선택</option>
                 {filteredCategories.map((parent) => (
-                  <optgroup key={parent.id} label={`[대분류] ${parent.name}`} className="bg-[#1f222b] text-gray-300 font-bold">
+                  <optgroup key={parent.id} label={`[대분류] ${parent.name}`} className="bg-gray-100 text-gray-600 font-bold">
                     {parent.children.map((child) => (
-                      <option key={child.id} value={child.id} className="bg-[#181a20] text-white">
+                      <option key={child.id} value={child.id}>
                         {parent.name} › {child.name}
                       </option>
                     ))}
                   </optgroup>
                 ))}
               </select>
-              <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-400">
+              <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
                 ▼
               </div>
             </div>
@@ -682,12 +681,12 @@ function TransactionForm({
               <div
                 className={`rounded-2xl border p-3 transition-colors ${
                   highlightedTaxMeta.tag === '전통시장'
-                    ? 'border-amber-500/35 bg-amber-950/15'
-                    : 'border-violet-500/35 bg-violet-950/15'
+                    ? 'border-amber-200 bg-amber-50'
+                    : 'border-violet-200 bg-violet-50'
                 }`}
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-gray-200">연말정산 공제 태그 (선택)</span>
+                  <span className="text-xs font-semibold text-gray-700">연말정산 공제 태그 (선택)</span>
                   {secondaryTaxMeta && (
                     <button
                       type="button"
@@ -696,9 +695,9 @@ function TransactionForm({
                       className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all active:scale-95 touch-manipulation ${
                         selectedTaxTags.includes(secondaryTaxMeta.tag)
                           ? secondaryTaxMeta.tag === '전통시장'
-                            ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                            : 'border-violet-400/60 bg-violet-500/20 text-violet-200'
-                          : 'border-[#2f3340] bg-[#16181f] text-gray-400 hover:text-gray-200'
+                            ? 'border-amber-400 bg-amber-100 text-amber-800'
+                            : 'border-violet-400 bg-violet-100 text-violet-700'
+                          : 'border-gray-200 bg-gray-50 text-gray-500 hover:text-gray-700'
                       }`}
                     >
                       <span>{secondaryTaxMeta.icon}</span>
@@ -715,9 +714,9 @@ function TransactionForm({
                   className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
                     selectedTaxTags.includes(highlightedTaxMeta.tag)
                       ? highlightedTaxMeta.tag === '전통시장'
-                        ? 'border-amber-400/70 bg-amber-500/20 text-amber-100 shadow-sm'
-                        : 'border-violet-400/70 bg-violet-500/20 text-violet-100 shadow-sm'
-                      : 'border-[#323644] bg-[#13151a] text-gray-200 hover:border-gray-500'
+                        ? 'border-amber-400/70 bg-amber-100 text-amber-800 shadow-sm'
+                        : 'border-violet-400/70 bg-violet-100 text-violet-100 shadow-sm'
+                      : 'border-gray-200 bg-white text-gray-700 hover:border-gray-500'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -728,23 +727,23 @@ function TransactionForm({
                         <span
                           className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                             highlightedTaxMeta.tag === '전통시장'
-                              ? 'bg-amber-500/20 text-amber-300'
-                              : 'bg-violet-500/20 text-violet-300'
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-violet-100 text-violet-700'
                           }`}
                         >
                           {highlightedTaxMeta.ratePercent}%
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-gray-400">{highlightedTaxMeta.guide}</p>
+                      <p className="mt-0.5 text-[11px] text-gray-500">{highlightedTaxMeta.guide}</p>
                     </div>
                   </div>
                   <span
                     className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
                       selectedTaxTags.includes(highlightedTaxMeta.tag)
                         ? highlightedTaxMeta.tag === '전통시장'
-                          ? 'border-amber-300/60 bg-amber-400/25 text-amber-100'
-                          : 'border-violet-300/60 bg-violet-400/25 text-violet-100'
-                        : 'border-[#363b4a] bg-[#1d2028] text-gray-400'
+                          ? 'border-amber-300 bg-amber-400/25 text-amber-800'
+                          : 'border-violet-300 bg-violet-400/25 text-violet-100'
+                        : 'border-[#363b4a] bg-gray-100 text-gray-500'
                     }`}
                   >
                     {selectedTaxTags.includes(highlightedTaxMeta.tag) ? '선택됨' : '선택'}
@@ -752,8 +751,8 @@ function TransactionForm({
                 </button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#232630] bg-[#15171d] px-3 py-2">
-                <span className="text-[11px] font-semibold text-gray-400">연말정산 공제 태그</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                <span className="text-[11px] font-semibold text-gray-500">연말정산 공제 태그</span>
                 <div className="flex items-center gap-1.5">
                   {TAX_DEDUCTION_TAGS.map((item) => {
                     const active = selectedTaxTags.includes(item.tag);
@@ -766,9 +765,9 @@ function TransactionForm({
                         className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all active:scale-95 touch-manipulation ${
                           active
                             ? item.tag === '전통시장'
-                              ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                              : 'border-violet-400/60 bg-violet-500/20 text-violet-200'
-                            : 'border-[#2b2f3b] bg-[#1c1f27] text-gray-400 hover:text-gray-200'
+                              ? 'border-amber-400 bg-amber-100 text-amber-800'
+                              : 'border-violet-400 bg-violet-100 text-violet-700'
+                            : 'border-gray-200 bg-gray-100 text-gray-500 hover:text-gray-700'
                         }`}
                       >
                         <span>{item.icon}</span>
@@ -788,8 +787,8 @@ function TransactionForm({
                 onClick={() => handleToggleTaxTag(CASH_RECEIPT_TAG)}
                 className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
                   selectedTaxTags.includes(CASH_RECEIPT_TAG)
-                    ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100'
-                    : 'border-[#272b36] bg-[#15171d] text-gray-300 hover:border-gray-500'
+                    ? 'border-emerald-400 bg-emerald-100 text-emerald-800'
+                    : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-500'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
@@ -797,18 +796,18 @@ function TransactionForm({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <span>{CASH_RECEIPT_TAG_META.label}</span>
-                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
                         {CASH_RECEIPT_TAG_META.ratePercent}%
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-gray-400">{CASH_RECEIPT_TAG_META.guide}</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500">{CASH_RECEIPT_TAG_META.guide}</p>
                   </div>
                 </div>
                 <span
                   className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
                     selectedTaxTags.includes(CASH_RECEIPT_TAG)
-                      ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100'
-                      : 'border-[#363b4a] bg-[#1d2028] text-gray-400'
+                      ? 'border-emerald-300 bg-emerald-200 text-emerald-800'
+                      : 'border-[#363b4a] bg-gray-100 text-gray-500'
                   }`}
                 >
                   {selectedTaxTags.includes(CASH_RECEIPT_TAG) ? '발급됨' : '미발급'}
@@ -817,12 +816,12 @@ function TransactionForm({
             )}
 
             {showPaymentHint && (
-              <p className="px-1 text-[11px] text-amber-300/90">
+              <p className="px-1 text-[11px] text-amber-700/90">
                 카드 결제이거나 현금·계좌이체에서 현금영수증을 발급받은 경우 연말정산에 반영됩니다.
               </p>
             )}
             {selectedSpecialTaxTagCount > 1 && (
-              <p className="px-1 text-[11px] text-gray-400">
+              <p className="px-1 text-[11px] text-gray-500">
                 전통시장·도서공연 태그가 함께 선택되면 집계 시 한 유형만 적용됩니다.
               </p>
             )}
@@ -831,9 +830,9 @@ function TransactionForm({
 
         {/* 계좌이체 상세 (이체 유형 및 계좌 선택) */}
         {isBankTransfer && (
-          <div className="space-y-3 rounded-2xl border border-[#2b2e3a] bg-[#161820] p-3.5">
+          <div className="space-y-3 rounded-2xl border border-gray-200 bg-gray-50 p-3.5">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-400">이체 유형</label>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-500">이체 유형</label>
               <div className="relative">
                 <select
                   value={transferMode}
@@ -843,21 +842,21 @@ function TransactionForm({
                     setToAccountId('');
                     if (mode === 'internal') setCategoryId('');
                   }}
-                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 pr-9 text-base text-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="external">외부 계좌 (지출)</option>
                   <option value="internal">내 계좌 간 이체</option>
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-400">
+                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
                   ▼
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-400">출금 계좌</label>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-500">출금 계좌</label>
               {accounts.length === 0 ? (
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-gray-500">
                   등록된 계좌가 없습니다. 자산 화면에서 계좌를 추가해 주세요.
                 </p>
               ) : (
@@ -865,17 +864,17 @@ function TransactionForm({
                   <select
                     value={fromAccountId}
                     onChange={(e) => setFromAccountId(Number(e.target.value) || '')}
-                    className="flex h-12 w-full appearance-none items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 pr-9 text-base text-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                    className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                   >
                     <option value="">출금 계좌 선택</option>
                     {accounts.map((account) => (
-                      <option key={account.id} value={account.id} className="bg-[#181a20] text-white">
+                      <option key={account.id} value={account.id}>
                         {account.name}
                         {account.institution ? ` · ${account.institution}` : ''}
                       </option>
                     ))}
                   </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-400">
+                  <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
                     ▼
                   </div>
                 </div>
@@ -884,24 +883,24 @@ function TransactionForm({
 
             {isInternalTransfer && (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-400">입금 계좌</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-500">입금 계좌</label>
                 <div className="relative">
                   <select
                     value={toAccountId}
                     onChange={(e) => setToAccountId(Number(e.target.value) || '')}
-                    className="flex h-12 w-full appearance-none items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 pr-9 text-base text-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                    className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                   >
                     <option value="">입금 계좌 선택</option>
                     {accounts
                       .filter((account) => account.id !== fromAccountId)
                       .map((account) => (
-                        <option key={account.id} value={account.id} className="bg-[#181a20] text-white">
+                        <option key={account.id} value={account.id}>
                           {account.name}
                           {account.institution ? ` · ${account.institution}` : ''}
                         </option>
                       ))}
                   </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-400">
+                  <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
                     ▼
                   </div>
                 </div>
@@ -913,9 +912,9 @@ function TransactionForm({
         {/* 반환예정 이체 출금 계좌 */}
         {type === 'reimbursement_out' && (
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-400">출금 계좌</label>
+            <label className="mb-1.5 block text-xs font-semibold text-gray-500">출금 계좌</label>
             {accounts.length === 0 ? (
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 등록된 계좌가 없습니다. 자산 화면에서 계좌를 추가해 주세요.
               </p>
             ) : (
@@ -923,17 +922,17 @@ function TransactionForm({
                 <select
                   value={fromAccountId}
                   onChange={(e) => setFromAccountId(Number(e.target.value) || '')}
-                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 pr-9 text-base text-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="">출금 계좌 선택</option>
                   {accounts.map((account) => (
-                    <option key={account.id} value={account.id} className="bg-[#181a20] text-white">
+                    <option key={account.id} value={account.id}>
                       {account.name}
                       {account.institution ? ` · ${account.institution}` : ''}
                     </option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-400">
+                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
                   ▼
                 </div>
               </div>
@@ -944,9 +943,9 @@ function TransactionForm({
         {/* 수입 또는 반환 입금 계좌 */}
         {needsDepositAccount && (
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-400">입금 계좌</label>
+            <label className="mb-1.5 block text-xs font-semibold text-gray-500">입금 계좌</label>
             {accounts.length === 0 ? (
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 등록된 계좌가 없습니다. 자산 화면에서 계좌를 추가해 주세요.
               </p>
             ) : (
@@ -954,17 +953,17 @@ function TransactionForm({
                 <select
                   value={fromAccountId}
                   onChange={(e) => setFromAccountId(Number(e.target.value) || '')}
-                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 pr-9 text-base text-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="">입금 계좌 선택</option>
                   {accounts.map((account) => (
-                    <option key={account.id} value={account.id} className="bg-[#181a20] text-white">
+                    <option key={account.id} value={account.id}>
                       {account.name}
                       {account.institution ? ` · ${account.institution}` : ''}
                     </option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-400">
+                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
                   ▼
                 </div>
               </div>
@@ -975,9 +974,9 @@ function TransactionForm({
         {/* 카드 결제일 때 카드 선택 */}
         {isCardPayment && (
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-400">카드 선택</label>
+            <label className="mb-1.5 block text-xs font-semibold text-gray-500">카드 선택</label>
             {cards.length === 0 ? (
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 등록된 카드가 없습니다. 설정 → 내 카드에서 추가해 주세요.
               </p>
             ) : (
@@ -985,16 +984,16 @@ function TransactionForm({
                 <select
                   value={cardId}
                   onChange={(e) => setCardId(Number(e.target.value) || '')}
-                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 pr-9 text-base text-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="">카드 선택</option>
                   {cards.map((card) => (
-                    <option key={card.id} value={card.id} className="bg-[#181a20] text-white">
+                    <option key={card.id} value={card.id}>
                       {card.name} — {CARD_TYPES[card.card_type]}
                     </option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-400">
+                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
                   ▼
                 </div>
               </div>
@@ -1004,7 +1003,7 @@ function TransactionForm({
 
         {/* 가맹점 / 적요 */}
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-gray-400">
+          <label className="mb-1.5 block text-xs font-semibold text-gray-500">
             {isReimbursement || isCardBillPayment ? '내용/적요' : '가맹점/적요'}
           </label>
           <input
@@ -1018,24 +1017,24 @@ function TransactionForm({
                   ? '예: 회식비 1/N 정산 환급'
                   : isCardBillPayment ? '예: 이번 달 카드대금' : '예: 스타벅스, 쿠팡, 배달의민족'
             }
-            className="flex h-12 w-full items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 text-base text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none transition-colors"
+            className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:outline-none transition-colors"
           />
         </div>
 
         {/* 메모 */}
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-gray-400">메모 (선택)</label>
+          <label className="mb-1.5 block text-xs font-semibold text-gray-500">메모 (선택)</label>
           <input
             type="text"
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
             placeholder="추가 메모 입력"
-            className="flex h-12 w-full items-center rounded-xl border border-[#272b36] bg-[#13151a] px-3.5 text-base text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none transition-colors"
+            className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:outline-none transition-colors"
           />
         </div>
 
       </div> : (
-        <p role="status" className="text-sm text-gray-400">
+        <p role="status" className="text-sm text-gray-500">
           {loadError ? '거래 입력 정보를 불러오지 못했습니다. 창을 닫고 다시 열어 주세요.' : '거래 입력 정보를 불러오는 중입니다.'}
         </p>
       )}

@@ -77,11 +77,11 @@ export function TaxSavingSimulatorSection({ year }: Props) {
   };
 
   return (
-    <section className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-5">
+    <section className="rounded-2xl border border-gray-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-gray-300">통합 절세 시뮬레이터 (M5-1)</h2>
+        <h2 className="text-sm font-semibold text-gray-600">통합 절세 시뮬레이터 (M5-1)</h2>
         {data?.total_saving != null && (
-          <span className="text-lg font-bold text-emerald-300">
+          <span className="text-lg font-bold text-emerald-700">
             예상 환급 {formatMoney(data.total_saving)}
           </span>
         )}
@@ -91,7 +91,7 @@ export function TaxSavingSimulatorSection({ year }: Props) {
       </p>
 
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="flex-1 text-sm text-gray-400">
+        <label className="flex-1 text-sm text-gray-500">
           연금저축·IRP 연간 납입 예정 총액 (원)
           <input
             type="text"
@@ -99,10 +99,10 @@ export function TaxSavingSimulatorSection({ year }: Props) {
             value={pensionInput}
             onChange={(e) => setPensionInput(e.target.value)}
             placeholder="예: 9000000"
-            className="mt-1 block w-full rounded-xl border border-[#272a33] bg-[#121316] px-3.5 py-2 text-base text-white outline-none focus:border-blue-500"
+            className="mt-1 block w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-base text-gray-900 outline-none focus:border-blue-500"
           />
         </label>
-        <label className="flex-1 text-sm text-gray-400">
+        <label className="flex-1 text-sm text-gray-500">
           ISA 만기 → 연금 전환 예정액 (원)
           <input
             type="text"
@@ -110,7 +110,7 @@ export function TaxSavingSimulatorSection({ year }: Props) {
             value={isaInput}
             onChange={(e) => setIsaInput(e.target.value)}
             placeholder="없으면 비워두기"
-            className="mt-1 block w-full rounded-xl border border-[#272a33] bg-[#121316] px-3.5 py-2 text-base text-white outline-none focus:border-blue-500"
+            className="mt-1 block w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-base text-gray-900 outline-none focus:border-blue-500"
           />
         </label>
         <button
@@ -123,40 +123,40 @@ export function TaxSavingSimulatorSection({ year }: Props) {
         </button>
       </div>
 
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
       {data && (
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-[#272a33]/80 bg-[#121316]/60 px-3.5 py-3">
-            <div className="text-xs text-gray-400">카드 소득공제 절세</div>
-            <div className="mt-1 text-base font-bold text-white">
+          <div className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3">
+            <div className="text-xs text-gray-500">카드 소득공제 절세</div>
+            <div className="mt-1 text-base font-bold text-gray-900">
               {data.card.saving == null ? '총급여 입력 필요' : formatMoney(data.card.saving)}
             </div>
             <div className="mt-1 text-[11px] text-gray-500">
               공제 {formatMoney(data.card.expected_deduction)} × {toRatePercent(data.card.marginal_rate)}
             </div>
           </div>
-          <div className="rounded-xl border border-[#272a33]/80 bg-[#121316]/60 px-3.5 py-3">
-            <div className="text-xs text-gray-400">연금 세액공제 (ISA 전환 포함)</div>
-            <div className="mt-1 text-base font-bold text-white">{formatMoney(data.pension.credit)}</div>
+          <div className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3">
+            <div className="text-xs text-gray-500">연금 세액공제 (ISA 전환 포함)</div>
+            <div className="mt-1 text-base font-bold text-gray-900">{formatMoney(data.pension.credit)}</div>
             <div className="mt-1 text-[11px] text-gray-500">
               인정 {formatMoney(data.pension.eligible)} (한도 {formatMoney(data.pension.total_limit)} · ISA 추가{' '}
               {formatMoney(data.pension.isa_bonus_limit)}) × {toRatePercent(data.pension.credit_rate)}
             </div>
           </div>
-          <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/25 px-3.5 py-3">
-            <div className="text-xs text-emerald-200">합계 예상 환급액</div>
-            <div className="mt-1 text-base font-bold text-emerald-100">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3">
+            <div className="text-xs text-emerald-700">합계 예상 환급액</div>
+            <div className="mt-1 text-base font-bold text-emerald-800">
               {data.total_saving == null ? '총급여 입력 필요' : formatMoney(data.total_saving)}
             </div>
-            <div className="mt-1 text-[11px] text-emerald-200/70">참고용 추정치 · 투자자문 아님</div>
+            <div className="mt-1 text-[11px] text-emerald-700/70">참고용 추정치 · 투자자문 아님</div>
           </div>
         </div>
       )}
 
       {data && data.assumptions.length > 0 && (
         <details className="mt-3 text-xs text-gray-500">
-          <summary className="cursor-pointer text-gray-400">계산 가정 보기</summary>
+          <summary className="cursor-pointer text-gray-500">계산 가정 보기</summary>
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
             {data.assumptions.map((assumption) => (
               <li key={assumption}>{assumption}</li>

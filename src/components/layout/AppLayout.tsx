@@ -111,11 +111,9 @@ export default function AppLayout({ children, initializing }: { children: ReactN
     }
   };
 
-  const isLedger = pathname.startsWith('/ledger');
-
   useEffect(() => {
     // Dynamic theme color and html/body background to prevent iOS Safari top blur band
-    const themeBg = isLedger ? '#121316' : '#f8fafc';
+    const themeBg = '#f8fafc';
     document.documentElement.style.backgroundColor = themeBg;
     document.body.style.backgroundColor = themeBg;
 
@@ -126,10 +124,10 @@ export default function AppLayout({ children, initializing }: { children: ReactN
       document.head.appendChild(meta);
     }
     meta.setAttribute('content', themeBg);
-  }, [isLedger]);
+  }, []);
 
   return (
-    <div className={`flex min-h-screen overflow-x-hidden ${isLedger ? 'bg-[#121316]' : 'bg-[#f8fafc]'}`}>
+    <div className="flex min-h-screen overflow-x-hidden bg-[#f8fafc]">
       <aside className="fixed bottom-0 left-0 top-0 hidden w-sidebar flex-col border-r border-gray-200 bg-white px-4 py-6 lg:flex">
         <div className="mb-8 px-2 text-lg font-bold">생활·자산</div>
         <nav className="flex flex-1 flex-col gap-1">
@@ -157,12 +155,10 @@ export default function AppLayout({ children, initializing }: { children: ReactN
       </aside>
 
       <nav className="mobile-nav lg:hidden">
-        {!isLedger && (
-          <div className="mobile-net-worth">
-            <span className="mobile-net-worth-label">순자산</span>
-            <span className="mobile-net-worth-value">{formatMoney(netWorth)}</span>
-          </div>
-        )}
+        <div className="mobile-net-worth">
+          <span className="mobile-net-worth-label">순자산</span>
+          <span className="mobile-net-worth-value">{formatMoney(netWorth)}</span>
+        </div>
         <div className="mobile-nav-items">
           {MOBILE_NAV_ITEMS.map((item) => {
             const active = isMobileNavActive(pathname, item);
@@ -185,11 +181,7 @@ export default function AppLayout({ children, initializing }: { children: ReactN
       </nav>
 
       <main
-        className={`ml-0 min-h-screen flex-1 min-w-0 max-w-full lg:ml-sidebar ${
-          isLedger
-            ? 'bg-[#121316] p-0 text-[#e5e7eb] overflow-x-hidden'
-            : 'bg-[#f8fafc] text-[#0f172a] p-4 pb-[calc(7.2rem+max(12px,env(safe-area-inset-bottom,0px)))] lg:p-6 lg:pb-6'
-        }`}
+        className="ml-0 min-h-screen flex-1 min-w-0 max-w-full lg:ml-sidebar bg-[#f8fafc] text-[#0f172a] p-4 pb-[calc(7.2rem+max(12px,env(safe-area-inset-bottom,0px)))] lg:p-6 lg:pb-6"
       >
         <RefreshContext.Provider value={{ refresh: handleRefresh, refreshing }}>
           {children}

@@ -46,18 +46,18 @@ function statusBadge(status: TaxReconcileStatus) {
   if (status === 'matched') {
     return {
       text: '일치',
-      className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+      className: 'border-emerald-300 bg-emerald-100 text-emerald-700',
     };
   }
   if (status === 'within_tolerance') {
     return {
       text: '±1% 이내',
-      className: 'border-blue-500/40 bg-blue-500/15 text-blue-300',
+      className: 'border-blue-300 bg-blue-100 text-blue-700',
     };
   }
   return {
     text: '차이 확인',
-    className: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+    className: 'border-amber-300 bg-amber-100 text-amber-700',
   };
 }
 
@@ -108,20 +108,20 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
   };
 
   return (
-    <section className="rounded-2xl border border-[#272a33] bg-[#1a1c22] p-5">
+    <section className="rounded-2xl border border-gray-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-gray-200">
+          <h2 className="text-sm font-semibold text-gray-700">
             홈택스 간소화 자료 대사 ({year}년 귀속)
           </h2>
-          <p className="mt-0.5 text-xs text-gray-400">
+          <p className="mt-0.5 text-xs text-gray-500">
             홈택스 신용카드·직불카드·현금영수증 엑셀(.xlsx / .csv / HTML .xls)을 업로드해 유형별 앱 집계와 차이를 비교합니다.
           </p>
         </div>
         <button
           type="button"
           onClick={handleDownloadSample}
-          className="rounded-lg border border-[#343846] bg-[#14161c] px-3 py-1.5 text-xs font-medium text-gray-300 transition-colors hover:bg-[#252834] hover:text-white"
+          className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
         >
           샘플 CSV 내려받기
         </button>
@@ -138,7 +138,7 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
             setSelectedFile(file);
             setError(null);
           }}
-          className="block w-full flex-1 cursor-pointer rounded-xl border border-[#272a33] bg-[#121316] px-3 py-2 text-xs text-gray-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#252834] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-gray-200 hover:file:bg-[#313545]"
+          className="block w-full flex-1 cursor-pointer rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-gray-700 hover:file:bg-[#313545]"
         />
         <div className="flex items-center gap-2">
           <button
@@ -153,7 +153,7 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-xl border border-[#272a33] bg-[#121316] px-3 py-2 text-xs font-medium text-gray-400 transition-colors hover:text-white"
+              className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900"
             >
               초기화
             </button>
@@ -161,12 +161,12 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
         </div>
       </div>
 
-      <p className="mt-2 text-[11px] text-gray-400">
+      <p className="mt-2 text-[11px] text-gray-500">
         업로드 파일은 서버 메모리에만 임시 파싱되며 DB에 저장되지 않습니다. 실제 2027년 간소화 자료(2028년 1월 배포) 전에는 샘플 파일로 사전 검증할 수 있습니다.
       </p>
 
       {error && (
-        <div className="mt-3 rounded-xl border border-red-900/70 bg-red-950/35 px-3.5 py-2.5 text-xs text-red-300">
+        <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
           {error}
         </div>
       )}
@@ -176,14 +176,14 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
           <div
             className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 ${
               result.overall_within_tolerance
-                ? 'border-emerald-500/35 bg-emerald-950/25 text-emerald-200'
-                : 'border-amber-500/35 bg-amber-950/25 text-amber-200'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-amber-200 bg-amber-50 text-amber-800'
             }`}
           >
             <div className="text-xs">
               <div
                 className={`font-semibold ${
-                  result.overall_within_tolerance ? 'text-emerald-100' : 'text-amber-100'
+                  result.overall_within_tolerance ? 'text-emerald-800' : 'text-amber-800'
                 }`}
               >
                 {result.overall_within_tolerance
@@ -192,7 +192,7 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
               </div>
               <div
                 className={`mt-0.5 text-[11px] ${
-                  result.overall_within_tolerance ? 'text-emerald-200' : 'text-amber-200'
+                  result.overall_within_tolerance ? 'text-emerald-700' : 'text-amber-800'
                 }`}
               >
                 파일: {result.file_name} ({result.file_format.toUpperCase()}) · 반영 {result.parsed_row_count}행 · 제외 {result.skipped_row_count}행
@@ -201,50 +201,50 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
             <span
               className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                 result.overall_within_tolerance
-                  ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
-                  : 'border-amber-400/40 bg-amber-500/20 text-amber-200'
+                  ? 'border-emerald-400/40 bg-emerald-100 text-emerald-700'
+                  : 'border-amber-400/40 bg-amber-100 text-amber-800'
               }`}
             >
               {result.overall_within_tolerance ? '대사 통과' : '확인 필요'}
             </span>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-[#272a33]">
+          <div className="overflow-x-auto rounded-xl border border-gray-200">
             <table className="w-full min-w-[540px] border-collapse text-left text-xs">
-              <thead className="bg-[#14161c] text-gray-400">
+              <thead className="bg-gray-50 text-gray-500">
                 <tr>
-                  <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap text-gray-300">공제 유형</th>
-                  <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap text-gray-300">앱 집계</th>
-                  <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap text-gray-300">홈택스 자료</th>
-                  <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap text-gray-300">차이 (앱−홈택스)</th>
-                  <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap text-gray-300">차이율</th>
-                  <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap text-gray-300">판정</th>
+                  <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap text-gray-600">공제 유형</th>
+                  <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap text-gray-600">앱 집계</th>
+                  <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap text-gray-600">홈택스 자료</th>
+                  <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap text-gray-600">차이 (앱−홈택스)</th>
+                  <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap text-gray-600">차이율</th>
+                  <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap text-gray-600">판정</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#232630] bg-[#121316]">
+              <tbody className="divide-y divide-gray-200 bg-gray-50">
                 {result.by_code.map((row) => {
                   const badge = statusBadge(row.status);
                   return (
-                    <tr key={row.code} className="hover:bg-[#181a21]">
-                      <td className="px-3.5 py-2.5 font-medium text-gray-200">{row.label}</td>
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-200">
+                    <tr key={row.code} className="hover:bg-gray-50">
+                      <td className="px-3.5 py-2.5 font-medium text-gray-700">{row.label}</td>
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-700">
                         {formatMoney(row.app_amount)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-300">
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-600">
                         {formatMoney(row.hometax_amount)}
                       </td>
                       <td
                         className={`px-3.5 py-2.5 text-right font-medium whitespace-nowrap ${
                           Number(row.diff_amount) === 0
-                            ? 'text-gray-400'
+                            ? 'text-gray-500'
                             : row.within_tolerance
-                              ? 'text-blue-300'
-                              : 'text-amber-300'
+                              ? 'text-blue-700'
+                              : 'text-amber-700'
                         }`}
                       >
                         {formatSignedMoney(row.diff_amount)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-400">
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-500">
                         {formatDiffPercent(row.diff_rate)}
                       </td>
                       <td className="px-3.5 py-2.5 text-center">
@@ -260,18 +260,18 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
                 {(() => {
                   const totalBadge = statusBadge(result.total.status);
                   return (
-                    <tr className="bg-[#171920] font-semibold">
-                      <td className="px-3.5 py-2.5 text-white">합계</td>
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-white">
+                    <tr className="bg-gray-100 font-semibold">
+                      <td className="px-3.5 py-2.5 text-gray-900">합계</td>
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-900">
                         {formatMoney(result.total.app_total)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-200">
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-700">
                         {formatMoney(result.total.hometax_total)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-white">
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-900">
                         {formatSignedMoney(result.total.diff_amount)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-300">
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap text-gray-600">
                         {formatDiffPercent(result.total.diff_rate)}
                       </td>
                       <td className="px-3.5 py-2.5 text-center">
@@ -290,27 +290,27 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
 
           {result.discrepancy_causes.length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-gray-200">차이 원인 후보</h3>
+              <h3 className="text-xs font-semibold text-gray-700">차이 원인 후보</h3>
               <ul className="space-y-2">
                 {result.discrepancy_causes.map((cause, idx) => (
                   <li
                     key={`${cause.code}-${idx}`}
                     className={`rounded-xl border px-3.5 py-2.5 text-xs ${
                       cause.severity === 'warning'
-                        ? 'border-amber-500/30 bg-amber-950/20 text-amber-50'
-                        : 'border-blue-500/30 bg-blue-950/20 text-blue-50'
+                        ? 'border-amber-200 bg-amber-50 text-amber-900'
+                        : 'border-blue-200 bg-blue-50 text-blue-900'
                     }`}
                   >
                     <div
                       className={`font-semibold ${
-                        cause.severity === 'warning' ? 'text-amber-100' : 'text-blue-100'
+                        cause.severity === 'warning' ? 'text-amber-800' : 'text-blue-800'
                       }`}
                     >
                       {cause.title}
                     </div>
                     <p
                       className={`mt-0.5 text-xs leading-relaxed ${
-                        cause.severity === 'warning' ? 'text-amber-100' : 'text-blue-100'
+                        cause.severity === 'warning' ? 'text-amber-800' : 'text-blue-800'
                       }`}
                     >
                       {cause.detail}
@@ -322,11 +322,11 @@ export function HometaxReconcileSection({ year }: HometaxReconcileSectionProps) 
           )}
 
           {result.warnings.length > 0 && (
-            <div className="rounded-xl border border-[#2d313d] bg-[#14161c] px-3.5 py-2.5 text-xs text-gray-400">
-              <div className="font-semibold text-gray-200">파싱 참고·제외 행 ({result.warnings.length}건)</div>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] text-gray-300">
+            <div className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-xs text-gray-500">
+              <div className="font-semibold text-gray-700">파싱 참고·제외 행 ({result.warnings.length}건)</div>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] text-gray-600">
                 {result.warnings.map((warning, idx) => (
-                  <li key={idx} className="text-gray-300">{warning}</li>
+                  <li key={idx} className="text-gray-600">{warning}</li>
                 ))}
               </ul>
             </div>

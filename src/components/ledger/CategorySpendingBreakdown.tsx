@@ -18,10 +18,10 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   if (!active || !payload?.length) return null;
   const item = payload[0].payload;
   return (
-    <div className="rounded-xl border border-[#2e323e] bg-[#1c1e24]/95 px-3.5 py-2.5 text-white shadow-xl backdrop-blur-md">
-      <div className="text-xs font-semibold text-gray-200">{item.name}</div>
-      <div className="text-sm font-bold text-white mt-0.5">{formatMoney(item.value)}</div>
-      <div className="text-[11px] text-gray-400 mt-0.5">{item.ratio.toFixed(1)}%</div>
+    <div className="rounded-xl border border-gray-200 bg-white/95 px-3.5 py-2.5 text-gray-900 shadow-xl backdrop-blur-md">
+      <div className="text-xs font-semibold text-gray-700">{item.name}</div>
+      <div className="text-sm font-bold text-gray-900 mt-0.5">{formatMoney(item.value)}</div>
+      <div className="text-[11px] text-gray-500 mt-0.5">{item.ratio.toFixed(1)}%</div>
     </div>
   );
 }
@@ -48,9 +48,9 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
 
   if (sorted.length === 0) {
     return (
-      <div className="rounded-2xl border border-[#262932] bg-[#1c1e24] p-6 mb-4 shadow-sm text-center">
-        <h3 className="text-base font-bold text-white mb-2">카테고리별 지출</h3>
-        <p className="text-xs text-gray-400">이번 달 지출 내역이 없습니다.</p>
+      <div className="rounded-2xl border border-gray-200 bg-white p-6 mb-4 shadow-sm text-center">
+        <h3 className="text-base font-bold text-gray-900 mb-2">카테고리별 지출</h3>
+        <p className="text-xs text-gray-500">이번 달 지출 내역이 없습니다.</p>
       </div>
     );
   }
@@ -58,18 +58,18 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
   const topCategory = sorted[0];
 
   return (
-    <div className="rounded-2xl border border-[#262932] bg-[#1c1e24] p-5 lg:p-6 mb-4 shadow-sm">
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 mb-4 shadow-sm">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-base font-bold text-white">카테고리별 지출</h2>
-          <p className="mt-1 text-xs sm:text-[13px] text-gray-400">
-            가장 많이 쓴 카테고리는 <strong className="font-semibold text-white">{topCategory.category_name}</strong>
+          <h2 className="text-base font-bold text-gray-900">카테고리별 지출</h2>
+          <p className="mt-1 text-xs sm:text-[13px] text-gray-500">
+            가장 많이 쓴 카테고리는 <strong className="font-semibold text-gray-900">{topCategory.category_name}</strong>
             {' '}({topCategory.ratio}%)
           </p>
         </div>
         <div className="sm:text-right">
-          <span className="text-xs text-gray-400 block mb-0.5">이번 달 지출</span>
-          <span className="text-xl sm:text-2xl font-bold tracking-tight text-white">{formatMoney(totalExpense)}</span>
+          <span className="text-xs text-gray-500 block mb-0.5">이번 달 지출</span>
+          <span className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">{formatMoney(totalExpense)}</span>
         </div>
       </div>
 
@@ -100,10 +100,10 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
                 ))}
               </Pie>
               <Tooltip content={<ChartTooltip />} />
-              <text x="50%" y="46%" textAnchor="middle" className="text-xs fill-gray-400 font-medium">
+              <text x="50%" y="46%" textAnchor="middle" className="text-xs fill-gray-500 font-medium">
                 총 지출
               </text>
-              <text x="50%" y="56%" textAnchor="middle" className="text-lg font-bold fill-white">
+              <text x="50%" y="56%" textAnchor="middle" className="text-lg font-bold fill-gray-900">
                 {total >= 10000 ? `${(total / 10000).toFixed(0)}만` : formatMoney(totalExpense)}
               </text>
             </PieChart>
@@ -120,7 +120,7 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
               <div
                 key={c.category_id}
                 className={`flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer ${
-                  isActive ? 'bg-[#252834]' : 'hover:bg-[#20222a]'
+                  isActive ? 'bg-gray-100' : 'hover:bg-gray-50'
                 }`}
                 onMouseEnter={() => setActiveId(c.category_id)}
                 onMouseLeave={() => setActiveId(null)}
@@ -130,16 +130,16 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
                 <div className="mt-1 h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-medium text-gray-200 truncate">{c.category_name}</span>
-                    <span className="text-sm font-bold text-white whitespace-nowrap">{formatMoney(c.amount)}</span>
+                    <span className="text-sm font-medium text-gray-700 truncate">{c.category_name}</span>
+                    <span className="text-sm font-bold text-gray-900 whitespace-nowrap">{formatMoney(c.amount)}</span>
                   </div>
-                  <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-[#282b36]">
+                  <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-gray-200">
                     <div
                       className="h-full rounded-full transition-all duration-300"
                       style={{ width: `${ratio}%`, backgroundColor: color }}
                     />
                   </div>
-                  <div className="flex justify-end text-[11px] font-medium text-gray-400">
+                  <div className="flex justify-end text-[11px] font-medium text-gray-500">
                     <span>{ratio.toFixed(1)}%</span>
                   </div>
                 </div>
