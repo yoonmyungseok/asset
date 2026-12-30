@@ -23,3 +23,4 @@ google-service-account.json
 data/running-reports/
 data/asset-sheets-config.json
 logs/
+tsconfig.tsbuildinfo
