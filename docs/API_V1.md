@@ -81,7 +81,7 @@
 | PATCH, DELETE | `/api/v1/budgets/[budgetId]` |
 | POST | `/api/v1/ledger-narration` |
 
-`GET /api/v1/budgets?year=&month=`는 해당 월의 예산별 실적(`budget`, 결제 총액 기준 `spent`, `usage_rate_percent = spent ÷ budget × 100`(소수 둘째 자리, 예산 0원이면 `null`), `overrun = max(0, spent − budget)`, `is_overrun`)을 초과액 내림차순으로 반환한다. `POST`는 `(category_id, year, month)` 기준 upsert이며, `PATCH`는 금액 수정, `DELETE`는 삭제를 수행한다. 예산은 최상위(`parent_id = null`) 지출(`type = expense`) 활성 카테고리에만 설정할 수 있고, 잎 카테고리 지정은 422로 거부된다.
+`GET /api/v1/budgets?year=&month=`는 해당 월의 예산별 실적(`budget`, 결제 총액 기준 `spent`, `usage_rate_percent = spent ÷ budget × 100`(소수 둘째 자리, 예산 0원이면 `null`), `overrun = max(0, spent − budget)`, `is_overrun`)을 초과액 내림차순으로 반환한다. 비소비성 시스템 카테고리(`내부이체`, `반환예정`)는 조회 결과 및 `deficit_response.budget_overruns` 입력에서 제외된다. `POST`는 `(category_id, year, month)` 기준 upsert이며, `PATCH`는 금액 수정, `DELETE`는 삭제를 수행한다. 예산은 `내부이체`·`반환예정`을 제외한 최상위(`parent_id = null`) 지출(`type = expense`) 활성 카테고리에만 설정할 수 있고, 잎 카테고리나 `내부이체`·`반환예정` 지정은 422로 거부된다.
 
 ## Categories, tags, payment methods
 

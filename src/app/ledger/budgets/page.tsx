@@ -7,6 +7,7 @@ import MonthNavigator from '@/components/ledger/MonthNavigator';
 import { useLedgerMonth } from '@/hooks/useLedgerMonth';
 import type { Budget, CategoryTree } from '@/types/api';
 import { formatMoney } from '@/lib/utils/format';
+import { isBudgetableCategory } from '@/lib/utils/ledger';
 
 export default function LedgerBudgetsPage() {
   const { year, month, monthQuery } = useLedgerMonth();
@@ -24,9 +25,7 @@ export default function LedgerBudgetsPage() {
         api.getCategories(true),
         api.getBudgets(year, month),
       ]);
-      const expenseParents = categories.filter(
-        (category) => category.parent_id === null && category.type === 'expense',
-      );
+      const expenseParents = categories.filter(isBudgetableCategory);
       setParents(expenseParents);
       setBudgets(budgetList.items);
       setDrafts((prev) => {

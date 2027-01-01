@@ -1,5 +1,33 @@
 import type { LedgerTransaction, RecurringItem } from '@/types/api';
 
+/** 가계부 시스템 비소비성 카테고리명 (클라이언트·서버 공용) */
+export const INTERNAL_TRANSFER_CATEGORY_NAME = '내부이체';
+export const REIMBURSEMENT_OUT_CATEGORY_NAME = '반환예정';
+export const REIMBURSEMENT_IN_CATEGORY_NAME = '반환입금';
+
+/** 월 예산 대상에서 제외하는 비소비성 시스템 지출 카테고리명 */
+export const BUDGET_EXCLUDED_CATEGORY_NAMES: readonly string[] = [
+  INTERNAL_TRANSFER_CATEGORY_NAME,
+  REIMBURSEMENT_OUT_CATEGORY_NAME,
+];
+
+const BUDGET_EXCLUDED_CATEGORY_NAME_SET = new Set<string>(BUDGET_EXCLUDED_CATEGORY_NAMES);
+
+/** 월 예산을 설정·표시할 수 있는 최상위 실지출 활성 카테고리인지 판별한다. */
+export function isBudgetableCategory(category: {
+  parent_id: number | null;
+  type: string;
+  is_active: boolean;
+  name: string;
+}): boolean {
+  return (
+    category.parent_id === null &&
+    category.type === 'expense' &&
+    category.is_active &&
+    !BUDGET_EXCLUDED_CATEGORY_NAME_SET.has(category.name)
+  );
+}
+
 export interface DailyTotal {
   income: number;
   expense: number;

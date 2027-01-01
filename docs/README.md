@@ -19,6 +19,7 @@
 | [TAX_DEDUCTION_MAPPING_DRAFT.md](TAX_DEDUCTION_MAPPING_DRAFT.md) | 현행 | 가계부 카테고리 → 연말정산 공제 유형 매핑표 (M2-1 확정 반영) |
 | [2027_tracking_plan.md](2027_tracking_plan.md) | 추적 | 2027 마일스톤(M1~M5) 진행 추적 계획·로그 |
 | [m2_2_m2_3_design.md](m2_2_m2_3_design.md) | 아카이브 | M2-2(자녀 수별 기본한도)·M2-3(현금영수증 플래그) 구현 설계안 (반영 완료) |
+| [dutch_pay_linked_transaction_design.md](dutch_pay_linked_transaction_design.md) | 설계안 | 더치페이 원거래 연결(`linked_transaction_id`) 설계안 (미구현 초안) |
 
 ## 아카이브 (역사)
 

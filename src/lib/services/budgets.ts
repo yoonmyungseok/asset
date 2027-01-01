@@ -9,6 +9,10 @@ import {
   applySqliteDateRange,
   monthSqliteDateBounds,
 } from "@/lib/sqlite-date-filter";
+import {
+  BUDGET_EXCLUDED_CATEGORY_NAMES,
+  isBudgetableCategory,
+} from "@/lib/utils/ledger";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -34,8 +38,11 @@ async function assertBudgetableCategory(db: DbClient, categoryId: number) {
   if (!category) {
     throw new ServiceError(404, "카테고리를 찾을 수 없습니다.");
   }
-  if (category.parent_id !== null || category.type !== "expense" || !category.is_active) {
-    throw new ServiceError(422, "예산은 최상위 지출 카테고리에만 설정할 수 있습니다.");
+  if (!isBudgetableCategory(category)) {
+    throw new ServiceError(
+      422,
+      "예산은 내부이체·반환예정을 제외한 최상위 지출 카테고리에만 설정할 수 있습니다.",
+    );
   }
   return category;
 }
@@ -110,7 +117,13 @@ export async function getMonthlyBudgetPerformance(
   month: number,
 ): Promise<BudgetPerformanceItem[]> {
   const budgets = await db.budget.findMany({
-    where: { year, month },
+    where: {
+      year,
+      month,
+      category: {
+        name: { notIn: [...BUDGET_EXCLUDED_CATEGORY_NAMES] },
+      },
+    },
     include: BUDGET_INCLUDE,
     orderBy: [{ category: { sort_order: "asc" } }, { category: { id: "asc" } }],
   });
@@ -209,11 +222,10 @@ export async function getDeficitBudgetInputs(
   year: number,
   month: number,
 ): Promise<DeficitBudgetInput[] | null> {
-  const count = await db.budget.count({ where: { year, month } });
-  if (count === 0) {
+  const performance = await getMonthlyBudgetPerformance(db, year, month);
+  if (performance.length === 0) {
     return null;
   }
-  const performance = await getMonthlyBudgetPerformance(db, year, month);
   return performance.map((item) => ({
     categoryKey: item.category_name,
     budget: item.budget,

@@ -8,10 +8,17 @@ import {
   applyCardExpense,
   reverseCardExpense,
 } from "@/lib/services/card-payments";
+import {
+  INTERNAL_TRANSFER_CATEGORY_NAME,
+  REIMBURSEMENT_IN_CATEGORY_NAME,
+  REIMBURSEMENT_OUT_CATEGORY_NAME,
+} from "@/lib/utils/ledger";
 
-export const INTERNAL_TRANSFER_CATEGORY_NAME = "내부이체";
-export const REIMBURSEMENT_OUT_CATEGORY_NAME = "반환예정";
-export const REIMBURSEMENT_IN_CATEGORY_NAME = "반환입금";
+export {
+  INTERNAL_TRANSFER_CATEGORY_NAME,
+  REIMBURSEMENT_IN_CATEGORY_NAME,
+  REIMBURSEMENT_OUT_CATEGORY_NAME,
+};
 
 type TxClient = Prisma.TransactionClient;
 

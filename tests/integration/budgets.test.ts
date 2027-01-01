@@ -8,8 +8,13 @@ import {
   PATCH as updateBudget,
 } from "@/app/api/v1/budgets/[budgetId]/route";
 import { prisma } from "@/lib/db";
+import {
+  getInternalTransferCategory,
+  getReimbursementOutCategory,
+} from "@/lib/services/bank-transfers";
 import { getDeficitBudgetInputs } from "@/lib/services/budgets";
 import { computeDeficitResponse } from "@/lib/services/deficit-response";
+import { isBudgetableCategory } from "@/lib/utils/ledger";
 import { getCategoryId } from "../helpers/seed-ids";
 
 function budgetsUrl(year: number, month: number) {
@@ -236,5 +241,65 @@ describe("budgets API (M3-1)", () => {
     expect(response.isDeficit).toBe(true);
     expect(response.budgetOverruns.items.map((item) => item.categoryKey)).toEqual(["식비"]);
     expect(response.budgetOverruns.items[0].overrun.toString()).toBe("50000");
+  });
+
+  it("excludes internal transfer and reimbursement-out categories from budgets", async () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const internalTransfer = await getInternalTransferCategory();
+    const reimbursementOut = await getReimbursementOutCategory();
+
+    // 화면 필터와 동일한 헬퍼 검증: 기본 지출 카테고리는 허용하고 비소비성 시스템 카테고리·잎·비활성은 제외한다.
+    expect(
+      isBudgetableCategory({
+        parent_id: null,
+        type: "expense",
+        is_active: true,
+        name: "식비",
+      }),
+    ).toBe(true);
+    expect(isBudgetableCategory(internalTransfer)).toBe(false);
+    expect(isBudgetableCategory(reimbursementOut)).toBe(false);
+    expect(
+      isBudgetableCategory({
+        parent_id: null,
+        type: "expense",
+        is_active: false,
+        name: "식비",
+      }),
+    ).toBe(false);
+    expect(
+      isBudgetableCategory({
+        parent_id: 1,
+        type: "expense",
+        is_active: true,
+        name: "외식",
+      }),
+    ).toBe(false);
+
+    // POST API는 내부이체·반환예정 예산 설정을 422로 거부한다.
+    for (const category of [internalTransfer, reimbursementOut]) {
+      const res = await upsertBudgetRoute(
+        new NextRequest("http://localhost:4000/api/v1/budgets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ category_id: category.id, year, month, amount: 100000 }),
+        }),
+      );
+      expect(res.status).toBe(422);
+    }
+
+    // DB에 이미 제외 대상 카테고리 예산 행이 있더라도 목록·적자 대응 입력에서 제외한다.
+    await prisma.budget.createMany({
+      data: [
+        { category_id: internalTransfer.id, year, month, amount: 50000 },
+        { category_id: reimbursementOut.id, year, month, amount: 30000 },
+      ],
+    });
+    const listRes = await listBudgets(new NextRequest(budgetsUrl(year, month)));
+    expect(listRes.status).toBe(200);
+    expect(((await listRes.json()) as { items: unknown[] }).items).toEqual([]);
+    expect(await getDeficitBudgetInputs(prisma, year, month)).toBeNull();
   });
 });
