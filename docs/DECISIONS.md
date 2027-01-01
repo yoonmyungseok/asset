@@ -40,6 +40,13 @@
 
 - `AGENTS.md` 상단 블록은 `next dev`가 재생성할 수 있음 — 커밋 시 함께 두거나 재생성 허용.
 
+## AI 자산 분석 (Gemini 무료 티어 비식별 파이프라인)
+
+- **무료 티어 전용 다단계 폴백**: 결제 계정 미연동 전제, `GEMINI_MODELS` 기본 6종 체인(`gemini-helium` → `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`) → 로컬 Ollama(`qwen3.5:9b`, 루프백 강제) → 결정적 템플릿 순으로 폴백한다. `Google Search Grounding`은 기본 비활성화한다.
+- **3중 비식별·Fail-Closed**: 화이트리스트 DTO, 유형+순번 별칭 치환(`DC_PENSION #1`, `신용카드 #1` 등), `assertSanitizedPayload`(계좌번호·주민번호·실명·금융사·키/토큰·적요/메모 차단)를 외부 전송 직전에 강제한다. `G0-1` 확정 정책에 따라 총급여는 원값, 보유 종목은 `symbol`/종목명 포함, 구독은 카테고리 월 합계만 전송한다.
+- **단락 규칙 및 캐시**: `SanitizeViolationError`는 폴백 없이 즉시 차단하고, `401`/`403`·키 미설정은 나머지 Gemini 모델을 건너뛰고 즉시 로컬 폴백으로 전환한다. 동일 `(report_type, period_key, input_hash)`는 `data/ai-cache/` SHA-256 해시 캐시를 재사용한다.
+- **전월 비교·보조 파서 경계**: 직전 캐시 요약(`prev_summary`)은 비식별 재검증 통과 시에만 포함하며 오염된 캐시는 제외한다. 공개 카드 혜택 파서(`src/lib/ai/card-benefit-parser.ts`, `scripts/parse-card-benefits.ts`)는 DB 무변경 초안 JSON 출력 전용이다. 모든 AI 출력은 참고용이며 고정 면책 문구를 포함한다. 상세는 [gemini_asset_analysis_plan.md](gemini_asset_analysis_plan.md) 참고.
+
 ## 문서
 
 - 현재 구조: `docs/` (본 디렉터리, [README.md](README.md)).

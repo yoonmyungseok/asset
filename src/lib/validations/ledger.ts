@@ -272,13 +272,15 @@ export const ledgerSummaryResponseSchema = z.object({
 export const narrationRequestSchema = z.object({
   year: z.number().int().min(2000).max(2100),
   month: z.number().int().min(1).max(12),
+  provider: z.enum(["ollama", "gemini", "auto"]).optional(),
 });
 
 export const narrationResponseSchema = z.object({
   year: z.number().int(),
   month: z.number().int(),
   text: z.string(),
-  source: z.enum(["llm", "template"]),
+  source: z.enum(["gemini", "llm", "template"]),
+  model: z.string().optional(),
 });
 
 export const tagResponseSchema = z.object({

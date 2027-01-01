@@ -166,12 +166,18 @@ export default function LedgerAnalysisPage() {
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <h2 className="text-base font-bold text-gray-900">이달의 가계부 요약</h2>
             <span className="rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
-              {narration.source === 'llm' ? '로컬 LLM 서술' : '규칙 기반 요약'}
+              {narration.source === 'gemini'
+                ? `Gemini 서술${narration.model ? ` (${narration.model})` : ''}`
+                : narration.source === 'llm'
+                  ? '로컬 LLM 서술'
+                  : '규칙 기반 요약'}
             </span>
           </div>
           <p className="text-sm leading-relaxed text-gray-700">{narration.text}</p>
           <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-            ※ 규칙 결과를 문장으로만 푼 것으로 투자자문·매매 권유가 아닙니다. 데이터는 이 기기의 로컬 모델(또는 내장 규칙)으로만 처리됩니다.
+            {narration.source === 'gemini'
+              ? '※ 비식별 집계 규칙 결과를 문장으로만 푼 것으로 투자자문·매매 권유가 아닙니다.'
+              : '※ 규칙 결과를 문장으로만 푼 것으로 투자자문·매매 권유가 아닙니다. 데이터는 이 기기의 로컬 모델(또는 내장 규칙)으로만 처리됩니다.'}
           </p>
         </section>
       )}

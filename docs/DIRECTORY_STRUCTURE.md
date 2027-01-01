@@ -16,6 +16,9 @@ asset/
 │   ├── run-prisma.ts           # DATABASE_URL 정규화, db CLI
 │   ├── migrate-db.ts           # 레거시 자산 DB
 │   ├── migrate-self-care-db.ts # self-care → 통합 DB
+│   ├── ai-asset-report.ts      # 통합 AI 자산 분석 리포트 CLI (monthly/weekly/portfolio/tax)
+│   ├── parse-card-benefits.ts  # 공개 카드 혜택 텍스트 → 초안 JSON CLI (DB 무변경)
+│   ├── monthly-pension-report.ts # 월간 연금·ISA 리포트 생성
 │   ├── doc-audit.ts            # API route·page 목록 (문서 동기화 점검)
 │   └── restart-launch.ps1      # dev 서버 재시작 (Windows)
 ├── src/
@@ -33,6 +36,7 @@ asset/
 │   │   ├── diet/, food-settings/
 │   │   └── settings/[[...slug]]/
 │   ├── components/
+│   │   ├── dashboard/          # AiBriefingCard, YearEndChecklistCard 등
 │   │   ├── layout/             # AppLayout, AppInitializer
 │   │   └── care/               # 건강 UI
 │   │       ├── ui/             # Button, Modal, Toast, …
@@ -45,6 +49,7 @@ asset/
 │   │   ├── db.ts               # createPrismaClient() (PrismaBetterSqlite3, unixepoch-ms) + 싱글톤
 │   │   ├── database-path.ts
 │   │   ├── decimal.ts, api-error.ts, service-error.ts
+│   │   ├── ai/                 # 비식별 AI 분석(sanitize, builder, gemini, provider, cache, schema, parser)
 │   │   ├── api/                # client.ts, route-utils, serializers
 │   │   ├── services/           # 자산 도메인 서비스 (*.ts)
 │   │   ├── validations/        # 자산 Zod
@@ -74,7 +79,7 @@ asset/
 
 ## 무시·로컬 only
 
-- `.env`, `data/*.db`, Google 서비스 계정 JSON — 커밋 금지
+- `.env`, `data/*.db`, `data/ai-cache/`, `logs/`, Google 서비스 계정 JSON — 커밋 금지
 - `.next/`, `node_modules/`, `src/generated/prisma/`
 
 ## 레거시 저장소

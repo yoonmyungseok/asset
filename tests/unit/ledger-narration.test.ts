@@ -209,3 +209,59 @@ describe("buildNarrationUserPrompt", () => {
     expect(Decimal.isDecimal(summary.deficit)).toBe(false);
   });
 });
+
+describe("narrateRuleSummary — Gemini 다단계 폴백 (Phase G4-1)", () => {
+  it("strips subscription_names before calling Gemini and falls back across models", async () => {
+    const seenPrompts: string[] = [];
+    const calledModels: string[] = [];
+
+    const result = await narrateRuleSummary(buildSummary(), {
+      provider: "gemini",
+      geminiApiKey: "test-key",
+      geminiModels: ["gemini-helium", "gemini-3.8-flash"],
+      geminiGenerateImpl: async ({ model, userPrompt }) => {
+        calledModels.push(model);
+        seenPrompts.push(userPrompt);
+        if (model === "gemini-helium") {
+          throw Object.assign(new Error("429 RESOURCE_EXHAUSTED"), { status: 429 });
+        }
+        return "2027년 1월은 식비 예산 초과로 200,000원 적자입니다.";
+      },
+    });
+
+    expect(result.source).toBe("gemini");
+    expect(result.model).toBe("gemini-3.8-flash");
+    expect(calledModels).toEqual(["gemini-helium", "gemini-3.8-flash"]);
+    // G0-1 규칙: 개별 구독명(테스트구독)은 Gemini 프롬프트에 포함되지 않아야 한다.
+    expect(seenPrompts[0]).not.toContain("테스트구독");
+    expect(seenPrompts[0]).not.toContain("subscription_names");
+    expect(seenPrompts[0]).toContain('"subscription_count":1');
+  });
+
+  it("short-circuits Gemini on 401 auth error and falls back to loopback Ollama", async () => {
+    const geminiCalls: string[] = [];
+    const ollamaUrls: string[] = [];
+
+    const result = await narrateRuleSummary(buildSummary(), {
+      provider: "auto",
+      geminiApiKey: "bad-key",
+      geminiModels: ["gemini-helium", "gemini-3.8-flash"],
+      geminiGenerateImpl: async ({ model }) => {
+        geminiCalls.push(model);
+        throw Object.assign(new Error("401 API_KEY_INVALID"), { status: 401 });
+      },
+      fetchImpl: vi.fn(async (url: string | URL | Request) => {
+        ollamaUrls.push(String(url));
+        return new Response(
+          JSON.stringify({ message: { content: "로컬 Ollama 폴백 문장입니다." } }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }) as unknown as typeof fetch,
+    });
+
+    expect(geminiCalls).toEqual(["gemini-helium"]);
+    expect(ollamaUrls).toHaveLength(1);
+    expect(new URL(ollamaUrls[0]).hostname).toBe("127.0.0.1");
+    expect(result.source).toBe("llm");
+  });
+});

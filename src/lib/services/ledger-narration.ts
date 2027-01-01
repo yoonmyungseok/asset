@@ -1,5 +1,18 @@
+import { GoogleGenAI } from "@google/genai";
 import Decimal from "decimal.js";
 
+import {
+  classifyGeminiError,
+  DEFAULT_GEMINI_TIMEOUT_MS,
+  GeminiClientError,
+  parseGeminiModelsFromEnv,
+  redactApiKey,
+} from "@/lib/ai/gemini-client";
+import {
+  assertSanitizedPayload,
+  SanitizeViolationError,
+  type SanitizeGuardContext,
+} from "@/lib/ai/sanitize";
 import { ServiceError } from "@/lib/service-error";
 import type { DeficitResponse } from "@/lib/services/deficit-response";
 import type { MonthlySurplusAllocationResult } from "@/lib/services/surplus-allocation";
@@ -17,7 +30,8 @@ const SYSTEM_PROMPT =
   "입력된 규칙 결과(JSON)에 있는 수치만 사용해 3~5문장의 한국어 요약으로 바꿔라. " +
   "새로운 수치를 계산하거나, 새로운 조언·투자 권유·매매 권유를 하지 마라.";
 
-export type NarrationSource = "llm" | "template";
+export type NarrationSource = "gemini" | "llm" | "template";
+export type NarrationProviderMode = "ollama" | "gemini" | "auto";
 
 /** M3-6 결정사항: 서술 입력은 화면 집계 수준으로 한정한다 (원거래 행·계좌 식별자 제외). */
 export type NarrationRuleSummary = {
@@ -111,9 +125,22 @@ export function toNarrationRuleSummary(
   };
 }
 
-export function buildNarrationUserPrompt(summary: NarrationRuleSummary): string {
+/**
+ * Gemini 외부 전송용 비식별 요약 변환 (G0-1 확정: 개별 구독명 제외, 구독 건수·월 합계만 유지).
+ */
+export function toGeminiSanitizedNarrationSummary(summary: NarrationRuleSummary) {
+  const { subscription_names, ...rest } = summary;
+  return {
+    ...rest,
+    subscription_count: subscription_names.length,
+  };
+}
+
+export function buildNarrationUserPrompt(summary: NarrationRuleSummary | Record<string, unknown>): string {
+  const year = typeof summary.year === "number" ? summary.year : "";
+  const month = typeof summary.month === "number" ? summary.month : "";
   return (
-    `다음 ${summary.year}년 ${summary.month}월 가계부 규칙 결과를 한국어로 3~5문장으로 풀어줘.\n` +
+    `다음 ${year}년 ${month}월 가계부 규칙 결과를 한국어로 3~5문장으로 풀어줘.\n` +
     `결과 JSON: ${JSON.stringify(summary)}`
   );
 }
@@ -143,13 +170,28 @@ export function buildTemplateNarration(summary: NarrationRuleSummary): string {
 export type NarrationResult = {
   text: string;
   source: NarrationSource;
+  model?: string;
 };
 
+export type GeminiNarrationGenerateFn = (params: {
+  apiKey: string;
+  model: string;
+  systemInstruction: string;
+  userPrompt: string;
+  timeoutMs: number;
+}) => Promise<string>;
+
 export type NarrationDependencies = {
+  provider?: NarrationProviderMode;
   fetchImpl?: typeof fetch;
   baseUrl?: string;
   model?: string;
   timeoutMs?: number;
+  geminiApiKey?: string;
+  geminiModels?: string[];
+  geminiTimeoutMs?: number;
+  geminiGenerateImpl?: GeminiNarrationGenerateFn;
+  guardContext?: SanitizeGuardContext;
 };
 
 function readEnv(name: string): string | undefined {
@@ -157,10 +199,106 @@ function readEnv(name: string): string | undefined {
   return value ? value : undefined;
 }
 
+function resolveNarrationProvider(override?: NarrationProviderMode): NarrationProviderMode {
+  const candidate = (
+    override ??
+    readEnv("LEDGER_NARRATION_PROVIDER") ??
+    readEnv("AI_PROVIDER") ??
+    "ollama"
+  ).toLowerCase();
+  if (candidate === "gemini" || candidate === "auto" || candidate === "ollama") {
+    return candidate;
+  }
+  return "ollama";
+}
+
+async function defaultGeminiTextGenerate(params: {
+  apiKey: string;
+  model: string;
+  systemInstruction: string;
+  userPrompt: string;
+  timeoutMs: number;
+}): Promise<string> {
+  const ai = new GoogleGenAI({ apiKey: params.apiKey });
+  const response = await ai.models.generateContent({
+    model: params.model,
+    contents: params.userPrompt,
+    config: {
+      systemInstruction: params.systemInstruction,
+      temperature: 0,
+      abortSignal: AbortSignal.timeout(params.timeoutMs),
+    },
+  });
+  return response.text ?? "";
+}
+
+function clampNarration(text: string): string {
+  const trimmed = text.trim();
+  return trimmed.length > NARRATION_MAX_CHARS ? trimmed.slice(0, NARRATION_MAX_CHARS) : trimmed;
+}
+
+async function tryGeminiNarration(
+  summary: NarrationRuleSummary,
+  dependencies: NarrationDependencies,
+): Promise<NarrationResult | null> {
+  const sanitized = toGeminiSanitizedNarrationSummary(summary);
+  // 외부 전송 직전 3중 비식별 가드 강제 (위반 시 폴백 없이 즉시 차단)
+  assertSanitizedPayload(sanitized, dependencies.guardContext);
+
+  const apiKey = (dependencies.geminiApiKey ?? readEnv("GEMINI_API_KEY") ?? "").trim();
+  if (!apiKey) {
+    return null;
+  }
+
+  const models = dependencies.geminiModels ?? parseGeminiModelsFromEnv();
+  const timeoutMs = dependencies.geminiTimeoutMs ?? DEFAULT_GEMINI_TIMEOUT_MS;
+  const generateImpl = dependencies.geminiGenerateImpl ?? defaultGeminiTextGenerate;
+  const userPrompt = buildNarrationUserPrompt(sanitized);
+
+  for (const model of models) {
+    try {
+      const raw = await generateImpl({
+        apiKey,
+        model,
+        systemInstruction: SYSTEM_PROMPT,
+        userPrompt,
+        timeoutMs,
+      });
+      const content = clampNarration(raw);
+      if (content) {
+        return { text: content, source: "gemini", model };
+      }
+    } catch (error) {
+      if (error instanceof SanitizeViolationError) {
+        throw error;
+      }
+      const classified = classifyGeminiError(error, model, apiKey);
+      // 단락 규칙: 인증 오류(401/403)는 나머지 Gemini 모델을 건너뛰고 즉시 로컬 폴백
+      if (classified instanceof GeminiClientError && classified.kind === "auth") {
+        redactApiKey(classified.message, apiKey);
+        return null;
+      }
+    }
+  }
+
+  return null;
+}
+
 export async function narrateRuleSummary(
   summary: NarrationRuleSummary,
   dependencies: NarrationDependencies = {},
 ): Promise<NarrationResult> {
+  const provider = resolveNarrationProvider(dependencies.provider);
+
+  // 1. Gemini 6모델 체인 (provider="gemini" | "auto"일 때만 외부 호출)
+  if (provider === "gemini" || provider === "auto") {
+    const geminiResult = await tryGeminiNarration(summary, dependencies);
+    if (geminiResult) {
+      return geminiResult;
+    }
+  }
+
+  // 2. 로컬 Ollama (루프백 강제 — 기존 M3-6 정책 100% 보존)
   const baseUrl = dependencies.baseUrl ?? readEnv("OLLAMA_BASE_URL") ?? DEFAULT_OLLAMA_BASE_URL;
   const model = dependencies.model ?? readEnv("OLLAMA_MODEL") ?? DEFAULT_OLLAMA_MODEL;
   const timeoutMs = dependencies.timeoutMs ?? OLLAMA_TIMEOUT_MS;
@@ -195,13 +333,14 @@ export async function narrateRuleSummary(
     const data = (await response.json()) as {
       message?: { content?: unknown };
     };
-    const content = typeof data.message?.content === "string" ? data.message.content.trim() : "";
+    const content = typeof data.message?.content === "string" ? clampNarration(data.message.content) : "";
     if (!content) {
       throw new Error("LLM 응답이 비어 있습니다.");
     }
     return {
-      text: content.length > NARRATION_MAX_CHARS ? content.slice(0, NARRATION_MAX_CHARS) : content,
+      text: content,
       source: "llm",
+      model,
     };
   } catch {
     return { text: buildTemplateNarration(summary), source: "template" };

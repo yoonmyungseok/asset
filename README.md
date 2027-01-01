@@ -37,6 +37,8 @@ npm run dev
 | `DATABASE_URL` | SQLite 경로. 예제는 `file:./data/asset.db`이며 앱의 상대 경로는 프로젝트 루트 기준입니다. |
 | `PORT` | 예제값은 4000입니다. 제공된 `dev`와 `start` 스크립트는 `-p 4000`을 직접 지정합니다. |
 | `GOOGLE_APPLICATION_CREDENTIALS` 또는 `GOOGLE_SERVICE_ACCOUNT_EMAIL`과 `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, 또는 `GOOGLE_SERVICE_ACCOUNT_JSON` | 선택 사항인 Google Sheets 서비스 계정 설정. 시트 설정은 `/settings/health`에서 관리합니다. |
+| `AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODELS`, `AI_REDACT_NAMES` | 선택 사항인 비식별 AI 자산 분석 설정 (무료 티어 6모델 체인, 금지 실명 차단어). |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | 로컬 Ollama 서술/폴백 설정 (기본 `http://127.0.0.1:11434`, `qwen3.5:9b`, 루프백 강제). |
 
 ## 명령어
 
@@ -52,6 +54,7 @@ npm run dev
 | `npm run db:seed` | `prisma.config.ts` 기준 기본 데이터와 건강 시드 입력 |
 | `npm run db:studio` | Prisma Studio 실행 |
 | `npm run report:pension` | 월간 연금·ISA 리포트 생성 (`logs/pension-report-YYYY-MM.md`, `--month YYYY-MM`·`--dry-run` 지원) |
+| `npm run report:ai` | 비식별 AI 자산 분석 리포트 생성 (`logs/ai-asset-report-*.md`, `--type monthly\|weekly\|portfolio\|tax`, `--dry-run`, `--force` 지원) |
 
 ## PM2로 실행하기
 
@@ -91,6 +94,7 @@ pm2 delete asset  # PM2 목록에서 제거
 | `src/app/` | 화면과 API 라우트 |
 | `src/components/` | 공통 UI 및 건강·대시보드 컴포넌트 |
 | `src/lib/services/`, `src/lib/api/` | 자산 서비스와 API 클라이언트 |
+| `src/lib/ai/` | 비식별 AI 분석 파이프라인, 다단계 폴백, 캐시, 카드 혜택 초안 파서 |
 | `src/lib/care/` | 건강 서비스, 계산 및 Google Sheets 연동 |
 | `src/generated/prisma/` | Prisma 7 생성 클라이언트 (Git·ESLint 제외, `prisma generate`로 재생성) |
 | `prisma.config.ts` | Prisma 7 CLI 설정 (스키마, 마이그레이션·시드, `DATABASE_URL`) |

@@ -53,7 +53,7 @@
 ### 검증 상태 (2027-01-01 갱신)
 - `npx tsc --noEmit`: 통과 (2027-01-01 재실행)
 - `npm run lint`: 오류 0건 (기존 경고 22건 유지, 신규 경고 0건, 2027-01-01 재실행)
-- `npm test` (프록시 환경변수 해제 실행): **70개 테스트 파일, 889/889 통과** (2027-01-01 재실행, `account_types` 상수화·`PRODUCTIVE_ISA`·절세 시뮬레이터 확장 단위·통합 테스트 포함)
+- `npm test` (프록시 환경변수 해제 실행): **80개 테스트 파일, 940/940 통과** (2027-01-01 재실행, `account_types` 상수화·`PRODUCTIVE_ISA`·절세 시뮬레이터 확장 및 Gemini AI 분석 G1~G5 단위·통합 테스트 포함)
 - 운영 서버: PM2 `asset` `online` 상태 (2027-01-01 확인, 금번 변경분은 미빌드·미리로드).
 - `data/asset.db` SHA-256: `5c617b679e567451e5e173316dd304aa2e25b5d191f8310a38ff7e7666b0414a` (금번 코드 변경에서는 `npm run db:seed` 미실행 — `PRODUCTIVE_ISA` 시드 운영 반영은 백업·승인 후).
 
@@ -187,6 +187,7 @@ M1은 1월 거래가 쌓이기 시작하는 시점이라 최우선이다. 단, �
 
 ## 4. 추적 로그
 
+| 2027-01-01 | AI 분석 G0~G6-1·G6-3 | 🟡 G0~G5·G6-1 완료 / G6-3 등록 완료 (G6-2 승인 대기) | Gemini 무료 티어 비식별 자산 AI 분석 파이프라인([gemini_asset_analysis_plan.md](gemini_asset_analysis_plan.md)): G0~G5·G6-1 완료, G6-3 `launchd` 주간/월간 plist 등록 완료(잔여: 2회 연속 `REPORT_OK` 로그 확인). 잔여: G6-2(빌드·PM2 재기동) 사용자 승인 |
 | 2027-01-01 | M5-1 확장 · `account_types` | ✅ 구현·테스트 완료 (889/889) | `src/lib/constants/account-types.ts` 신설로 계좌 유형 코드·시드(`PRODUCTIVE_ISA` 추가) 일원화 및 `seed.ts`·`core.ts`·`surplus-allocation.ts`·`year-end-checklist.ts`·`drift-report.ts` 연동. `tax-saving-simulator.ts`·API(`GET /api/v1/tax/saving-simulation`)·검증·타입·클라이언트·UI(`TaxSavingSimulatorSection.tsx`)에 연금저축(600만)·IRP(900만, 청년 `is_youth` 16.5% 우선 배정)·생산적금융 ISA(청년·총급여 7,500만 이하 10%, 최대 200만) 확장 및 `docs/API_V1.md` 현행화. `tsc --noEmit` 통과, `npm run lint` 오류 0건(기존 경고 22건), `npm test`(프록시 해제) **70파일 889/889 통과**. 잔여: 운영 DB `db:seed` 반영(백업·승인 후)·빌드/PM2 리로드·`/ledger/tax-card` 브라우저 확인·법령 세부 원문 대조 |
 | 2027-01-01 | 추적 문서 | ✅ 2027-01-01 현행화 | 기준 커밋 `4750a20` 반영: 더치페이 원거래 연결(`6832446`·`fecb10b`·`187606f`), 계좌·부채 삭제 보호(`e9c8971`), 태그 추천·미발급확정(`b3c9f16`), 선불 결제수단(`d06a7b8`), 계좌이체 입력 순서(`1bad0f4`), 태그 버튼 UI(`dce7ab6`), NFT 추적 제외(`7e0e2c4`), Prisma 7 + `better-sqlite3` 어댑터(`unixepoch-ms`) 전환(`4750a20`), 2027 시행 세제 검토 항목(청년 IRP·생산적금융 ISA·청년미래적금·고배당 배당소득 분리과세) 및 DB 메타데이터 공백(`tags` 0건·부채 금리 0/2·`min_spending` 3/17·`DateTime` 혼재·백업 11개·`launchd` 미등록) 반영. DB 무변경, `data/asset.db` SHA-256 `bd2308b36a5cad5d4dde4da1bd23783e5a6dffae8decc9919962ed9eaf8ed7f0` |
 | 2027-01-01 | 인프라·가계부 | ✅ 커밋·운영 반영 | `4750a20` Prisma 7(`@prisma/adapter-better-sqlite3`, `unixepoch-ms`) 전환 · `7e0e2c4` NFT 추적 제외 · `dce7ab6` 세금 태그 버튼 UI · `1bad0f4` 계좌이체 입력 순서 · `d06a7b8` 선불 결제수단(`네이버페이`·`상품권`·`지역화폐`) · `b3c9f16` 2027 세금 카드 규칙 및 태그 추천(`tax-tag-recommendations.ts`) · `e9c8971` 계좌·부채 삭제 보호 및 스냅샷 정리 · `187606f`/`fecb10b`/`6832446` 더치페이 원거래 연결(`linked_transaction_id`) S1~S6 완료·운영 DB 반영 |

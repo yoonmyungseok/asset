@@ -20,6 +20,7 @@
 | [2027_tracking_plan.md](2027_tracking_plan.md) | 추적 | 2027 마일스톤(M1~M5) 진행 추적 계획·로그 |
 | [m2_2_m2_3_design.md](m2_2_m2_3_design.md) | 아카이브 | M2-2(자녀 수별 기본한도)·M2-3(현금영수증 플래그) 구현 설계안 (반영 완료) |
 | [dutch_pay_linked_transaction_design.md](dutch_pay_linked_transaction_design.md) | 설계안 | 더치페이 원거래 연결(`linked_transaction_id`) 설계안 (미구현 초안) |
+| [gemini_asset_analysis_plan.md](gemini_asset_analysis_plan.md) | 추적 | Gemini API(무료 티어) 비식별 자산 AI 분석 자동화 구현 계획·체크리스트 (G0~G6) |
 
 ## 아카이브 (역사)
 

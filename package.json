@@ -16,12 +16,14 @@
     "db:import": "tsx scripts/migrate-db.ts",
     "db:studio": "tsx scripts/run-prisma.ts studio",
     "report:pension": "tsx scripts/monthly-pension-report.ts",
+    "report:ai": "tsx scripts/ai-asset-report.ts",
     "lint": "eslint .",
     "postinstall": "prisma generate"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.17",
     "@astryxdesign/theme-neutral": "0.7.17",
+    "@google/genai": "^3.12.0",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@stylexjs/stylex": "0.19.2",

@@ -10,12 +10,14 @@ vi.mock("@/lib/api/client", () => ({ api: {
   getCashflowTrend: async () => [], getLiabilities: async () => [],
   getTaxCardTracker: async () => ({}), getAccountPerformance: async () => [],
   getYearEndChecklist: mocks.checklist,
+  getAiBriefing: async () => ({ cached: false, report_type: "monthly", period_key: "2027-01", source: null, model: null, attempted_models: [], input_hash: null, created_at: null, report: null }),
 } }));
 vi.mock("@/components/layout/AppLayout", () => ({ PageHeader: () => React.createElement("h1", null, "대시보드") }));
 vi.mock("@/components/dashboard/AssetAllocationChart", () => ({ AssetAllocationChart: () => null }));
 vi.mock("@/components/dashboard/CashflowCard", () => ({ CashflowCard: () => null, formatAsOf: () => "" }));
 vi.mock("@/components/dashboard/InsightCards", () => ({ InsightCards: () => null }));
 vi.mock("@/components/dashboard/TaxCardSummary", () => ({ TAX_TRACKER_YEAR: 2027, TaxCardSummary: () => null }));
+vi.mock("@/components/dashboard/AiBriefingCard", () => ({ AiBriefingCard: () => null }));
 vi.mock("@/components/dashboard/InvestmentSnapshot", () => ({ InvestmentSnapshot: () => null }));
 vi.mock("@/components/dashboard/DashboardAlerts", () => ({ DashboardAlerts: () => null }));
 vi.mock("@/components/dashboard/NetWorthTrendChart", () => ({ NetWorthTrendChart: () => null }));

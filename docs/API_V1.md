@@ -73,7 +73,7 @@
 `GET /api/v1/ledger-transactions/summary?year=&month=&group_by=category&basis=gross|net`은 기존 결제 총액(`total_expense`, `by_category`, `by_card`)을 유지하고, 정산(반환) 거래 분리 집계 필드(`reimbursement_out_total`, `reimbursement_in_total`, `linked_reimbursement_in_total`, `linked_out_repaid_total`, `unlinked_reimbursement_offset`, `unallocated_reimbursement_offset`, `net_expense`, `net_expense_cashflow`, `by_category_net`)와 월 잉여금 우선순위 배분 결과(`surplus_allocation`)를 함께 반환한다.
 `basis`(기본 `gross`, 그 외 `422`)는 `deficit_response`의 `budget_overruns`·`top_increases`·`fixed_expense` 계산 기준을 결정하며, 적자 판정(`is_deficit`, `deficit`)과 `surplus_allocation`은 항상 `net_expense` 기준이다. 실소비 계산은 원거래 연결 정산(G1: 원거래 귀속월·카테고리 직접 차감)과 대납 회수(G2: 실소비 차감 및 G3 상계 제외)를 분리하고, `linked_transaction_id IS NULL`인 기존 거래(G3)에만 현행 `max(0, unlinked_in - unlinked_out)` fallback을 적용한다. 연말정산 카드 트래커(`GET /api/v1/tax/card-tracker`)는 기존과 동일하게 결제 총액(`type=expense`) 기준이며 `reimbursement_in`을 차감하지 않는다.
 `surplus_allocation`은 실소비 기준 잉여금(`total_income - net_expense`)을 비상금(최근 6개월 평균 지출 × 6개월 목표 부족분) → 고금리 부채(연 7% 이상, 금리 내림차순) → 연금 세액공제 한도(`IRP`·`PENSION_SAVINGS` 당해 연도 잔여 한도) → `ISA` 당해 연도 잔여 한도 → 일반 투자 순으로 배분하고, 각 단계의 근거 수치(`emergency_fund`, `avg_monthly_expense`, 잔여 한도)와 미배분 사유(`skipped_reason`)를 포함한다.
-`POST /api/v1/ledger-narration`은 `{ year, month }`를 받아 해당 월의 규칙 결과 집계(`surplus_allocation`·`deficit_response` 수준, 원거래 행·계좌 식별자 제외)를 로컬 Ollama(`POST {OLLAMA_BASE_URL}/api/chat`, `stream: false`, `temperature: 0`)로 문장 변환해 `{ year, month, text, source }`로 반환한다. `source`는 `llm`(서술 성공) 또는 `template`(미기동·타임아웃·오류 시 결정적 폴백)이다. 호출 대상은 코드 레벨에서 루프백(`127.0.0.1`·`localhost`)으로 강제한다. `/ledger/analysis`의 "문장으로 보기" 버튼이 이 API를 호출한다.
+`POST /api/v1/ledger-narration`은 `{ year, month, provider? }`를 받아 해당 월의 규칙 결과 집계(`surplus_allocation`·`deficit_response` 수준, 원거래 행·계좌 식별자 제외)를 문장으로 변환해 `{ year, month, text, source, model? }`로 반환한다. `provider`는 `ollama`(기본값, 기존 호환) / `gemini` / `auto`를 지원한다. `ollama` 분기에서는 코드 레벨 루프백(`127.0.0.1`·`localhost`·`::1`) 강제(`assertLoopbackUrl`)를 그대로 유지하며, `gemini`/`auto` 분기에서는 구독명 제거 및 비식별 가드 통과 후 Gemini 무료 6모델 체인 → 로컬 Ollama → 결정적 템플릿 순으로 폴백한다. `source`는 `gemini` | `llm` | `template`이다. `/ledger/analysis`의 "문장으로 보기" 버튼이 이 API를 호출한다.
 
 `deficit_response`는 같은 월의 적자 대응 추천 근거다. 적자 판정(`is_deficit`)만 실소비 기준이고, ① 예산 초과 목록(`budget_overruns`, M3-1 예산 기준, 없으면 `skipped_reason: NO_DATA`) ② 직전 3개월 평균 대비 증가 상위 3개(`top_increases`, 평균 0원은 `change_rate_percent: null` + `is_new`) ③ 고정비 비중(`fixed_expense`, `fixed_ratio_percent`) ④ 구독 목록(`subscriptions`, 활성 정기 지출 중 `문화/구독`·최상위 `구독`, 연 단위 월 환산)을 근거 수치와 함께 반환한다. 흑자·균형 달에도 근거 수치는 그대로 계산하고 `skipped_reason: NO_DEFICIT`으로 구분한다. `/ledger/analysis`의 "적자 대응 추천" 카드가 이 필드를 표시한다.
 
@@ -153,6 +153,16 @@
 
 `institutions`는 DB가 아니라 `src/lib/data/institutions.ts` 정적 목록을 반환한다.
 
+## AI 분석 (브리핑)
+
+| Method | Path |
+|--------|------|
+| GET, POST | `/api/v1/ai/briefing` |
+
+`GET /api/v1/ai/briefing?type=monthly&year=&month=`는 `data/ai-cache/`(또는 `AI_CACHE_DIR`)의 캐시 파일만 읽어 반환한다(외부 LLM 호출 0회, 캐시 미스 시 `cached: false`, `report: null`). `type`은 `monthly` | `weekly` | `portfolio` | `tax`(기본 `monthly`).
+
+`POST /api/v1/ai/briefing`은 `{ type?, year?, month?, provider?, force? }`를 받아 ① 비식별 통합 페이로드 생성(`buildSanitizedAssetReport`, 직전 캐시 요약 `prev_summary` 비식별 재검증 포함) ② SHA-256 입력 해시 캐시 확인 ③ 캐시 미스 또는 `force: true` 시 다단계 폴백(`Gemini 무료 6모델 → 로컬 Ollama(루프백) → 결정적 템플릿`)을 실행해 `{ cached, report_type, period_key, source, model, attempted_models, input_hash, created_at, report }`를 반환한다. 금지 6대 항목 위반(`SanitizeViolationError`) 시 폴백 없이 `422`로 즉시 차단한다.
+
 ## Market
 
 | Method | Path |
@@ -162,4 +172,4 @@
 
 쿼리 파라미터·body 스키마는 각 `route.ts`와 `src/lib/validations`를 참고한다.
 
-라우트 목록은 `src/app/api/v1/**/route.ts` 기준 — **2027-01-01** 현행화 (더치페이 `linked_transaction_id` · `basis=gross|net` 반영).
+라우트 목록은 `src/app/api/v1/**/route.ts` 기준 — **2027-01-01** 현행화 (더치페이 `linked_transaction_id` · `basis=gross|net` · AI 브리핑 `/api/v1/ai/briefing` · `ledger-narration` provider 확장 반영).

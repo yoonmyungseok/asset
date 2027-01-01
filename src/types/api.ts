@@ -384,7 +384,47 @@ export interface LedgerNarration {
   year: number;
   month: number;
   text: string;
-  source: "llm" | "template";
+  source: "gemini" | "llm" | "template";
+  model?: string;
+}
+
+export type AiBriefingReportType = "monthly" | "weekly" | "portfolio" | "tax";
+export type AiBriefingSource = "gemini" | "ollama" | "template";
+
+export interface AiBriefingHealthSignal {
+  domain: "cashflow" | "portfolio" | "tax" | "debt";
+  status: "good" | "watch" | "action";
+  summary: string;
+}
+
+export interface AiBriefingActionItem {
+  priority: number;
+  category: "cashflow" | "portfolio" | "tax" | "card" | "debt";
+  title: string;
+  rationale: string;
+}
+
+export interface AiBriefingReport {
+  headline: string;
+  health_signals: AiBriefingHealthSignal[];
+  cross_insights: string[];
+  cashflow_review: string;
+  portfolio_review: string;
+  tax_strategy: string;
+  action_items: AiBriefingActionItem[];
+  disclaimer: string;
+}
+
+export interface AiBriefingResponse {
+  cached: boolean;
+  report_type: AiBriefingReportType;
+  period_key: string;
+  source: AiBriefingSource | null;
+  model: string | null;
+  attempted_models: string[];
+  input_hash: string | null;
+  created_at: string | null;
+  report: AiBriefingReport | null;
 }
 
 export interface LiabilityInstallment {

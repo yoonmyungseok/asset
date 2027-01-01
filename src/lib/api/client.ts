@@ -154,10 +154,37 @@ export const api = {
     request<import('@/types/api').Budget>(`/budgets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteBudget: (id: number) =>
     request(`/budgets/${id}`, { method: 'DELETE' }),
-  narrateLedgerMonth: (year: number, month: number) =>
+  narrateLedgerMonth: (
+    year: number,
+    month: number,
+    provider?: 'ollama' | 'gemini' | 'auto',
+  ) =>
     request<import('@/types/api').LedgerNarration>('/ledger-narration', {
       method: 'POST',
-      body: JSON.stringify({ year, month }),
+      body: JSON.stringify({ year, month, ...(provider ? { provider } : {}) }),
+    }),
+  getAiBriefing: (options?: {
+    type?: import('@/types/api').AiBriefingReportType;
+    year?: number;
+    month?: number;
+  }) =>
+    request<import('@/types/api').AiBriefingResponse>(
+      `/ai/briefing${qs({
+        type: options?.type ?? 'monthly',
+        year: options?.year,
+        month: options?.month,
+      })}`,
+    ),
+  generateAiBriefing: (options?: {
+    type?: import('@/types/api').AiBriefingReportType;
+    year?: number;
+    month?: number;
+    provider?: 'auto' | 'gemini' | 'ollama' | 'template';
+    force?: boolean;
+  }) =>
+    request<import('@/types/api').AiBriefingResponse>('/ai/briefing', {
+      method: 'POST',
+      body: JSON.stringify(options ?? { type: 'monthly' }),
     }),
   getTaxCardTracker: (year: number) =>
     request<import('@/types/api').TaxCardTracker>(

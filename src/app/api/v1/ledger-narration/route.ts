@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 
+import { SanitizeViolationError } from "@/lib/ai/sanitize";
 import { handleRouteError, jsonOk, parseJsonBody } from "@/lib/api/route-utils";
 import { prisma } from "@/lib/db";
 import { toDecimal } from "@/lib/decimal";
+import { ServiceError } from "@/lib/service-error";
 import { getMonthlyDeficitResponse } from "@/lib/services/deficit-response";
 import { aggregateMonthExpenseBreakdown } from "@/lib/services/ledger-comparison";
 import {
@@ -50,15 +52,21 @@ export async function POST(request: NextRequest) {
     ]);
 
     const summary = toNarrationRuleSummary(payload.year, payload.month, surplus, deficit);
-    const narration = await narrateRuleSummary(summary);
+    const narration = await narrateRuleSummary(summary, {
+      provider: payload.provider,
+    });
 
     return jsonOk({
       year: payload.year,
       month: payload.month,
       text: narration.text,
       source: narration.source,
+      ...(narration.model ? { model: narration.model } : {}),
     });
   } catch (error) {
+    if (error instanceof SanitizeViolationError) {
+      return handleRouteError(new ServiceError(422, error.message));
+    }
     return handleRouteError(error);
   }
 }
