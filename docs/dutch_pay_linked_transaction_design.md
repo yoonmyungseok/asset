@@ -2,11 +2,11 @@
 
 - 대상: 가계부 정산(`reimbursement_in` · `reimbursement_out`)과 실소비·카테고리·예산 집계 개선
 - 기준: [API_V1.md](API_V1.md), [DATABASE.md](DATABASE.md), M3-2(실소비 vs 카드사용액 분리) 반영 상태
-- 상태: **설계 초안 (구현·DB 마이그레이션 미착수)**
+- 상태: **S1~S4 구현 및 격리 테스트 DB 검증 완료 (S5 운영 DB 마이그레이션·배포 대기)**
 
 > [!NOTE]
-> 본 문서는 **설계안**이며 현재 코드와 운영 DB(`data/asset.db`)에는 아직 `linked_transaction_id`가 없다.
-> 구현·마이그레이션·운영 DB 반영은 사용자 승인 후 [§8 단계별 구현 및 배포·롤백 절차](#8-단계별-구현-및-배포롤백-절차)에 따라 진행한다.
+> S1(Prisma 스키마 + 마이그레이션 SQL), S2(순수 집계·`indexLinkedSettlements`·`budgets`/`deficit-response` `basis`), S3(거래 CRUD 검증·삭제 방어·`summary`/`budgets` API 연동), S4(UI 배지·`[정산 받기]`·원거래 연결 드롭다운·토글)가 코드에 반영되었다.
+> 운영 DB(`data/asset.db`) 마이그레이션 적용(S5) 및 재빌드·PM2 재기동(S6)은 아직 수행하지 않았다.
 
 ---
 
@@ -282,14 +282,14 @@ model LedgerTransaction {
 
 ## 8. 단계별 구현 및 배포·롤백 절차
 
-| 단계 | 작업 | 완료 기준 |
-|---|---|---|
-| **S1** | `prisma/schema.prisma` 수정 및 마이그레이션 SQL 생성 (격리 테스트 DB에서만 적용, 운영 DB 미적용) | 테스트 DB 마이그레이션 및 생성 SQL 검토 통과 |
-| **S2** | `ledger-comparison.ts`·`budgets.ts`·`deficit-response.ts` 순수 계산 및 집계 로직 + 단위 테스트 | §7 단위 테스트 통과 |
-| **S3** | `ledger-transactions.ts` 검증·삭제 방어 + API 라우트·직렬화·타입 + 통합 테스트 | §7 통합 테스트 통과, `tsc --noEmit`·`npm run lint`·`npm test` 통과 |
-| **S4** | UI (`[정산 받기]`, 원거래 연결 드롭다운, `결제 총액 / 실소비` 토글, 삭제 경고) | 로컬 브라우저 수동 확인 및 회귀 통과 |
-| **S5** | **운영 DB 반영 (별도 승인 필수)**: `data/asset.db` 백업 → `npm run db:migrate` → 행 수/무결성 확인 | 반영 전후 `ledger_transactions` 건수 일치, 기존 거래 `linked_transaction_id IS NULL` 확인 |
-| **S6** | 문서 현행화 (`DATABASE.md`, `API_V1.md`, `DECISIONS.md`) 및 빌드·재기동 (`npm run build && pm2 restart asset` — 별도 승인) | 배포 후 주요 가계부 화면 정상 응답 |
+| 단계 | 작업 | 상태 | 완료 기준 |
+|---|---|---|---|
+| **S1** | `prisma/schema.prisma` 수정 및 마이그레이션 SQL 생성 (격리 테스트 DB에서만 적용, 운영 DB 미적용) | ✅ 완료 | 테스트 DB 마이그레이션 및 생성 SQL 검토 통과 (`20270101120000_add_ledger_linked_transaction`) |
+| **S2** | `ledger-comparison.ts`·`budgets.ts`·`deficit-response.ts` 순수 계산·`indexLinkedSettlements` 분리 및 단위 테스트 | ✅ 완료 | 단위 테스트 통과 (`linked-net-expense`, `budgets-basis`, `deficit-response-basis`) |
+| **S3** | `ledger-transactions.ts` 검증·삭제 방어 + API 라우트·직렬화·타입 + 통합 테스트 | ✅ 완료 | 통합 테스트 통과 (`linked-settlement`), `tsc --noEmit`·`eslint` 통과 |
+| **S4** | UI (`[정산 받기]`, 원거래 연결 드롭다운, `결제 총액 / 실소비` 토글, 삭제 경고) | ✅ 완료 | 타입·린트·관련 테스트 통과 (운영 DB 반영 후 브라우저 수동 확인 대기) |
+| **S5** | **운영 DB 반영 (별도 승인 필수)**: `data/asset.db` 백업 → `npm run db:migrate` → 행 수/무결성 확인 | 대기 | 반영 전후 `ledger_transactions` 건수 일치, 기존 거래 `linked_transaction_id IS NULL` 확인 |
+| **S6** | 문서 현행화 (`DATABASE.md`, `API_V1.md`, `DECISIONS.md`) 및 빌드·재기동 (`npm run build && pm2 restart asset` — 별도 승인) | 문서 완료 / 배포 대기 | 배포 후 주요 가계부 화면 정상 응답 |
 
 **롤백 계획**:
 - 코드 롤백: `git revert` (API 신규 파라미터/필드는 추가형이므로 기존 호출과 충돌하지 않음).

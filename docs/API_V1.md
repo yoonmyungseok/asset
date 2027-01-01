@@ -68,8 +68,10 @@
 
 납부 수정은 날짜·금액·적요·메모·태그를 지원하며, 삭제 시 당시의 결제 계좌와 카드 부채 금액을 복구한다. 납부의 카드와 출금 계좌는 수정할 수 없고 기존 거래 유형을 납부로 전환하는 기능은 제공하지 않는다. 이전에 지출로 등록한 카드대금 거래는 기존 분류를 유지하며, 새 거래에는 기존 `생활/카드대금` 지출 카테고리를 사용할 수 없다.
 
-`GET /api/v1/ledger-transactions/summary?year=&month=&group_by=category`는 기존 결제 총액(`total_expense`, `by_category`, `by_card`)을 유지하고, 정산(반환) 거래 분리 집계 필드 `reimbursement_out_total`, `reimbursement_in_total`, `net_expense`와 월 잉여금 우선순위 배분 결과(`surplus_allocation`)를 함께 반환한다.
-실소비는 `net_expense = max(0, total_expense - max(0, reimbursement_in_total - reimbursement_out_total))`로 계산한다(같은 달 왕복 대납인 `reimbursement_out`과 `reimbursement_in`을 먼저 상계해 이중 차감을 방지하고 하한을 0원으로 유지). 원거래 연결 FK가 없는 스키마 기준이라 전월 대납분 당월 정산처럼 월 경계를 넘는 경우의 초과분은 내부 서비스(`computeNetExpenseBreakdown`)의 `unapplied_reimbursement_excess`로 분리된다. 연말정산 카드 트래커(`GET /api/v1/tax/card-tracker`)는 기존과 동일하게 결제 총액(`type=expense`) 기준이며 `reimbursement_in`을 차감하지 않는다.
+`GET /api/v1/ledger-transactions`는 각 항목에 원거래 연결 필드(`linked_transaction_id`, `linked_transaction_summary`)와 정산 집계 필드(`settled_amount`, `settlement_count`, `net_amount`)를 함께 반환한다. `POST /api/v1/ledger-transactions`와 `PATCH /api/v1/ledger-transactions/[transactionId]`는 `reimbursement_in` 유형에 한해 선택적으로 `linked_transaction_id`를 허용한다(미존재 원거래 `404`, 자기 참조·비정산 유형 지정·`expense`/`reimbursement_out` 외 대상·누적 초과 정산·원거래 금액 축소 `400`, 정산 연결된 원거래 유형 변경 `409`). 원거래 삭제 시 DB `onDelete: SetNull`과 서비스 트랜잭션의 명시적 `updateMany`로 연결 정산의 `linked_transaction_id`를 `null`로 해제하며 정산 거래와 계좌 잔액은 보존한다.
+
+`GET /api/v1/ledger-transactions/summary?year=&month=&group_by=category&basis=gross|net`은 기존 결제 총액(`total_expense`, `by_category`, `by_card`)을 유지하고, 정산(반환) 거래 분리 집계 필드(`reimbursement_out_total`, `reimbursement_in_total`, `linked_reimbursement_in_total`, `linked_out_repaid_total`, `unlinked_reimbursement_offset`, `unallocated_reimbursement_offset`, `net_expense`, `net_expense_cashflow`, `by_category_net`)와 월 잉여금 우선순위 배분 결과(`surplus_allocation`)를 함께 반환한다.
+`basis`(기본 `gross`, 그 외 `422`)는 `deficit_response`의 `budget_overruns`·`top_increases`·`fixed_expense` 계산 기준을 결정하며, 적자 판정(`is_deficit`, `deficit`)과 `surplus_allocation`은 항상 `net_expense` 기준이다. 실소비 계산은 원거래 연결 정산(G1: 원거래 귀속월·카테고리 직접 차감)과 대납 회수(G2: 실소비 차감 및 G3 상계 제외)를 분리하고, `linked_transaction_id IS NULL`인 기존 거래(G3)에만 현행 `max(0, unlinked_in - unlinked_out)` fallback을 적용한다. 연말정산 카드 트래커(`GET /api/v1/tax/card-tracker`)는 기존과 동일하게 결제 총액(`type=expense`) 기준이며 `reimbursement_in`을 차감하지 않는다.
 `surplus_allocation`은 실소비 기준 잉여금(`total_income - net_expense`)을 비상금(최근 6개월 평균 지출 × 6개월 목표 부족분) → 고금리 부채(연 7% 이상, 금리 내림차순) → 연금 세액공제 한도(`IRP`·`PENSION_SAVINGS` 당해 연도 잔여 한도) → `ISA` 당해 연도 잔여 한도 → 일반 투자 순으로 배분하고, 각 단계의 근거 수치(`emergency_fund`, `avg_monthly_expense`, 잔여 한도)와 미배분 사유(`skipped_reason`)를 포함한다.
 `POST /api/v1/ledger-narration`은 `{ year, month }`를 받아 해당 월의 규칙 결과 집계(`surplus_allocation`·`deficit_response` 수준, 원거래 행·계좌 식별자 제외)를 로컬 Ollama(`POST {OLLAMA_BASE_URL}/api/chat`, `stream: false`, `temperature: 0`)로 문장 변환해 `{ year, month, text, source }`로 반환한다. `source`는 `llm`(서술 성공) 또는 `template`(미기동·타임아웃·오류 시 결정적 폴백)이다. 호출 대상은 코드 레벨에서 루프백(`127.0.0.1`·`localhost`)으로 강제한다. `/ledger/analysis`의 "문장으로 보기" 버튼이 이 API를 호출한다.
 
@@ -81,7 +83,7 @@
 | PATCH, DELETE | `/api/v1/budgets/[budgetId]` |
 | POST | `/api/v1/ledger-narration` |
 
-`GET /api/v1/budgets?year=&month=`는 해당 월의 예산별 실적(`budget`, 결제 총액 기준 `spent`, `usage_rate_percent = spent ÷ budget × 100`(소수 둘째 자리, 예산 0원이면 `null`), `overrun = max(0, spent − budget)`, `is_overrun`)을 초과액 내림차순으로 반환한다. 비소비성 시스템 카테고리(`내부이체`, `반환예정`)는 조회 결과 및 `deficit_response.budget_overruns` 입력에서 제외된다. `POST`는 `(category_id, year, month)` 기준 upsert이며, `PATCH`는 금액 수정, `DELETE`는 삭제를 수행한다. 예산은 `내부이체`·`반환예정`을 제외한 최상위(`parent_id = null`) 지출(`type = expense`) 활성 카테고리에만 설정할 수 있고, 잎 카테고리나 `내부이체`·`반환예정` 지정은 422로 거부된다.
+`GET /api/v1/budgets?year=&month=&basis=gross|net`은 해당 월의 예산별 실적(`budget`, `spent`, `usage_rate_percent = spent ÷ budget × 100`(소수 둘째 자리, 예산 0원이면 `null`), `overrun = max(0, spent − budget)`, `is_overrun`)을 초과액 내림차순으로 반환한다. `basis`(기본 `gross`, 그 외 `422`)가 `net`이면 원거래 귀속월 기준 연결 정산 차감 후 실소비(`G1`만 반영)로 계산하며, 미연결 정산액(`U_M`)은 개별 예산에서 임의 차감하지 않고 응답 최상위 `unallocated_reimbursement_offset`으로 분리 반환한다. 비소비성 시스템 카테고리(`내부이체`, `반환예정`)는 조회 결과 및 `deficit_response.budget_overruns` 입력에서 제외된다. `POST`는 `(category_id, year, month)` 기준 upsert이며, `PATCH`는 금액 수정, `DELETE`는 삭제를 수행한다. 예산은 `내부이체`·`반환예정`을 제외한 최상위(`parent_id = null`) 지출(`type = expense`) 활성 카테고리에만 설정할 수 있고, 잎 카테고리나 `내부이체`·`반환예정` 지정은 422로 거부된다.
 
 ## Categories, tags, payment methods
 
@@ -160,4 +162,4 @@
 
 쿼리 파라미터·body 스키마는 각 `route.ts`와 `src/lib/validations`를 참고한다.
 
-라우트 목록은 `src/app/api/v1/**/route.ts` 기준 — **2026-12-27** 검증.
+라우트 목록은 `src/app/api/v1/**/route.ts` 기준 — **2027-01-01** 현행화 (더치페이 `linked_transaction_id` · `basis=gross|net` 반영).

@@ -68,6 +68,16 @@ export const paymentMethodBriefSchema = z.object({
   name: z.string(),
 });
 
+export const linkedTransactionSummarySchema = z.object({
+  id: z.number().int(),
+  transaction_date: z.string(),
+  type: z.string(),
+  amount: decimalSchema,
+  category: categoryBriefSchema,
+  merchant: z.string().nullable(),
+  memo: z.string().nullable(),
+});
+
 export const ledgerTransactionResponseSchema = z.object({
   id: z.number().int(),
   transaction_date: z.string(),
@@ -80,6 +90,11 @@ export const ledgerTransactionResponseSchema = z.object({
   account_name: z.string().nullable().optional(),
   to_account_name: z.string().nullable().optional(),
   card: cardBriefSchema.nullable().optional(),
+  linked_transaction_id: z.number().int().nullable().optional(),
+  linked_transaction_summary: linkedTransactionSummarySchema.nullable().optional(),
+  settled_amount: decimalSchema.optional(),
+  settlement_count: z.number().int().optional(),
+  net_amount: decimalSchema.optional(),
   merchant: z.string().nullable(),
   memo: z.string().nullable(),
   is_fixed: z.boolean(),
@@ -95,6 +110,7 @@ export const ledgerTransactionCreateSchema = z.object({
   account_id: z.number().int().nullable().optional(),
   to_account_id: z.number().int().nullable().optional(),
   card_id: z.number().int().nullable().optional(),
+  linked_transaction_id: z.number().int().nullable().optional(),
   merchant: z.string().nullable().optional(),
   memo: z.string().nullable().optional(),
   is_fixed: z.boolean().default(false),
@@ -110,6 +126,7 @@ export const ledgerTransactionUpdateSchema = z.object({
   account_id: z.number().int().nullable().optional(),
   to_account_id: z.number().int().nullable().optional(),
   card_id: z.number().int().nullable().optional(),
+  linked_transaction_id: z.number().int().nullable().optional(),
   merchant: z.string().nullable().optional(),
   memo: z.string().nullable().optional(),
   is_fixed: z.boolean().optional(),
@@ -232,13 +249,20 @@ export const ledgerSummaryDeficitResponseSchema = z.object({
 
 export const ledgerSummaryResponseSchema = z.object({
   period: z.object({ year: z.number().int(), month: z.number().int() }),
+  basis: z.enum(["gross", "net"]).optional(),
   total_income: decimalSchema,
   total_expense: decimalSchema,
   reimbursement_out_total: decimalSchema,
   reimbursement_in_total: decimalSchema,
+  linked_reimbursement_in_total: decimalSchema.optional(),
+  linked_out_repaid_total: decimalSchema.optional(),
+  unlinked_reimbursement_offset: decimalSchema.optional(),
+  unallocated_reimbursement_offset: decimalSchema.optional(),
   net_expense: decimalSchema,
   net_cashflow: decimalSchema,
+  net_expense_cashflow: decimalSchema.optional(),
   by_category: z.array(ledgerSummaryCategorySchema),
+  by_category_net: z.array(ledgerSummaryCategorySchema).optional(),
   by_card: z.array(ledgerSummaryCardSchema).default([]),
   comparison: ledgerSummaryComparisonSchema.nullable().optional(),
   surplus_allocation: ledgerSummarySurplusAllocationSchema.optional(),

@@ -47,12 +47,28 @@ type CardWithRelations = Card & {
   linked_liability?: { name: string } | null;
   benefits?: CardBenefit[];
 };
+type LinkedTransactionPreview = {
+  id: number;
+  transaction_date: Date | string;
+  type: string;
+  amount: Decimal.Value;
+  merchant: string | null;
+  memo: string | null;
+  category: CategoryWithParent;
+};
+type SettlementPreview = {
+  id: number;
+  type: string;
+  amount: Decimal.Value;
+};
 type LedgerTxWithRelations = LedgerTransaction & {
   category: CategoryWithParent;
   payment_method?: PaymentMethod | null;
   account?: { name: string } | null;
   to_account?: { name: string } | null;
   card?: Card | null;
+  linked_transaction?: LinkedTransactionPreview | null;
+  settlements?: SettlementPreview[];
   tags?: Array<{ tag: { name: string } }>;
 };
 type RecurringItemWithRelations = RecurringItem & {
@@ -126,11 +142,45 @@ export function serializeCard(card: CardWithRelations): CardResponse {
 export function serializeLedgerTransaction(tx: LedgerTxWithRelations): LedgerTransactionResponse {
   const transactionDate =
     tx.transaction_date instanceof Date ? tx.transaction_date : new Date(tx.transaction_date);
+  const amount = toDecimal(tx.amount);
+  const isSettleableParent = tx.type === "expense" || tx.type === "reimbursement_out";
+  let settledAmount = new Decimal(0);
+  let settlementCount = 0;
+
+  if (isSettleableParent && tx.settlements) {
+    for (const entry of tx.settlements) {
+      if (entry.type !== "reimbursement_in") {
+        continue;
+      }
+      const entryAmount = toDecimal(entry.amount);
+      if (entryAmount.gt(0)) {
+        settledAmount = settledAmount.plus(entryAmount);
+        settlementCount += 1;
+      }
+    }
+  }
+
+  const linkedSummary = tx.linked_transaction
+    ? {
+        id: tx.linked_transaction.id,
+        transaction_date: formatDateOnly(
+          tx.linked_transaction.transaction_date instanceof Date
+            ? tx.linked_transaction.transaction_date
+            : new Date(tx.linked_transaction.transaction_date),
+        ),
+        type: tx.linked_transaction.type,
+        amount: toDecimal(tx.linked_transaction.amount),
+        category: serializeCategoryBrief(tx.linked_transaction.category),
+        merchant: tx.linked_transaction.merchant,
+        memo: tx.linked_transaction.memo,
+      }
+    : null;
+
   return {
     id: tx.id,
     transaction_date: formatDateOnly(transactionDate),
     type: tx.type,
-    amount: toDecimal(tx.amount),
+    amount,
     category: serializeCategoryBrief(tx.category),
     payment_method: tx.payment_method
       ? { id: tx.payment_method.id, name: tx.payment_method.name }
@@ -140,6 +190,11 @@ export function serializeLedgerTransaction(tx: LedgerTxWithRelations): LedgerTra
     account_name: tx.account?.name ?? null,
     to_account_name: tx.to_account?.name ?? null,
     card: tx.card ? serializeCardBrief(tx.card) : null,
+    linked_transaction_id: tx.linked_transaction_id ?? null,
+    linked_transaction_summary: linkedSummary,
+    settled_amount: settledAmount,
+    settlement_count: settlementCount,
+    net_amount: isSettleableParent ? Decimal.max(0, amount.minus(settledAmount)) : amount,
     merchant: tx.merchant,
     memo: tx.memo,
     is_fixed: tx.is_fixed,
@@ -260,6 +315,24 @@ export const LEDGER_TX_INCLUDE = {
   account: { select: { name: true } },
   to_account: { select: { name: true } },
   card: true,
+  linked_transaction: {
+    select: {
+      id: true,
+      transaction_date: true,
+      type: true,
+      amount: true,
+      merchant: true,
+      memo: true,
+      category: { include: { parent: true } },
+    },
+  },
+  settlements: {
+    select: {
+      id: true,
+      type: true,
+      amount: true,
+    },
+  },
   tags: { include: { tag: true } },
 } as const;
 

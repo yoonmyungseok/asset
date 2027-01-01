@@ -5,12 +5,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import MonthNavigator from '@/components/ledger/MonthNavigator';
 import { useLedgerMonth } from '@/hooks/useLedgerMonth';
-import type { Budget, CategoryTree } from '@/types/api';
+import type { Budget, CategoryTree, ExpenseBasis } from '@/types/api';
 import { formatMoney } from '@/lib/utils/format';
 import { isBudgetableCategory } from '@/lib/utils/ledger';
 
 export default function LedgerBudgetsPage() {
   const { year, month, monthQuery } = useLedgerMonth();
+  const [basis, setBasis] = useState<ExpenseBasis>('gross');
+  const [unallocatedOffset, setUnallocatedOffset] = useState('0');
   const [parents, setParents] = useState<CategoryTree[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
@@ -23,11 +25,12 @@ export default function LedgerBudgetsPage() {
       setError(null);
       const [categories, budgetList] = await Promise.all([
         api.getCategories(true),
-        api.getBudgets(year, month),
+        api.getBudgets(year, month, basis),
       ]);
       const expenseParents = categories.filter(isBudgetableCategory);
       setParents(expenseParents);
       setBudgets(budgetList.items);
+      setUnallocatedOffset(budgetList.unallocated_reimbursement_offset ?? '0');
       setDrafts((prev) => {
         const next: Record<number, string> = {};
         for (const item of budgetList.items) {
@@ -40,7 +43,7 @@ export default function LedgerBudgetsPage() {
     } finally {
       setLoading(false);
     }
-  }, [year, month]);
+  }, [year, month, basis]);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,8 +122,38 @@ export default function LedgerBudgetsPage() {
         </div>
       </header>
 
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <MonthNavigator />
+        <div
+          role="group"
+          aria-label="예산 실적 집계 기준 선택"
+          className="inline-flex rounded-xl border border-gray-200 bg-white p-1 text-xs font-semibold shadow-sm"
+        >
+          <button
+            type="button"
+            aria-pressed={basis === 'gross'}
+            onClick={() => setBasis('gross')}
+            className={`rounded-lg px-3 py-1.5 transition-colors ${
+              basis === 'gross'
+                ? 'bg-gray-900 text-white'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            결제 총액
+          </button>
+          <button
+            type="button"
+            aria-pressed={basis === 'net'}
+            onClick={() => setBasis('net')}
+            className={`rounded-lg px-3 py-1.5 transition-colors ${
+              basis === 'net'
+                ? 'bg-emerald-600 text-white'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            실소비
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -129,10 +162,19 @@ export default function LedgerBudgetsPage() {
         </p>
       )}
 
+      {basis === 'net' && Number(unallocatedOffset) > 0 && (
+        <p className="mb-4 rounded-xl border border-cyan-200 bg-cyan-50/70 px-4 py-3 text-xs text-cyan-800">
+          카테고리에 연결되지 않은 정산 -{formatMoney(unallocatedOffset)}은 개별 예산에서 차감되지 않고 월 전체 실소비에만 반영됩니다.
+        </p>
+      )}
+
       <section aria-label="카테고리별 월 예산" className="mb-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <p className="mb-4 text-xs leading-relaxed text-gray-500">
-          최상위 지출 카테고리 단위로 월 예산을 설정합니다. 실적은 결제 총액 기준이며,
-          예산을 초과한 항목은 적자 대응 추천(M3-4)의 근거로 사용됩니다. 참고용 시뮬레이션이며 투자자문·매매 권유가 아닙니다.
+          최상위 지출 카테고리 단위로 월 예산을 설정합니다. 현재 실적은{' '}
+          <strong className="font-semibold text-gray-700">
+            {basis === 'net' ? '연결 정산 차감 후 실소비' : '결제 총액'}
+          </strong>{' '}
+          기준이며, 예산을 초과한 항목은 적자 대응 추천(M3-4)의 근거로 사용됩니다. 참고용 시뮬레이션이며 투자자문·매매 권유가 아닙니다.
         </p>
         <ul className="flex flex-col gap-3">
           {parents.map((parent) => {

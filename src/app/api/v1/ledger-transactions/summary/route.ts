@@ -14,11 +14,23 @@ import {
 import { toDecimal } from "@/lib/decimal";
 import {
   aggregateMonthExpenseBreakdown,
+  computeLinkedNetExpenseBreakdown,
   getCashflowMonthComparison,
+  indexLinkedSettlements,
+  loadSettlementTransactionsForRange,
+  parseExpenseBasis,
 } from "@/lib/services/ledger-comparison";
-import { getCategoryDescendantIds } from "@/lib/services/core";
-import { getMonthlyDeficitResponse } from "@/lib/services/deficit-response";
+import {
+  computeDeficitResponseByBasis,
+  DEFICIT_COMPARE_MONTHS,
+} from "@/lib/services/deficit-response";
 import { getMonthlySurplusAllocation } from "@/lib/services/surplus-allocation";
+import { BUDGET_EXCLUDED_CATEGORY_NAMES } from "@/lib/utils/ledger";
+
+function shiftCalendarMonth(year: number, month: number, delta: number) {
+  const date = new Date(year, month - 1 + delta, 1);
+  return { year: date.getFullYear(), month: date.getMonth() + 1 };
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,48 +38,65 @@ export async function GET(request: NextRequest) {
     const year = parseRequiredQueryInt(params.get("year"), "year");
     const month = parseRequiredQueryInt(params.get("month"), "month");
     const groupBy = params.get("group_by") ?? "category";
+    const basis = parseExpenseBasis(params.get("basis"));
     const { from, to } = monthSqliteDateBounds(year, month);
 
     const incomeAgg = await prisma.ledgerTransaction.aggregate({
       where: await applySqliteDateRange({ type: "income" }, "ledger_transactions", from, to),
       _sum: { amount: true },
     });
-    const expenseBreakdown = await aggregateMonthExpenseBreakdown(prisma, year, month);
+    // 당월 실제 출금/입금된 반환예정·반환입금 총액(기존 호환 필드)과
+    // 원거래 연결(G1/G2)·미연결 fallback(G3) 실소비를 함께 산출한다.
+    const rawMonthBreakdown = await aggregateMonthExpenseBreakdown(prisma, year, month);
+    const rangeStart = shiftCalendarMonth(year, month, -DEFICIT_COMPARE_MONTHS);
+    const settlementTxs = await loadSettlementTransactionsForRange(
+      prisma,
+      rangeStart.year,
+      rangeStart.month,
+      year,
+      month,
+    );
+    const settlementIndex = indexLinkedSettlements(settlementTxs);
+    const linkedBreakdown = computeLinkedNetExpenseBreakdown({
+      year,
+      month,
+      index: settlementIndex,
+    });
 
     const incomeTotal = toDecimal(incomeAgg._sum.amount);
-    const expenseTotal = expenseBreakdown.gross_expense;
+    const expenseTotal = linkedBreakdown.gross_expense;
+
+    const parents = await prisma.category.findMany({
+      where: { parent_id: null, type: "expense", is_active: true },
+      orderBy: [{ sort_order: "asc" }, { id: "asc" }],
+    });
+    const linkedByCategoryMap = new Map(
+      linkedBreakdown.by_category.map((row) => [row.category_key, row]),
+    );
 
     const byCategory = [];
+    const byCategoryNet = [];
     if (groupBy === "category") {
-      const parents = await prisma.category.findMany({
-        where: { parent_id: null, type: "expense", is_active: true },
-      });
-
       for (const parent of parents) {
-        const ids = await getCategoryDescendantIds(prisma, parent.id);
-        const amountAgg = await prisma.ledgerTransaction.aggregate({
-          where: await applySqliteDateRange(
-            {
-              type: "expense",
-              category_id: { in: ids },
-            },
-            "ledger_transactions",
-            from,
-            to,
-          ),
-          _sum: { amount: true },
-        });
-        const amount = toDecimal(amountAgg._sum.amount);
-        const ratio = expenseTotal.gt(0)
-          ? amount.div(expenseTotal).times(100)
+        const entry = linkedByCategoryMap.get(parent.name);
+        const grossAmount = entry?.gross_amount ?? new Decimal(0);
+        const grossRatio = expenseTotal.gt(0)
+          ? grossAmount.div(expenseTotal).times(100)
           : new Decimal(0);
-
         byCategory.push({
           category_id: parent.id,
           category_name: parent.name,
           parent_name: null,
-          amount,
-          ratio: ratio.toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
+          amount: grossAmount,
+          ratio: grossRatio.toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
+        });
+
+        byCategoryNet.push({
+          category_id: parent.id,
+          category_name: parent.name,
+          parent_name: null,
+          amount: entry?.net_amount ?? new Decimal(0),
+          ratio: entry?.net_ratio ?? new Decimal(0),
         });
       }
     }
@@ -131,26 +160,67 @@ export async function GET(request: NextRequest) {
       year,
       month,
       incomeTotal,
-      expenseBreakdown.net_expense,
+      linkedBreakdown.net_expense,
     );
 
-    const deficitResponse = await getMonthlyDeficitResponse(
-      prisma,
+    const [budgetRows, recurringItems] = await Promise.all([
+      prisma.budget.findMany({
+        where: {
+          year,
+          month,
+          category: { name: { notIn: [...BUDGET_EXCLUDED_CATEGORY_NAMES] } },
+        },
+        include: { category: true },
+      }),
+      prisma.recurringItem.findMany({
+        where: { is_active: true, type: "expense" },
+        include: { category: { include: { parent: true } } },
+      }),
+    ]);
+
+    const deficitResponse = computeDeficitResponseByBasis({
       year,
       month,
-      incomeTotal,
-      expenseBreakdown.net_expense,
-    );
+      basis,
+      income: incomeTotal,
+      budgets:
+        budgetRows.length > 0
+          ? budgetRows.map((row) => ({
+              categoryKey: row.category.name,
+              budget: toDecimal(row.amount),
+            }))
+          : null,
+      categoryKeys: parents.map((parent) => parent.name),
+      index: settlementIndex,
+      currentBreakdown: linkedBreakdown,
+      recurringItems: recurringItems.map((item) => ({
+        id: item.id,
+        name: item.merchant ?? item.memo ?? item.category.name,
+        amount: toDecimal(item.amount),
+        type: item.type,
+        isActive: item.is_active,
+        categoryName: item.category.name,
+        parentCategoryName: item.category.parent?.name ?? null,
+        frequency: item.frequency,
+      })),
+    });
 
     return jsonOk({
       period: { year, month },
+      basis,
       total_income: incomeTotal,
       total_expense: expenseTotal,
-      reimbursement_out_total: expenseBreakdown.reimbursement_out_total,
-      reimbursement_in_total: expenseBreakdown.reimbursement_in_total,
-      net_expense: expenseBreakdown.net_expense,
+      reimbursement_out_total: rawMonthBreakdown.reimbursement_out_total,
+      reimbursement_in_total: rawMonthBreakdown.reimbursement_in_total,
+      linked_reimbursement_in_total: linkedBreakdown.linked_reimbursement_in_total,
+      linked_out_repaid_total: linkedBreakdown.linked_out_repaid_total,
+      unlinked_reimbursement_offset: linkedBreakdown.unlinked_reimbursement_offset,
+      unallocated_reimbursement_offset: linkedBreakdown.unallocated_reimbursement_offset,
+      net_expense: linkedBreakdown.net_expense,
       net_cashflow: incomeTotal.minus(expenseTotal),
+      net_expense_cashflow: incomeTotal.minus(linkedBreakdown.net_expense),
       by_category: byCategory,
+      by_category_net: byCategoryNet,
       by_card: byCard,
       comparison: {
         prev_month_expense: monthComparison.prev_month_expense,

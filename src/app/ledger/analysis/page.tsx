@@ -8,11 +8,12 @@ import DeficitResponseCard from '@/components/ledger/DeficitResponseCard';
 import MonthNavigator from '@/components/ledger/MonthNavigator';
 import SurplusRecommendationCard from '@/components/ledger/SurplusRecommendationCard';
 import { useLedgerMonth } from '@/hooks/useLedgerMonth';
-import type { LedgerNarration, LedgerSummary } from '@/types/api';
+import type { ExpenseBasis, LedgerNarration, LedgerSummary } from '@/types/api';
 import { CARD_TYPES, formatMoney } from '@/lib/utils/format';
 
 export default function LedgerAnalysisPage() {
   const { year, month, monthQuery } = useLedgerMonth();
+  const [basis, setBasis] = useState<ExpenseBasis>('gross');
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -22,13 +23,13 @@ export default function LedgerAnalysisPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const data = await api.getLedgerSummary(year, month);
+      const data = await api.getLedgerSummary(year, month, basis);
       setSummary(data);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [year, month]);
+  }, [year, month, basis]);
 
   useEffect(() => {
     // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연하고,
@@ -85,12 +86,23 @@ export default function LedgerAnalysisPage() {
   );
   const totalCardExpense = sortedCards.reduce((sum, c) => sum + Number(c.amount), 0);
   const totalExpenseAmount = Number(summary.total_expense);
+  const netExpenseAmount = Number(summary.net_expense);
   const reimbursementInAmount = Number(summary.reimbursement_in_total);
   const reimbursementOutAmount = Number(summary.reimbursement_out_total);
-  const showNetExpense = reimbursementInAmount > 0;
-  // 실소비 계산식: max(0, 결제 총액 - max(0, 반환입금 - 반환예정))
-  const reimbursementOffset = Math.max(0, reimbursementInAmount - reimbursementOutAmount);
-  const unappliedExcess = Math.max(0, reimbursementOffset - totalExpenseAmount);
+  const linkedReimbursementInAmount = Number(summary.linked_reimbursement_in_total ?? 0);
+  const linkedOutRepaidAmount = Number(summary.linked_out_repaid_total ?? 0);
+  const unlinkedReimbursementOffset = Number(summary.unlinked_reimbursement_offset ?? 0);
+  const showNetExpense =
+    linkedReimbursementInAmount > 0 ||
+    linkedOutRepaidAmount > 0 ||
+    reimbursementInAmount > 0;
+  const totalAppliedOffset = Math.max(0, totalExpenseAmount - netExpenseAmount);
+  const activeCategories =
+    basis === 'net' && summary.by_category_net ? summary.by_category_net : summary.by_category;
+  const activeCategoryTotal =
+    basis === 'net' && summary.by_category_net
+      ? String(summary.by_category_net.reduce((sum, item) => sum + Number(item.amount), 0))
+      : summary.total_expense;
 
   return (
     <div className="w-full font-sans text-gray-900 overflow-x-hidden">
@@ -166,11 +178,14 @@ export default function LedgerAnalysisPage() {
 
       {/* 카테고리별 지출 카드 */}
       <CategorySpendingBreakdown
-        categories={summary.by_category}
-        totalExpense={summary.total_expense}
+        categories={activeCategories}
+        totalExpense={activeCategoryTotal}
+        basis={basis}
+        onBasisChange={setBasis}
+        unallocatedOffset={summary.unallocated_reimbursement_offset}
       />
 
-      {/* 정산 차감 후 실소비 보조 표시 (반환입금이 있을 때만 노출) */}
+      {/* 정산 차감 후 실소비 보조 표시 (정산 내역이 있을 때 노출) */}
       {showNetExpense && (
         <section
           aria-label="정산 차감 후 실소비"
@@ -185,7 +200,7 @@ export default function LedgerAnalysisPage() {
                 </span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-gray-500">
-                연말정산 카드 공제는 결제 총액 기준이며, 정산 입금은 실소비 분석에서만 차감됩니다.
+                연말정산 카드 공제는 결제 총액 기준이며, 지출에 연결된 정산 입금은 원거래 귀속월 실소비에서 차감됩니다.
               </p>
             </div>
             <div className="shrink-0 sm:text-right">
@@ -196,7 +211,7 @@ export default function LedgerAnalysisPage() {
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-4">
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
               <span className="mb-1 block text-xs text-gray-500">결제 총액</span>
               <span className="whitespace-nowrap text-sm font-bold tabular-nums text-gray-900">
@@ -204,28 +219,32 @@ export default function LedgerAnalysisPage() {
               </span>
             </div>
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-              <span className="mb-1 block text-xs text-gray-500">
-                반환입금{reimbursementOutAmount > 0 ? ' (반환예정 상계)' : ''}
+              <span className="mb-1 block text-xs text-gray-500">지출 연결 정산</span>
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-cyan-700">
+                {linkedReimbursementInAmount > 0 ? `-${formatMoney(linkedReimbursementInAmount)}` : formatMoney(0)}
               </span>
-              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-gray-700">
-                {formatMoney(summary.reimbursement_in_total)}
-              </span>
-              {reimbursementOutAmount > 0 && (
+              {linkedOutRepaidAmount > 0 && (
                 <span className="mt-0.5 block text-[11px] tabular-nums text-gray-500">
-                  반환예정 {formatMoney(summary.reimbursement_out_total)} 상계
+                  대납 회수 {formatMoney(linkedOutRepaidAmount)} (차감 제외)
                 </span>
               )}
             </div>
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-              <span className="mb-1 block text-xs text-gray-500">실소비 차감액</span>
-              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-green-600">
-                {reimbursementOffset > 0 ? `-${formatMoney(reimbursementOffset)}` : formatMoney(0)}
+              <span className="mb-1 block text-xs text-gray-500">미연결 정산 차감</span>
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-gray-700">
+                {unlinkedReimbursementOffset > 0 ? `-${formatMoney(unlinkedReimbursementOffset)}` : formatMoney(0)}
               </span>
-              {unappliedExcess > 0 && (
+              {reimbursementOutAmount > 0 && (
                 <span className="mt-0.5 block text-[11px] tabular-nums text-gray-500">
-                  결제 총액 초과분 {formatMoney(unappliedExcess)} 하한 0원 적용
+                  당월 반환예정 {formatMoney(reimbursementOutAmount)}
                 </span>
               )}
+            </div>
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+              <span className="mb-1 block text-xs text-gray-500">실소비 총 차감액</span>
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums text-green-600">
+                {totalAppliedOffset > 0 ? `-${formatMoney(totalAppliedOffset)}` : formatMoney(0)}
+              </span>
             </div>
           </div>
         </section>

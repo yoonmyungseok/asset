@@ -34,7 +34,7 @@
 | `AccountYearlyLimit` | 연간 납입 한도 |
 | `Category` | 가계부 카테고리 (트리) |
 | `PaymentMethod` | 결제 수단 |
-| `LedgerTransaction` | 가계부 거래 |
+| `LedgerTransaction` | 가계부 거래 (self-FK `linked_transaction_id`로 정산 입금 연결) |
 | `Tag` | 거래 태그 |
 | `LedgerTransactionTag` | 거래–태그 M:N |
 | `Card` | 카드 |
@@ -92,6 +92,7 @@ npm run db:migrate
 | `20261227130000_add_tax_extra_limit_over_70m` | `TaxCardRuleYear.extra_limit_over_70m` 컬럼 (M2-1 확정: 7천만원 초과 구간 추가한도 100만원) |
 | `20261228000000_add_budgets` | `Budget` 테이블 (M3-1: 최상위 지출 카테고리·월 단위 예산) |
 | `20261227140000_add_account_target_allocations` | `AccountTargetAllocation` 테이블 (M4-2: 계좌별 목표 비중·허용 밴드) |
+| `20270101120000_add_ledger_linked_transaction` | `LedgerTransaction.linked_transaction_id` 컬럼·self-FK(`ON DELETE SET NULL`)·인덱스 (더치페이 원거래 연결, S1) |
 
 개발 중 스키마만 맞출 때: `npm run db:push` (팀 정책에 따름).
 

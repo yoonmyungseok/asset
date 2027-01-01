@@ -5,6 +5,13 @@ import { toDecimal } from "@/lib/decimal";
 import { getCategoryDescendantIds } from "@/lib/services/core";
 import { getDeficitBudgetInputs } from "@/lib/services/budgets";
 import {
+  computeLinkedNetExpenseBreakdown,
+  indexLinkedSettlements,
+  type LinkedNetExpenseBreakdown,
+  type LinkedSettlementIndex,
+  type SettlementLedgerTransactionInput,
+} from "@/lib/services/ledger-comparison";
+import {
   applySqliteDateRange,
   monthSqliteDateBounds,
 } from "@/lib/sqlite-date-filter";
@@ -427,4 +434,166 @@ export async function getMonthlyDeficitResponse(
       frequency: item.frequency,
     })),
   });
+}
+
+/** 집계 기준: 결제 총액(`gross`) 또는 원거래 연결 정산 차감 후 실소비(`net`) */
+export type ExpenseBasis = "gross" | "net";
+
+export type DeficitLedgerTransactionInput = SettlementLedgerTransactionInput;
+
+export type DeficitBudgetRowInput = {
+  categoryKey: string;
+  budget: Decimal;
+};
+
+export type DeficitResponseByBasisInput = {
+  year: number;
+  month: number;
+  /** 집계 기준 (기본값: "gross" — 기존 API·테스트 호환) */
+  basis?: ExpenseBasis;
+  /** 월 총수입 */
+  income: Decimal;
+  /** 월 예산 목록. null이면 NO_DATA 폴백 */
+  budgets: DeficitBudgetRowInput[] | null;
+  /** 비교 대상 최상위 카테고리 키 목록 (생략 시 당월·직전 3개월 거래에서 자동 수집) */
+  categoryKeys?: readonly string[];
+  /**
+   * 당월 및 직전 3개월 원거래·연결 정산(타월 입금 포함)·미연결 정산을 모두 포함한 거래 목록.
+   * 적자 판정(`is_deficit`, `deficit`)은 `basis`와 무관하게 항상 당월 실소비(`net_expense`) 기준이다.
+   * `index`를 전달한 경우 생략할 수 있다.
+   */
+  transactions?: readonly DeficitLedgerTransactionInput[];
+  /** 여러 월·서비스 간 중복 스캔을 피하기 위한 사전 인덱싱 결과 */
+  index?: LinkedSettlementIndex;
+  /** 이미 계산된 당월 실소비 분해 결과 (전달 시 당월 재집계를 건너뛴다) */
+  currentBreakdown?: LinkedNetExpenseBreakdown;
+  /** 정기 항목 목록 */
+  recurringItems: DeficitSubscriptionInput[];
+  /** 증가 상위 추출 개수 (기본값: DEFICIT_TOP_INCREASE_LIMIT = 3) */
+  topN?: number;
+};
+
+export type DeficitResponseByBasisResult = DeficitResponse & {
+  basis: ExpenseBasis;
+  /** 당월 실소비 (`net_expense`, 적자 판정 근거) */
+  net_expense: Decimal;
+  /** 당월 결제 총액 (`gross_expense`) */
+  gross_expense: Decimal;
+  /**
+   * `basis === "net"`일 때 카테고리·고정비 여부에 임의 배분하지 않고
+   * 월 전체 실소비에만 반영한 미연결 정산 차감액 (`U_M`). `gross`일 때는 0원이다.
+   */
+  unallocated_reimbursement_offset: Decimal;
+};
+
+/**
+ * 더치페이 원거래 연결(`linked_transaction_id`) 기준에서 `basis=gross|net`으로
+ * 적자 대응 추천 근거를 순수 함수로 산출한다.
+ * - 적자 판정(`is_deficit`, `deficit`)은 항상 당월 실소비(`net_expense`) 기준이다.
+ * - `budget_overruns`, `top_increases`, `fixed_expense`는 선택된 `basis`를 동일하게 적용하며,
+ *   직전 3개월 평균도 같은 `basis`로 산출해 비교 기준을 일치시킨다.
+ * - `index`를 1회 생성해 당월·직전 3개월 집계가 재사용하며, 고정비/변동비는
+ *   `currentBreakdown` 결과를 그대로 사용한다.
+ */
+export function computeDeficitResponseByBasis(
+  input: DeficitResponseByBasisInput,
+): DeficitResponseByBasisResult {
+  const basis: ExpenseBasis = input.basis ?? "gross";
+
+  const index = input.index ?? indexLinkedSettlements(input.transactions ?? []);
+  const currentBreakdown =
+    input.currentBreakdown ??
+    computeLinkedNetExpenseBreakdown({
+      year: input.year,
+      month: input.month,
+      index,
+    });
+
+  const currentByKey = new Map(
+    currentBreakdown.by_category.map((row) => [row.category_key, row]),
+  );
+
+  const prevTotalsByKey = new Map<string, Decimal>();
+  const discoveredKeys = new Set<string>(currentByKey.keys());
+
+  for (let back = 1; back <= DEFICIT_COMPARE_MONTHS; back += 1) {
+    const prev = shiftMonth(input.year, input.month, -back);
+    const prevBreakdown = computeLinkedNetExpenseBreakdown({
+      year: prev.year,
+      month: prev.month,
+      index,
+    });
+    for (const row of prevBreakdown.by_category) {
+      discoveredKeys.add(row.category_key);
+      const amount = basis === "net" ? row.net_amount : row.gross_amount;
+      const prevSum = prevTotalsByKey.get(row.category_key) ?? new Decimal(0);
+      prevTotalsByKey.set(row.category_key, prevSum.plus(amount));
+    }
+  }
+
+  const targetKeys = input.categoryKeys
+    ? [...new Set(input.categoryKeys)]
+    : [...discoveredKeys];
+
+  const categoryComparisons: DeficitCategoryComparisonInput[] = targetKeys.map((key) => {
+    const currentRow = currentByKey.get(key);
+    const currentAmount = currentRow
+      ? basis === "net"
+        ? currentRow.net_amount
+        : currentRow.gross_amount
+      : new Decimal(0);
+    return {
+      categoryKey: key,
+      current: currentAmount,
+      prev3MonthsTotal: prevTotalsByKey.get(key) ?? new Decimal(0),
+    };
+  });
+
+  const budgets: DeficitBudgetInput[] | null =
+    input.budgets === null
+      ? null
+      : input.budgets.map((row) => {
+          const currentRow = currentByKey.get(row.categoryKey);
+          const spent = currentRow
+            ? basis === "net"
+              ? currentRow.net_amount
+              : currentRow.gross_amount
+            : new Decimal(0);
+          return {
+            categoryKey: row.categoryKey,
+            budget: row.budget,
+            spent,
+          };
+        });
+
+  const fixedExpense =
+    basis === "net"
+      ? currentBreakdown.fixed_net_expense
+      : currentBreakdown.fixed_gross_expense;
+  const variableExpense =
+    basis === "net"
+      ? currentBreakdown.variable_net_expense
+      : currentBreakdown.variable_gross_expense;
+
+  const response = computeDeficitResponse({
+    income: input.income,
+    netExpense: currentBreakdown.net_expense,
+    budgets,
+    categoryComparisons,
+    fixedExpense,
+    variableExpense,
+    recurringItems: input.recurringItems,
+    topN: input.topN,
+  });
+
+  return {
+    ...response,
+    basis,
+    net_expense: currentBreakdown.net_expense,
+    gross_expense: currentBreakdown.gross_expense,
+    unallocated_reimbursement_offset:
+      basis === "net"
+        ? currentBreakdown.unallocated_reimbursement_offset
+        : new Decimal(0),
+  };
 }

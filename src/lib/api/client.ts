@@ -140,13 +140,13 @@ export const api = {
     request(`/ledger-transactions/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteLedgerTransaction: (id: number) =>
     request(`/ledger-transactions/${id}`, { method: 'DELETE' }),
-  getLedgerSummary: (year: number, month: number) =>
+  getLedgerSummary: (year: number, month: number, basis?: import('@/types/api').ExpenseBasis) =>
     request<import('@/types/api').LedgerSummary>(
-      `/ledger-transactions/summary${qs({ year, month, group_by: 'category' })}`,
+      `/ledger-transactions/summary${qs({ year, month, group_by: 'category', basis })}`,
     ),
-  getBudgets: (year: number, month: number) =>
+  getBudgets: (year: number, month: number, basis?: import('@/types/api').ExpenseBasis) =>
     request<import('@/types/api').BudgetListResponse>(
-      `/budgets${qs({ year, month })}`,
+      `/budgets${qs({ year, month, basis })}`,
     ),
   upsertBudget: (data: { category_id: number; year: number; month: number; amount: number | string }) =>
     request<import('@/types/api').Budget>('/budgets', { method: 'POST', body: JSON.stringify(data) }),

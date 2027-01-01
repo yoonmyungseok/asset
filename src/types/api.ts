@@ -163,6 +163,18 @@ export interface Card {
   benefits?: CardBenefit[];
 }
 
+export type ExpenseBasis = 'gross' | 'net';
+
+export interface LinkedTransactionSummary {
+  id: number;
+  transaction_date: string;
+  type: 'income' | 'expense' | 'transfer' | 'reimbursement_out' | 'reimbursement_in' | 'card_bill_payment';
+  amount: string;
+  category: { id: number; name: string; parent_name: string | null };
+  merchant: string | null;
+  memo: string | null;
+}
+
 export interface LedgerTransaction {
   id: number;
   transaction_date: string;
@@ -175,6 +187,11 @@ export interface LedgerTransaction {
   account_name: string | null;
   to_account_name: string | null;
   card: { id: number; name: string; card_type: string; institution: string | null; last_four: string | null } | null;
+  linked_transaction_id?: number | null;
+  linked_transaction_summary?: LinkedTransactionSummary | null;
+  settled_amount?: string;
+  settlement_count?: number;
+  net_amount?: string;
   merchant: string | null;
   memo: string | null;
   is_fixed: boolean;
@@ -220,13 +237,26 @@ export interface LedgerSummarySurplusAllocation {
 
 export interface LedgerSummary {
   period: { year: number; month: number };
+  basis?: ExpenseBasis;
   total_income: string;
   total_expense: string;
   reimbursement_out_total: string;
   reimbursement_in_total: string;
+  linked_reimbursement_in_total?: string;
+  linked_out_repaid_total?: string;
+  unlinked_reimbursement_offset?: string;
+  unallocated_reimbursement_offset?: string;
   net_expense: string;
   net_cashflow: string;
+  net_expense_cashflow?: string;
   by_category: {
+    category_id: number;
+    category_name: string;
+    parent_name: string | null;
+    amount: string;
+    ratio: string;
+  }[];
+  by_category_net?: {
     category_id: number;
     category_name: string;
     parent_name: string | null;
@@ -330,6 +360,8 @@ export interface Budget {
 export interface BudgetListResponse {
   year: number;
   month: number;
+  basis?: ExpenseBasis;
+  unallocated_reimbursement_offset?: string;
   items: Budget[];
 }
 

@@ -334,27 +334,31 @@ model TaxDeductionMapping {
 }
 
 model LedgerTransaction {
-  id                Int      @id @default(autoincrement())
-  transaction_date  DateTime
-  type              String
-  amount            Decimal
-  category_id       Int
-  payment_method_id Int?
-  account_id        Int?
-  to_account_id     Int?
-  card_id           Int?
-  merchant          String?
-  memo              String?
-  is_fixed          Boolean  @default(false)
-  created_at        DateTime @default(now())
+  id                    Int      @id @default(autoincrement())
+  transaction_date      DateTime
+  type                  String
+  amount                Decimal
+  category_id           Int
+  payment_method_id     Int?
+  account_id            Int?
+  to_account_id         Int?
+  card_id               Int?
+  linked_transaction_id Int?
+  merchant              String?
+  memo                  String?
+  is_fixed              Boolean  @default(false)
+  created_at            DateTime @default(now())
 
-  category       Category       @relation(fields: [category_id], references: [id])
-  payment_method PaymentMethod? @relation(fields: [payment_method_id], references: [id])
-  account        Account?       @relation("LedgerAccount", fields: [account_id], references: [id])
-  to_account     Account?       @relation("LedgerToAccount", fields: [to_account_id], references: [id])
-  card           Card?          @relation(fields: [card_id], references: [id])
-  tags           LedgerTransactionTag[]
+  category           Category               @relation(fields: [category_id], references: [id])
+  payment_method     PaymentMethod?         @relation(fields: [payment_method_id], references: [id])
+  account            Account?               @relation("LedgerAccount", fields: [account_id], references: [id])
+  to_account         Account?               @relation("LedgerToAccount", fields: [to_account_id], references: [id])
+  card               Card?                  @relation(fields: [card_id], references: [id])
+  linked_transaction LedgerTransaction?     @relation("LedgerSettlement", fields: [linked_transaction_id], references: [id], onDelete: SetNull)
+  settlements        LedgerTransaction[]    @relation("LedgerSettlement")
+  tags               LedgerTransactionTag[]
 
+  @@index([linked_transaction_id])
   @@map("ledger_transactions")
 }
 

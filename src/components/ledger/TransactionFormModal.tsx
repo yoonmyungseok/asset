@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import type { Account, Card, CategoryTree, LedgerTransaction, PaymentMethod } from '@/types/api';
-import { CARD_TYPES, type LedgerFormType, todayISO } from '@/lib/utils/format';
+import { CARD_TYPES, formatMoney, type LedgerFormType, todayISO } from '@/lib/utils/format';
 import {
   CASH_RECEIPT_TAG,
   CASH_RECEIPT_TAG_META,
@@ -22,6 +22,7 @@ import Modal from '@/components/common/Modal';
 interface Props {
   open: boolean;
   transaction?: LedgerTransaction | null;
+  presetSettlementTarget?: LedgerTransaction | null;
   presetAccountId?: number;
   presetDate?: string;
   onClose: () => void;
@@ -105,12 +106,21 @@ function applyNewTransactionAccountPreset(
 
 export default function TransactionFormModal(props: Props) {
   if (!props.open) return null;
-  return <TransactionForm key={props.transaction?.id ?? 'new'} {...props} />;
+  const formKey = props.transaction?.id
+    ?? (props.presetSettlementTarget ? `settle-${props.presetSettlementTarget.id}` : 'new');
+  return <TransactionForm key={formKey} {...props} />;
+}
+
+function getRecentFromDateISO(daysBack: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - daysBack);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function TransactionForm({
   open,
   transaction,
+  presetSettlementTarget,
   presetAccountId,
   presetDate,
   onClose,
@@ -125,6 +135,8 @@ function TransactionForm({
   const [cardId, setCardId] = useState<number | ''>('');
   const [fromAccountId, setFromAccountId] = useState<number | ''>('');
   const [toAccountId, setToAccountId] = useState<number | ''>('');
+  const [linkedTransactionId, setLinkedTransactionId] = useState<number | ''>('');
+  const [linkableTransactions, setLinkableTransactions] = useState<LedgerTransaction[]>([]);
   const [transferMode, setTransferMode] = useState<TransferMode>('external');
   const [merchant, setMerchant] = useState('');
   const [memo, setMemo] = useState('');
@@ -151,12 +163,26 @@ function TransactionForm({
       api.getPaymentMethods(),
       api.getCards(),
       api.getAccounts({ is_active: true }),
-    ]).then(([cats, methods, cardList, accountList]) => {
+      api.getLedgerTransactions({ from_date: getRecentFromDateISO(90), page_size: 200 }).catch(() => ({ items: [] as LedgerTransaction[] })),
+    ]).then(([cats, methods, cardList, accountList, recentTxRes]) => {
       if (!active) return;
       setCategories(cats);
       setPaymentMethods(methods);
       setCards(cardList);
       setAccounts(accountList);
+
+      const candidates = recentTxRes.items.filter(
+        (item) =>
+          (item.type === 'expense' || item.type === 'reimbursement_out') &&
+          item.id !== transaction?.id,
+      );
+      if (
+        presetSettlementTarget &&
+        !candidates.some((item) => item.id === presetSettlementTarget.id)
+      ) {
+        candidates.unshift(presetSettlementTarget);
+      }
+      setLinkableTransactions(candidates);
 
       const setters = {
         setType,
@@ -192,6 +218,7 @@ function TransactionForm({
         setCardId(transaction.card?.id ?? '');
         setFromAccountId(transaction.account_id ?? '');
         setToAccountId(transaction.to_account_id ?? '');
+        setLinkedTransactionId(transaction.linked_transaction_id ?? '');
 
         if (isTransfer) {
           setType('expense');
@@ -224,8 +251,27 @@ function TransactionForm({
         }
       } else {
         resetForm(setters, presetDate || todayISO());
-        if (presetAccountId != null) {
-          applyNewTransactionAccountPreset(presetAccountId, 'expense', 'external', setFromAccountId);
+        if (presetSettlementTarget) {
+          setType('reimbursement_in');
+          setLinkedTransactionId(presetSettlementTarget.id);
+          const remaining = Math.max(0, Number(presetSettlementTarget.net_amount ?? presetSettlementTarget.amount));
+          if (remaining > 0) {
+            const suggested =
+              presetSettlementTarget.type === 'reimbursement_out'
+                ? remaining
+                : Math.max(1, Math.floor(remaining / 2));
+            setAmount(String(suggested));
+          }
+          const baseLabel = presetSettlementTarget.merchant || presetSettlementTarget.category.name;
+          setMerchant(`${baseLabel} 정산`);
+          if (presetSettlementTarget.account_id != null) {
+            setFromAccountId(presetSettlementTarget.account_id);
+          }
+        } else {
+          setLinkedTransactionId('');
+          if (presetAccountId != null) {
+            applyNewTransactionAccountPreset(presetAccountId, 'expense', 'external', setFromAccountId);
+          }
         }
       }
       setLoaded(true);
@@ -233,7 +279,7 @@ function TransactionForm({
       if (active) setLoadError(true);
     });
     return () => { active = false; };
-  }, [transaction, presetAccountId, presetDate]);
+  }, [transaction, presetSettlementTarget, presetAccountId, presetDate]);
 
   const filteredCategories = categories
     .filter((category) => category.type === type && category.children.length > 0)
@@ -298,7 +344,29 @@ function TransactionForm({
     setPaymentMethodId('');
     setTransferMode('external');
     setSelectedTaxTags([]);
+    if (nextType !== 'reimbursement_in') {
+      setLinkedTransactionId('');
+    }
   };
+
+  // 현재 선택된 원거래와 정산 가능 잔여 금액 계산
+  const selectedLinkedTx =
+    linkedTransactionId !== ''
+      ? linkableTransactions.find((item) => item.id === linkedTransactionId) ?? null
+      : null;
+  const maxSettleableAmount = (() => {
+    if (type !== 'reimbursement_in' || linkedTransactionId === '') return null;
+    if (!selectedLinkedTx) return null;
+    const baseRemaining = Number(selectedLinkedTx.net_amount ?? selectedLinkedTx.amount);
+    const selfExisting =
+      transaction?.type === 'reimbursement_in' &&
+      transaction.linked_transaction_id === selectedLinkedTx.id
+        ? Number(transaction.amount)
+        : 0;
+    return Math.max(0, baseRemaining + selfExisting);
+  })();
+  const isOverLinkedLimit =
+    maxSettleableAmount != null && Number(amount) > maxSettleableAmount;
 
   const handleToggleTaxTag = (tag: TaxDeductionTagName) => {
     setSelectedTaxTags((prev) => toggleTaxDeductionTag(prev, tag));
@@ -324,6 +392,7 @@ function TransactionForm({
       account_id: isCardBillPayment || needsWithdrawAccount || needsDepositAccount ? (fromAccountId || null) : null,
       to_account_id: isInternalTransfer ? toAccountId : null,
       card_id: isCardPayment || isCardBillPayment ? (cardId || null) : null,
+      linked_transaction_id: type === 'reimbursement_in' ? (linkedTransactionId || null) : null,
       merchant: merchant.trim() || null,
       memo: memo.trim() || null,
       // 기존 거래의 분류는 유지하되 새 거래는 고정지출로 지정하지 않는다.
@@ -368,6 +437,10 @@ function TransactionForm({
       alert('입금 계좌를 선택해 주세요.');
       return;
     }
+    if (isOverLinkedLimit && maxSettleableAmount != null) {
+      alert(`연결된 원거래의 잔여 정산 가능 금액(${formatMoney(maxSettleableAmount)})을 초과할 수 없습니다.`);
+      return;
+    }
     setSaving(true);
     try {
       const payload = buildPayload();
@@ -399,7 +472,12 @@ function TransactionForm({
               type="button"
               className="flex h-11 items-center justify-center rounded-xl border border-red-300 px-3.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 active:scale-95 touch-manipulation sm:h-10 sm:text-sm"
               onClick={() => {
-                if (confirm('이 거래 내역을 삭제하시겠습니까?')) {
+                const count = transaction?.settlement_count ?? 0;
+                const message =
+                  count > 0
+                    ? `이 거래에 연결된 정산 ${count}건(합계 ${formatMoney(transaction!.settled_amount ?? 0)})이 미연결 상태로 전환됩니다.\n이 거래 내역을 삭제하시겠습니까?`
+                    : '이 거래 내역을 삭제하시겠습니까?';
+                if (confirm(message)) {
                   onDelete(transaction!.id);
                   onClose();
                 }
@@ -936,6 +1014,59 @@ function TransactionForm({
                   ▼
                 </div>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* 반환 입금일 때 원거래 연결 (선택) */}
+        {type === 'reimbursement_in' && (
+          <div>
+            <label htmlFor="linked-tx-select" className="mb-1.5 block text-xs font-semibold text-gray-500">
+              원거래 연결 (선택)
+            </label>
+            <div className="relative">
+              <select
+                id="linked-tx-select"
+                value={linkedTransactionId}
+                onChange={(e) => setLinkedTransactionId(Number(e.target.value) || '')}
+                className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-sm text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+              >
+                <option value="">연결 안 함 (미연결 정산)</option>
+                {transaction?.linked_transaction_summary &&
+                  !linkableTransactions.some((item) => item.id === transaction.linked_transaction_summary?.id) && (
+                    <option value={transaction.linked_transaction_summary.id}>
+                      {transaction.linked_transaction_summary.transaction_date} ·{' '}
+                      {transaction.linked_transaction_summary.merchant ||
+                        transaction.linked_transaction_summary.category.name}{' '}
+                      ({formatMoney(transaction.linked_transaction_summary.amount)})
+                    </option>
+                  )}
+                {linkableTransactions.map((item) => {
+                  const remaining = Number(item.net_amount ?? item.amount);
+                  const isCurrent = transaction?.linked_transaction_id === item.id;
+                  if (remaining <= 0 && !isCurrent) return null;
+                  const label = item.merchant || item.category.name;
+                  return (
+                    <option key={item.id} value={item.id}>
+                      {item.transaction_date.slice(0, 10)} · {label} ({formatMoney(item.amount)} / 잔여 {formatMoney(remaining)})
+                    </option>
+                  );
+                })}
+              </select>
+              <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
+                ▼
+              </div>
+            </div>
+            {maxSettleableAmount != null && (
+              <p
+                className={`mt-1.5 text-xs ${
+                  isOverLinkedLimit ? 'font-semibold text-red-600' : 'text-gray-500'
+                }`}
+              >
+                {isOverLinkedLimit
+                  ? `정산 가능 잔여 금액(${formatMoney(maxSettleableAmount)})을 초과했습니다.`
+                  : `연결 원거래 잔여 정산 가능 금액: ${formatMoney(maxSettleableAmount)} (원거래 귀속월에 반영)`}
+              </p>
             )}
           </div>
         )}

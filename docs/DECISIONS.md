@@ -28,6 +28,7 @@
 - 목표 비중 합계 100%(M4-2)는 목표가 설정된 활성 계좌 기준 — 미설정·비활성 계좌는 집계에서 제외한다.
 - 점검 스킬 데이터 원천(M4-6, 2026-12-27 결정): 앱 DB로 단일화한다. 시트(`계좌_일별현황`)는 DB에서 내보낸 사본이라 열람용으로만 유지하고, 스킬은 DB/API를 직접 읽는다.
 - 드리프트 위험자산(M4-3)은 보유 유형(`asset_class`) 기준으로 나눈다 — 안전자산(`deposit`·`bond_mixed`)과 예수금을 안전, 나머지를 위험으로 둔다. 438080 ACE 혼합50액티브는 우리은행 DC에서 안전자산으로 잡혀 `bond_mixed`로 분류한다 (사용자 확인 2026-12-27). 70% 초과 판단은 DC·IRP에만 적용하고 근거 수치를 함께 반환한다.
+- 더치페이 원거래 연결(2027-01-01 결정): `LedgerTransaction.linked_transaction_id` nullable self-FK(`onDelete: SetNull`, 1:N 허용)를 사용해 단일 카드/계좌 승인 원거래를 쪼개지 않고 정산 입금(`reimbursement_in`)만 연결한다. 월 귀속은 **원거래 귀속월 기준**, `summary`·`budgets`는 `basis=gross|net`(기본 `gross`) 토글, `linked_transaction_id IS NULL`인 기존 데이터는 현행 `max(0, in - out)` fallback 유지, 연말정산 카드 트래커는 결제 총액(`type=expense`) 기준을 유지한다. 상세는 [dutch_pay_linked_transaction_design.md](dutch_pay_linked_transaction_design.md) 참고.
 
 ## UI 데이터 로딩
 

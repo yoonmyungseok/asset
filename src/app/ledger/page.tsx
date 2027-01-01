@@ -32,6 +32,45 @@ function renderTransactionTagBadges(tags: string[]) {
   });
 }
 
+function renderSettlementMeta(tx: LedgerTransaction) {
+  const settledAmount = Number(tx.settled_amount ?? 0);
+  const netAmount = Number(tx.net_amount ?? tx.amount);
+
+  if ((tx.type === 'expense' || tx.type === 'reimbursement_out') && settledAmount > 0) {
+    if (tx.type === 'reimbursement_out' && netAmount === 0) {
+      return (
+        <span className="shrink-0 rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-emerald-700">
+          회수 완료
+        </span>
+      );
+    }
+    return (
+      <span className="shrink-0 rounded-md border border-cyan-300 bg-cyan-50 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-cyan-700">
+        정산 {formatMoney(settledAmount)} · 실부담 {formatMoney(netAmount)}
+      </span>
+    );
+  }
+
+  if (tx.type === 'reimbursement_in' && tx.linked_transaction_summary) {
+    const parent = tx.linked_transaction_summary;
+    const parentDate = parent.transaction_date.slice(5).replace('-', '/');
+    const parentLabel = parent.merchant || parent.category.name;
+    return (
+      <span className="shrink-0 rounded-md border border-cyan-200 bg-cyan-50/70 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-cyan-700">
+        연결: {parentDate} {parentLabel} {formatMoney(parent.amount)}
+      </span>
+    );
+  }
+
+  return null;
+}
+
+function canReceiveSettlement(tx: LedgerTransaction): boolean {
+  if (tx.type !== 'expense' && tx.type !== 'reimbursement_out') return false;
+  const remaining = Number(tx.net_amount ?? tx.amount);
+  return remaining > 0;
+}
+
 type LedgerView = 'list' | 'calendar';
 type FilterType = 'all' | 'expense' | 'income' | 'transfer' | 'card_bill_payment';
 
@@ -229,6 +268,7 @@ export default function LedgerPage() {
   const [comparisonSummary, setComparisonSummary] = useState<LedgerSummary | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<LedgerTransaction | null>(null);
+  const [settlementTarget, setSettlementTarget] = useState<LedgerTransaction | null>(null);
   const [formDate, setFormDate] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
   const [showSearch, setShowSearch] = useState(false);
@@ -320,19 +360,29 @@ export default function LedgerPage() {
 
   const openCreateForm = (targetDate?: string) => {
     setEditingTransaction(null);
+    setSettlementTarget(null);
     setFormDate(targetDate);
     setShowForm(true);
   };
 
   const openEditForm = (tx: LedgerTransaction) => {
     setEditingTransaction(tx);
+    setSettlementTarget(null);
     setFormDate(undefined);
+    setShowForm(true);
+  };
+
+  const openSettlementForm = (tx: LedgerTransaction) => {
+    setEditingTransaction(null);
+    setSettlementTarget(tx);
+    setFormDate(todayISO());
     setShowForm(true);
   };
 
   const closeForm = () => {
     setShowForm(false);
     setEditingTransaction(null);
+    setSettlementTarget(null);
     setFormDate(undefined);
   };
 
@@ -632,12 +682,13 @@ export default function LedgerPage() {
                               </div>
                               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
                                 <span className="truncate">{secondaryLabel}</span>
+                                {renderSettlementMeta(tx)}
                                 {renderTransactionTagBadges(tx.tags)}
                               </div>
                             </div>
                           </div>
 
-                          <div className="shrink-0 text-right">
+                          <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                             <div
                               className={`text-[15px] font-bold tracking-tight ${
                                 isIncome
@@ -649,6 +700,18 @@ export default function LedgerPage() {
                             >
                               {isIncome ? `+${formatMoney(tx.amount)}` : isTransfer ? `↔${formatMoney(tx.amount)}` : `-${formatMoney(tx.amount)}`}
                             </div>
+                            {canReceiveSettlement(tx) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openSettlementForm(tx);
+                                }}
+                                className="rounded-md border border-cyan-300 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-700 transition-colors hover:bg-cyan-100"
+                              >
+                                정산 받기
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -746,12 +809,13 @@ export default function LedgerPage() {
                               </div>
                               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
                                 <span className="truncate">{secondaryLabel}</span>
+                                {renderSettlementMeta(tx)}
                                 {renderTransactionTagBadges(tx.tags)}
                               </div>
                             </div>
                           </div>
 
-                          <div className="shrink-0 pl-3 text-right">
+                          <div className="flex shrink-0 flex-col items-end gap-1 pl-3 text-right">
                             <div
                               className={`text-[15px] font-bold tracking-tight ${
                                 isIncome
@@ -763,6 +827,18 @@ export default function LedgerPage() {
                             >
                               {isIncome ? `+${formatMoney(tx.amount)}` : isTransfer ? `↔${formatMoney(tx.amount)}` : `-${formatMoney(tx.amount)}`}
                             </div>
+                            {canReceiveSettlement(tx) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openSettlementForm(tx);
+                                }}
+                                className="rounded-md border border-cyan-300 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-700 transition-colors hover:bg-cyan-100"
+                              >
+                                정산 받기
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -794,6 +870,7 @@ export default function LedgerPage() {
         <TransactionFormModal
           open={showForm}
           transaction={editingTransaction}
+          presetSettlementTarget={settlementTarget}
           presetDate={formDate}
           onClose={closeForm}
           onSaved={load}

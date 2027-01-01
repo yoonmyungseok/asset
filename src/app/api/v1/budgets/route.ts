@@ -10,9 +10,11 @@ import { prisma } from "@/lib/db";
 import { ServiceError } from "@/lib/service-error";
 import {
   getMonthlyBudgetPerformance,
+  getMonthlyBudgetPerformanceByBasis,
   toBudgetResponseItem,
   upsertBudget,
 } from "@/lib/services/budgets";
+import { parseExpenseBasis } from "@/lib/services/ledger-comparison";
 import { budgetUpsertSchema } from "@/lib/validations/budget";
 
 export async function GET(request: NextRequest) {
@@ -23,8 +25,15 @@ export async function GET(request: NextRequest) {
     if (month < 1 || month > 12) {
       throw new ServiceError(422, "month는 1 이상 12 이하여야 합니다.");
     }
-    const items = await getMonthlyBudgetPerformance(prisma, year, month);
-    return jsonOk({ year, month, items });
+    const basis = parseExpenseBasis(params.get("basis"));
+    const result = await getMonthlyBudgetPerformanceByBasis(prisma, year, month, basis);
+    return jsonOk({
+      year,
+      month,
+      basis: result.basis,
+      unallocated_reimbursement_offset: result.unallocated_reimbursement_offset,
+      items: result.items,
+    });
   } catch (error) {
     return handleRouteError(error);
   }

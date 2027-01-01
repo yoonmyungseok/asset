@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import type { LedgerSummary } from '@/types/api';
+import type { ExpenseBasis, LedgerSummary } from '@/types/api';
 import { formatMoney } from '@/lib/utils/format';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'];
@@ -12,6 +12,9 @@ type CategoryItem = LedgerSummary['by_category'][number];
 interface Props {
   categories: CategoryItem[];
   totalExpense: string;
+  basis?: ExpenseBasis;
+  onBasisChange?: (basis: ExpenseBasis) => void;
+  unallocatedOffset?: string;
 }
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: { payload: { name: string; value: number; ratio: number } }[] }) {
@@ -26,8 +29,15 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   );
 }
 
-export default function CategorySpendingBreakdown({ categories, totalExpense }: Props) {
+export default function CategorySpendingBreakdown({
+  categories,
+  totalExpense,
+  basis = 'gross',
+  onBasisChange,
+  unallocatedOffset,
+}: Props) {
   const [activeId, setActiveId] = useState<number | null>(null);
+  const unallocatedAmount = Number(unallocatedOffset ?? 0);
 
   const sorted = [...categories]
     .filter((c) => Number(c.amount) > 0)
@@ -46,11 +56,47 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
     color: categoryColors[c.category_id],
   }));
 
+  const basisToggle = onBasisChange ? (
+    <div
+      role="group"
+      aria-label="지출 집계 기준 선택"
+      className="inline-flex rounded-xl border border-gray-200 bg-gray-50 p-0.5 text-xs font-semibold"
+    >
+      <button
+        type="button"
+        aria-pressed={basis === 'gross'}
+        onClick={() => onBasisChange('gross')}
+        className={`rounded-lg px-2.5 py-1 transition-colors ${
+          basis === 'gross'
+            ? 'bg-white text-gray-900 shadow-sm'
+            : 'text-gray-500 hover:text-gray-700'
+        }`}
+      >
+        결제 총액
+      </button>
+      <button
+        type="button"
+        aria-pressed={basis === 'net'}
+        onClick={() => onBasisChange('net')}
+        className={`rounded-lg px-2.5 py-1 transition-colors ${
+          basis === 'net'
+            ? 'bg-white text-emerald-700 shadow-sm'
+            : 'text-gray-500 hover:text-gray-700'
+        }`}
+      >
+        실소비
+      </button>
+    </div>
+  ) : null;
+
   if (sorted.length === 0) {
     return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-6 mb-4 shadow-sm text-center">
-        <h3 className="text-base font-bold text-gray-900 mb-2">카테고리별 지출</h3>
-        <p className="text-xs text-gray-500">이번 달 지출 내역이 없습니다.</p>
+      <div className="rounded-2xl border border-gray-200 bg-white p-6 mb-4 shadow-sm">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-base font-bold text-gray-900">카테고리별 지출</h3>
+          {basisToggle}
+        </div>
+        <p className="text-center text-xs text-gray-500">이번 달 지출 내역이 없습니다.</p>
       </div>
     );
   }
@@ -61,14 +107,19 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
     <div className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 mb-4 shadow-sm">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-base font-bold text-gray-900">카테고리별 지출</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-bold text-gray-900">카테고리별 지출</h2>
+            {basisToggle}
+          </div>
           <p className="mt-1 text-xs sm:text-[13px] text-gray-500">
             가장 많이 쓴 카테고리는 <strong className="font-semibold text-gray-900">{topCategory.category_name}</strong>
             {' '}({topCategory.ratio}%)
           </p>
         </div>
         <div className="sm:text-right">
-          <span className="text-xs text-gray-500 block mb-0.5">이번 달 지출</span>
+          <span className="text-xs text-gray-500 block mb-0.5">
+            {basis === 'net' ? '이번 달 실소비 (카테고리)' : '이번 달 지출'}
+          </span>
           <span className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">{formatMoney(totalExpense)}</span>
         </div>
       </div>
@@ -101,7 +152,7 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
               </Pie>
               <Tooltip content={<ChartTooltip />} />
               <text x="50%" y="46%" textAnchor="middle" className="text-xs fill-gray-500 font-medium">
-                총 지출
+                {basis === 'net' ? '실소비' : '총 지출'}
               </text>
               <text x="50%" y="56%" textAnchor="middle" className="text-lg font-bold fill-gray-900">
                 {total >= 10000 ? `${(total / 10000).toFixed(0)}만` : formatMoney(totalExpense)}
@@ -148,6 +199,11 @@ export default function CategorySpendingBreakdown({ categories, totalExpense }: 
           })}
         </div>
       </div>
+      {basis === 'net' && unallocatedAmount > 0 && (
+        <p className="mt-4 rounded-xl border border-cyan-200 bg-cyan-50/70 px-3 py-2 text-xs text-cyan-800">
+          카테고리 미연결 정산 -{formatMoney(unallocatedAmount)}은 개별 카테고리에 배분되지 않고 월 전체 실소비 합계에만 반영됩니다.
+        </p>
+      )}
     </div>
   );
 }

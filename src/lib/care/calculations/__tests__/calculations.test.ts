@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   calculatePaceSeconds,
   formatPace,
@@ -225,6 +225,16 @@ describe("diet calculations", () => {
 });
 
 describe("nutrition goals calculations", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // 기존 기대값(BMR 1640 / TDEE 2542)은 2026년 기준 나이(33세)로 계산됨
+    vi.setSystemTime(new Date("2026-06-01T00:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const profile = {
     birthYear: 1993,
     gender: "male" as const,
