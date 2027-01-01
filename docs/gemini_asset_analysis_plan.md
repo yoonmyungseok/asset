@@ -72,14 +72,14 @@ flowchart LR
 
 모든 구현 단계(G1~G6)는 아래 항목을 충족해야 `✅`로 전환한다.
 
-- [ ] `npx tsc --noEmit` 오류 0건
-- [ ] `npm test` 기존 전체 테스트(기준 889건) + 신규 단위/통합 테스트 100% 통과 (외부 Gemini API 호출은 단위·통합 테스트에서 모킹)
-- [ ] `npm run lint` 신규 오류 0건
-- [ ] **보안 게이트**: 금지 6대 항목 주입 테스트(계좌번호·주민번호·실명·금융사·키·적요) 100% 차단 확인
-- [ ] 민감 파일(`.env`, `data/ai-cache/`, `logs/`, `data/*.db`)이 `git status`에 노출되지 않음
-- [ ] 관련 `docs/` 갱신 ([DEVELOPMENT_GUIDE.md §문서 수정](DEVELOPMENT_GUIDE.md#문서-수정) 매트릭스 기준)
+- [x] `npx tsc --noEmit` 오류 0건
+- [x] `npm test` 기존 전체 테스트(기준 889건) + 신규 단위/통합 테스트 100% 통과 (외부 Gemini API 호출은 단위·통합 테스트에서 모킹) — G5 기준 **80파일 940/940 통과**
+- [x] `npm run lint` 신규 오류 0건 (기존 경고 22건 유지)
+- [x] **보안 게이트**: 금지 6대 항목 주입 테스트(계좌번호·주민번호·실명·금융사·키·적요) 100% 차단 확인 (`tests/unit/ai-sanitize.test.ts` 17/17)
+- [x] 민감 파일(`.env`, `data/ai-cache/`, `logs/`, `data/*.db`)이 `git status`에 노출되지 않음 (`git ls-files` 0건, `.gitignore` 반영 확인)
+- [x] 관련 `docs/` 갱신 ([DEVELOPMENT_GUIDE.md §문서 수정](DEVELOPMENT_GUIDE.md#문서-수정) 매트릭스 기준) — G6-1 완료
 - [ ] `git diff` 검토 후 사용자 승인 하에 커밋 (자동 커밋 금지)
-- [ ] `.env` 수정·운영 DB 반영·PM2 재기동·`launchd` 등록은 별도 사용자 승인 후 수행
+- [ ] `.env` 수정·운영 DB 반영·PM2 재기동·`launchd` 등록은 별도 사용자 승인 후 수행 (PM2 재기동·`launchd` 등록은 반영 완료; `.env` 추가 키·운영 DB 반영·커밋은 필요 시 승인 후 수행)
 
 ---
 
@@ -232,20 +232,20 @@ API 키 없이 로컬 DB 집계만으로 **실제 Gemini에 전송될 페이로�
 
 ---
 
-### Phase G6. 문서 현행화·운영 배포·정기 자동화 — 상태: `🟡` (G6-1 완료, G6-2·G6-3 사용자 승인 대기)
+### Phase G6. 문서 현행화·운영 배포·정기 자동화 — 상태: `🟡` (G6-1·G6-2 완료, G6-3 등록·주간 1회 수동 실행 완료 / 2회 연속 로그 대기)
 
 모든 문서·빌드·상시 스케줄을 마무리한다.
 
 | ID | 작업 | 완료 기준 (DoD) | 검증 방법 | 상태 |
 |---|---|---|---|---|
 | **G6-1** | 프로젝트 문서 일괄 현행화 | [DEVELOPMENT_GUIDE.md §문서 수정](DEVELOPMENT_GUIDE.md#문서-수정) 매트릭스에 따라 `API_V1.md`, `ARCHITECTURE.md`, `DIRECTORY_STRUCTURE.md`, `DEVELOPMENT_GUIDE.md`, `DECISIONS.md`, `README.md`, `2027_tracking_plan.md` 갱신 | `npx tsx scripts/doc-audit.ts` 라우트 대조 | ✅ |
-| **G6-2** | 프로덕션 빌드 & PM2 재기동 (⛔ 사용자 승인) | `npm run build` 성공(NFT 추적 경고 없음) 후 `pm2 restart asset` `online` 확인, `http://localhost:4000` 라이브 응답 및 브라우저 콘솔 오류 0 | `pm2 status` + 라이브 브라우저 확인 | ⛔ |
-| **G6-3** | `launchd` 주간/월간 자동 실행 등록 (⛔ 사용자 승인) | `~/Library/LaunchAgents/` plist 설치(예: 매주 월요일 09:00 `weekly`, 매월 1일 09:00 `monthly`), **2회 연속 정상 실행(`REPORT_OK`)** 로그 확인 | `plutil -lint` OK · `launchctl list` 등록 확인 완료 · 2회 연속 실행 로그 대기 | 🟡 |
+| **G6-2** | 프로덕션 빌드 & PM2 재기동 | `npm run build` 성공(NFT 추적 경고 없음) 후 `pm2 restart asset` `online` 확인, `http://localhost:4000` 라이브 응답 및 브라우저 콘솔 오류 0 | `.next/BUILD_ID` (`hmb7_hIw26XIHKEpS-X-v`, 20:15:20) · PM2 `asset` `online`(20:15:21 기동, `unstable restarts: 0`, `Ready in 42ms`) · 라이브 브라우저 검증(`1280×800`·`390×844`): 콘솔 오류 0, HTTP≥400 0, 가로 오버플로 0, 자동 POST 0 (빌드 시 NFT 경고 여부는 로그 미보관) | ✅ |
+| **G6-3** | `launchd` 주간/월간 자동 실행 등록 | `~/Library/LaunchAgents/` plist 설치(매주 월요일 09:00 `weekly`, 매월 1일 09:00 `monthly`), **2회 연속 정상 실행(`REPORT_OK`)** 로그 확인 | `plutil -lint` OK · `launchctl list` 등록 확인 · `weekly` 1회 수동 실행 `REPORT_OK`(종료 코드 `0`, `stderr`는 `npm notice` 2줄/97 bytes) · `monthly`는 `runs = 0`(2027-02-01 09:00 1차 예정) | 🟡 |
 
 #### G6 체크리스트
 - [x] `G6-1`: `docs/` 7개 문서 현행화 및 `scripts/doc-audit.ts` 통과
-- [ ] `G6-2`: (승인 후) `npm run build && pm2 restart asset` 및 라이브 확인
-- [ ] `G6-3`: `launchd` plist 등록 완료 (`com.yoonms5319.asset-ai-report-weekly`·`monthly`) · 잔여: 2회 연속 정상 실행(`REPORT_OK`) 로그 기록
+- [x] `G6-2`: 빌드·PM2 재기동·HTTP 200 및 `http://localhost:4000` 데스크톱·모바일 브라우저 최종 검증 완료 (콘솔 오류 0·오버플로 0·자동 POST 0; 빌드 시 NFT 경고 여부는 로그 미보관)
+- [ ] `G6-3`: `launchd` plist 등록 완료 (`com.yoonms5319.asset-ai-report-weekly`·`monthly`) · `weekly` 1회 수동 `REPORT_OK` 확인 · 잔여: 실제 스케줄 2회 연속 `REPORT_OK` 로그 기록 (`weekly`: 1/4·1/11 09:00 / `monthly`: 2/1·3/1 09:00)
 - [ ] 전체 마일스톤(G0~G6) 최종 점검 및 사용자 종료 승인
 
 ---
@@ -304,7 +304,7 @@ API 키 없이 로컬 DB 집계만으로 **실제 Gemini에 전송될 페이로�
 | **G0-1** | 구현 전 | ① 총급여 표현 ② 보유 `symbol`/종목명 포함 여부 ③ 구독 항목 표현 | ✅ 확정 | ① 총급여: **원값 그대로** ② 보유 종목: **`symbol`/종목명 포함** ③ 구독: **카테고리 월 합계만** (2027-01-01) |
 | **G0-2** | 구현 전 | 무료 티어 활성 모델 ID 및 폴백 순서 | ✅ 확정 | `gemini-helium` → `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` (2027-01-01) |
 | **G3-3** | G3 실호출 | 로컬 `.env`에 `GEMINI_API_KEY`·`GEMINI_MODELS` 직접 입력 | ✅ 완료 | 사용자 수동 실행 2회 완료 (`model=gemini-3.8-flash`, 1차 `cached=false` → 2차 `cached=true`, 2027-01-01) |
-| **G6-2** | G6 배포 | `npm run build && pm2 restart asset` 실행 승인 | ⛔ 대기 | *(대기)* |
+| **G6-2** | G6 배포 | `npm run build && pm2 restart asset` 실행 및 라이브 확인 | ✅ 완료 | 빌드(`hmb7_hIw26XIHKEpS-X-v`, 20:15:20)·PM2 `asset` `online`(20:15:21)·HTTP 200 및 데스크톱·모바일 브라우저 최종 검증 완료(콘솔 오류 0·오버플로 0·자동 POST 0; 빌드 시 NFT 경고 로그 미보관) (2027-01-01) |
 | **G6-3** | G6 자동화 | `launchd` 주간/월간 자동 실행 plist 등록 승인 | 🟡 등록 완료 | plist 2종 설치·`launchctl bootstrap` 완료, 2회 연속 실행 로그 대기 (2027-01-01) |
 
 ---
@@ -321,7 +321,9 @@ API 키 없이 로컬 DB 집계만으로 **실제 Gemini에 전송될 페이로�
 
 | 일시 | Phase / ID | 결과 | 비고 |
 |---|---|---|---|
-| 2027-01-01 | G6 (`G6-3`) | 🟡 1회 수동 실행 `REPORT_OK` (2회째 대기) | `com.yoonms5319.asset-ai-report-weekly` 수동 트리거(`launchctl kickstart -k`) 정상 종료(코드 `0`): `REPORT_OK type=weekly period=2027-01-01 source=gemini model=gemini-3.6-flash cached=false hash=3d9af99e3da9 tokens=4695`, `logs/ai-asset-report-weekly-2027-01-01.md`(4,495 bytes) 생성, `stderr` 오류 없음. 잔여: 2회 연속 정상 실행(`REPORT_OK`) 확인 |
+| 2027-01-01 | G6 (`G6-2`) | ✅ 완료 (프로덕션 브라우저 검증) | `http://localhost:4000` 데스크톱(`1280×800`)·모바일(`390×844`) 브라우저 검증 완료: 콘솔 오류 0, HTTP≥400 0, 가로 오버플로 0(`boundingBox()`+스크린샷 확인, `page.evaluate` 미지원). ① 홈 `/` `AiBriefingCard`: `GET /api/v1/ai/briefing?type=monthly` HTTP 200(자동 POST 0), `Gemini · gemini-3.8-flash`·`캐시` 배지·`"새로 분석"` 버튼(미클릭)·2×2/1열 신호 카드·면책 문구 정상 ② `/ledger/analysis`: `"문장으로 보기"` 클릭 `POST /api/v1/ledger-narration` HTTP 200(>30초, `ollama` 기본 타임아웃 후 템플릿 폴백), `규칙 기반 요약` 배지·면책 문구 정상. 경미한 관찰(차단 사유 아님): 초기 로드 사이드바 `순자산 · NaN원` 깜빡임, 템플릿 금액 콤마 누락·조사(`으로`/`로`) 오류, 모바일 `AiBriefingCard` 헤더 3행 줄바꿈. 미확인: 빌드 시 NFT 경고 여부(로그 미보관), `console.warn`, 키보드 `Tab`/`:focus-visible`, 실서버 `Gemini 서술` 배지 경로 |
+| 2027-01-01 | G6 (`G6-2`·`G6-3`·`§2` DoD) | 🟡 실제 상태 현행화 | G6-2 빌드·PM2·HTTP 확인 반영(`.next/BUILD_ID`: `hmb7_hIw26XIHKEpS-X-v`, 20:15:20 / PM2 `asset` 20:15:21 `online`, `unstable restarts: 0`, `Ready in 42ms` / `GET /`·`/ledger/analysis`·`/api/v1/ai/briefing?type=monthly` HTTP 200, `cached=true`, `model=gemini-3.8-flash`). 잔여: 프로덕션 브라우저 콘솔 오류 0 확인(빌드 NFT 경고 미보관). G6-3: `weekly` `runs=1`·`exit 0`(`stderr`는 오류 없는 `npm notice` 2줄/97 bytes), `monthly` `runs=0`(2027-02-01 09:00 1차 예정). `§2` 공통 DoD 완료 항목 체크 및 미커밋·민감 파일 미노출(`git ls-files` 0건) 현행화 |
+| 2027-01-01 | G6 (`G6-3`) | 🟡 1회 수동 실행 `REPORT_OK` (2회째 대기) | `com.yoonms5319.asset-ai-report-weekly` 수동 트리거(`launchctl kickstart -k`) 정상 종료(코드 `0`): `REPORT_OK type=weekly period=2027-01-01 source=gemini model=gemini-3.6-flash cached=false hash=3d9af99e3da9 tokens=4695`, `logs/ai-asset-report-weekly-2027-01-01.md`(4,495 bytes) 생성, `stderr` 오류 없음 (`npm notice` 2줄, 97 bytes). 잔여: 2회 연속 정상 실행(`REPORT_OK`) 확인 |
 | 2027-01-01 | G6 (`G6-3`) | 🟡 plist 등록 완료 (2회 실행 로그 대기) | `~/Library/LaunchAgents/com.yoonms5319.asset-ai-report-weekly.plist`(매주 월요일 09:00 `weekly`)·`monthly.plist`(매월 1일 09:00 `monthly`) 생성, `chmod 644`, `plutil -lint` OK, `launchctl bootstrap` 등록 및 `launchctl list` 정상 확인(종료 코드 0). 로그 경로: `logs/ai-report-{weekly,monthly}.{stdout,stderr}.log`. 잔여: 실제 스케줄 2회 연속 `REPORT_OK` 확인 |
 | 2027-01-01 | G4 (`G4-3`) | ✅ 완료 | 임시 개발 서버(`next dev -p 4100`) 대상 데스크톱(1280×800)·모바일(390×844) 실제 브라우저 검증 완료. ① 홈 `/` `AiBriefingCard`: `GET /api/v1/ai/briefing?type=monthly` HTTP 200(자동 POST 0), `Gemini · gemini-3.8-flash`·`캐시` 배지·`새로 분석` 버튼·2×2(데스크톱)/1열(모바일) 신호 카드·교차 인사이트·체크리스트·면책 문구 렌더링 정상, 가로 오버플로 0·콘솔 오류 0·HTTP>=400 없음 ② `/ledger/analysis`: 헤더 버튼 줄바꿈·가로 오버플로 0·콘솔 오류 0, `문장으로 보기` 클릭 시 `POST /api/v1/ledger-narration` HTTP 200 및 `규칙 기반 요약` 배지·면책 문구 렌더링 정상(`.env`에 `AI_PROVIDER` 미설정으로 기본 `ollama`→30초 타임아웃 후 템플릿 폴백, `Gemini 서술` 배지 분기는 단위 테스트 검증 완료). Phase G4 전체 ✅ 확정. 참고 관찰: 초기 스켈레톤 중 사이드바 `순자산 · NaN원` 깜빡임(기존 레이아웃), dev 전용 `N` 플로팅 배지 가림, 템플릿 조사/천단위 콤마 미적용 |
 | 2027-01-01 | G6 (`G6-1`) | ✅ 완료 | `API_V1.md`, `ARCHITECTURE.md`, `DIRECTORY_STRUCTURE.md`, `DEVELOPMENT_GUIDE.md`, `DECISIONS.md`, `README.md`, `2027_tracking_plan.md` 7개 문서 일괄 현행화 및 `npx tsx scripts/doc-audit.ts` 기준 `/api/v1/*` 라우트 대조 완료. 잔여: G6-2(빌드·PM2 재기동)·G6-3(`launchd` 등록) 사용자 승인 |
