@@ -13,9 +13,7 @@ export default function AiBriefingPage() {
   return (
     <div className={styles.dashboard}>
       <div className="page-header"><h1 className="page-title">AI 자산 브리핑</h1></div>
-      <div className="max-w-4xl">
-        <AiBriefingCard query={briefing} />
-      </div>
+      <AiBriefingCard query={briefing} />
     </div>
   );
 }
