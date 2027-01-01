@@ -66,6 +66,15 @@ export function AiBriefingCard({ query }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [stage, setStage] = useState('building');
+  const [attempt, setAttempt] = useState<{ current: number; total: number } | undefined>();
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!generating) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [generating]);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const requestVersion = useRef(0);
 
@@ -166,13 +175,16 @@ export function AiBriefingCard({ query }: Props) {
 
   const handleGenerate = async () => {
     if (generating || refreshing || isLoading || isQueryError || loadingType === activeType) return;
+    setElapsed(0);
+    setStage('building');
+    setAttempt(undefined);
     setGenerating(true);
     setGenerateError(null);
     try {
       const result = await api.generateAiBriefing({
         type: activeType,
         force: hasReport,
-      });
+      }, (nextStage, nextAttempt) => { setStage(nextStage); setAttempt(nextAttempt); });
       setReportsByType((previous) => ({ ...previous, [activeType]: result }));
     } catch (e) {
       setGenerateError(e instanceof Error ? e.message : 'AI 자산 브리핑 생성에 실패했습니다.');
@@ -228,6 +240,9 @@ export function AiBriefingCard({ query }: Props) {
         )}
       </div>
 
+      {generating && <p role="status" className="mb-3 text-sm text-gray-600">
+        {({ building: '집계 데이터 준비 중', cache: '캐시 확인 중', gemini: 'Gemini 분석 시도 중', ollama: '로컬 모델 분석 시도 중', template: '규칙 기반 요약 생성 중' } as Record<string, string>)[stage] ?? '분석 진행 중'}{stage === 'gemini' && attempt ? ` (${attempt.current}/${attempt.total})` : ''} · {elapsed}초 경과
+      </p>}
       {refreshError && <p role="alert" className="mb-3 text-sm text-red-700">{refreshError}</p>}
 
       <div role="tablist" aria-label="AI 브리핑 유형" className="mb-3 flex flex-wrap gap-1.5">

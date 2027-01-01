@@ -29,6 +29,40 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
+async function streamBriefing(options: object, onProgress: (stage: string, attempt?: { current: number; total: number }) => void): Promise<import('@/types/api').AiBriefingResponse> {
+  const response = await fetch(`${BASE}/ai/briefing`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+    body: JSON.stringify(options),
+  });
+  if (!response.ok || !response.body) throw new Error('브리핑 생성 요청에 실패했습니다.');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = '';
+  let result: import('@/types/api').AiBriefingResponse | undefined;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      pending += decoder.decode(chunk.value, { stream: !chunk.done });
+      const lines = pending.split('\n');
+      pending = lines.pop() ?? '';
+      for (const line of lines) {
+        if (!line) continue;
+        const event = JSON.parse(line);
+        if (typeof event.stage === 'string') {
+          const a = event.attempt;
+          const attempt = event.stage === 'gemini' && Number.isSafeInteger(a?.current) && Number.isSafeInteger(a?.total) && a.current > 0 && a.current <= a.total ? { current: a.current, total: a.total } : undefined;
+          onProgress(event.stage, attempt);
+        }
+        if (event.error) throw new Error(event.error);
+        if (event.result) result = event.result;
+      }
+      if (chunk.done) break;
+    }
+  } finally { reader.releaseLock(); }
+  if (!result || pending.trim()) throw new Error('브리핑 응답이 중단되었습니다.');
+  return result;
+}
+
 function qs(params: Record<string, string | number | boolean | undefined>) {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -181,8 +215,8 @@ export const api = {
     month?: number;
     provider?: 'auto' | 'gemini' | 'ollama' | 'template';
     force?: boolean;
-  }) =>
-    request<import('@/types/api').AiBriefingResponse>('/ai/briefing', {
+  }, onProgress?: (stage: string, attempt?: { current: number; total: number }) => void) =>
+    onProgress ? streamBriefing(options ?? { type: 'monthly' }, onProgress) : request<import('@/types/api').AiBriefingResponse>('/ai/briefing', {
       method: 'POST',
       body: JSON.stringify(options ?? { type: 'monthly' }),
     }),

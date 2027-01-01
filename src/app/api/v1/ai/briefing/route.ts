@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function generate(request: NextRequest, onProgress?: (stage: string, attempt?: { current: number; total: number }) => void) {
   try {
     let rawBody: unknown = {};
     try {
@@ -117,6 +117,7 @@ export async function POST(request: NextRequest) {
 
     const payload = parseJsonBody(briefingPostSchema, rawBody);
     const cacheDir = resolveCacheDir();
+    onProgress?.("building");
     const built = await buildSanitizedAssetReport(prisma, {
       reportType: payload.type,
       year: payload.year,
@@ -126,6 +127,7 @@ export async function POST(request: NextRequest) {
 
     const result = await generateAssetAiReport(built.payload, {
       provider: payload.provider,
+      onProgress,
       force: payload.force,
       cacheDir,
     });
@@ -148,4 +150,32 @@ export async function POST(request: NextRequest) {
     }
     return handleRouteError(error);
   }
+}
+
+/** 진행 상태를 요청한 클라이언트에만 NDJSON으로 전달한다. */
+export async function POST(request: NextRequest) {
+  if (request.headers.get("accept") !== "application/x-ndjson") return generate(request);
+  const encoder = new TextEncoder();
+  let closed = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (event: object) => {
+        if (!closed) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+      };
+      void (async () => {
+        try {
+          const response = await generate(request, (stage, attempt) => send({ stage, ...(attempt ? { attempt } : {}) }));
+          const data = await response.json();
+          send(response.ok ? { result: data } : { error: "브리핑 생성에 실패했습니다." });
+        } catch {
+          console.warn("[ai-briefing] stage=request failure=unknown");
+          send({ error: "브리핑 생성에 실패했습니다." });
+        } finally {
+          if (!closed) controller.close();
+        }
+      })();
+    },
+    cancel() { closed = true; },
+  });
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store, no-transform" } });
 }

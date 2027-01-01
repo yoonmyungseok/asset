@@ -137,6 +137,18 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     const get = vi.spyOn(api, "getAiBriefing");
     render(React.createElement(AiBriefingCard, { query: { status: "success", data: base, reload: vi.fn() } }));
     fireEvent.click(screen.getByRole("button", { name: "새로 분석" }));
+    expect(screen.getByRole("status").textContent).toContain("집계 데이터 준비 중");
+    const progress = generate.mock.calls[0][1]!;
+    const { act } = await import("@testing-library/react");
+    act(() => progress("gemini", { current: 1, total: 2 }));
+    expect(screen.getByRole("status").textContent).toContain("Gemini 분석 시도 중 (1/2)");
+    act(() => progress("gemini", { current: 2, total: 2 }));
+    expect(screen.getByRole("status").textContent).toContain("Gemini 분석 시도 중 (2/2)");
+    act(() => progress("ollama"));
+    expect(screen.getByRole("status").textContent).toContain("로컬 모델 분석 시도 중");
+    expect(screen.getByRole("status").textContent).not.toContain("2/2");
+    act(() => progress("template"));
+    expect(screen.getByRole("status").textContent).toContain("규칙 기반 요약 생성 중");
     const refresh = screen.getByRole("button", { name: /새로고침/ }) as HTMLButtonElement;
     expect(refresh.disabled).toBe(true);
     fireEvent.click(refresh);
@@ -183,7 +195,7 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     fireEvent.click(button);
 
     await waitFor(() => {
-      expect(spy).toHaveBeenCalledWith({ type: "monthly", force: false });
+      expect(spy).toHaveBeenCalledWith({ type: "monthly", force: false }, expect.any(Function));
       expect(screen.getByText("로컬 LLM · qwen3.5:9b")).toBeTruthy();
     });
   });
@@ -253,7 +265,7 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "AI 분석 생성" }));
 
     await waitFor(() => {
-      expect(generateSpy).toHaveBeenCalledWith({ type: "weekly", force: false });
+      expect(generateSpy).toHaveBeenCalledWith({ type: "weekly", force: false }, expect.any(Function));
     });
   });
 

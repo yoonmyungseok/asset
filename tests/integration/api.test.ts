@@ -4,6 +4,8 @@
 import { format, subDays } from "date-fns";
 import { describe, expect, it } from "vitest";
 
+import { ACCOUNT_TYPE_SEEDS } from "@/lib/constants/account-types";
+import { prisma } from "@/lib/db";
 import { apiClient } from "../helpers/api-client";
 import {
   getAccountTypeId,
@@ -29,6 +31,33 @@ describe("API integration", () => {
     expect(r.status).toBe(201);
     const data = await r.json<{ account_types: number }>();
     expect(data.account_types).toBe(0);
+  });
+
+  it("빈 DB에 초기화 요청이 겹쳐도 기본 데이터를 한 번만 생성한다", async () => {
+    // 테스트 설정에서 채운 기본값을 비워 첫 실행을 재현한다.
+    const expected = {
+      account_types: ACCOUNT_TYPE_SEEDS.length,
+      payment_methods: await prisma.paymentMethod.count(),
+      categories: await prisma.category.count(),
+    };
+    await prisma.category.deleteMany({ where: { parent_id: { not: null } } });
+    await prisma.category.deleteMany();
+    await prisma.paymentMethod.deleteMany();
+    await prisma.accountType.deleteMany();
+
+    const responses = await Promise.all([
+      apiClient.post("/api/v1/setup/initialize"),
+      apiClient.post("/api/v1/setup/initialize"),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([201, 201]);
+    const results = await Promise.all(responses.map((r) => r.json<typeof expected>()));
+    for (const key of ["account_types", "payment_methods", "categories"] as const) {
+      expect(results.map((result) => result[key]).sort((a, b) => a - b)).toEqual([0, expected[key]]);
+    }
+    expect(await prisma.accountType.count()).toBe(expected.account_types);
+    expect(await prisma.paymentMethod.count()).toBe(expected.payment_methods);
+    expect(await prisma.category.count()).toBe(expected.categories);
   });
 
   it("test_institutions", async () => {

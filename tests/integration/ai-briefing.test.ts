@@ -1,3 +1,5 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/v1/ai/briefing/route";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -69,6 +71,15 @@ describe("AI briefing API (Phase G4-2)", () => {
     expect(String(summary.net_expense_cashflow)).toBe("140000");
     expect(briefing.report?.cashflow_review).toContain("수입 200000원, 실소비 60000원(결제총액 100000원)");
     expect(briefing.report?.health_signals.find((signal) => signal.domain === "cashflow")?.summary).toContain("140000원 흑자");
+  });
+  it("스트림으로 준비 단계와 최종 결과를 순서대로 전달한다", async () => {
+    const response = await POST(new NextRequest("http://localhost/api/v1/ai/briefing", {
+      method: "POST", headers: { accept: "application/x-ndjson", "content-type": "application/json" },
+      body: JSON.stringify({ type: "weekly", provider: "template", force: true }),
+    }));
+    const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+    expect(events.map((event) => event.stage).filter(Boolean)).toEqual(["building", "cache", "template"]);
+    expect(events.at(-1).result.source).toBe("template");
   });
   it("GET returns empty report when cache is absent (zero external calls)", async () => {
     const res = await apiClient.get("/api/v1/ai/briefing?type=monthly&year=2027&month=1");

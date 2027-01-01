@@ -45,20 +45,18 @@ const CATEGORY_SEEDS = [
 export async function seedAccountTypes(db: DbClient = prisma): Promise<number> {
   let count = 0;
   for (const seed of ACCOUNT_TYPE_SEEDS) {
-    const existing = await db.accountType.findUnique({ where: { code: seed.code } });
-    if (existing) {
-      await db.accountType.update({
-        where: { id: existing.id },
-        data: {
-          name: seed.name,
-          category: seed.category,
-          supports_holdings: seed.supports_holdings,
-          supports_contribution_limit: seed.supports_contribution_limit,
-          sort_order: seed.sort_order,
-        },
-      });
-      continue;
-    }
+    // 초기화 트랜잭션의 첫 쿼리를 쓰기로 실행해 SQLite가 조회 전에 쓰기 잠금을 잡도록 한다.
+    const { count: updated } = await db.accountType.updateMany({
+      where: { code: seed.code },
+      data: {
+        name: seed.name,
+        category: seed.category,
+        supports_holdings: seed.supports_holdings,
+        supports_contribution_limit: seed.supports_contribution_limit,
+        sort_order: seed.sort_order,
+      },
+    });
+    if (updated > 0) continue;
     await db.accountType.create({
       data: {
         ...seed,
@@ -125,12 +123,12 @@ export async function seedCategories(db: DbClient = prisma): Promise<number> {
   return count;
 }
 
-export async function initializeAll(db: DbClient = prisma): Promise<Record<string, number>> {
-  return {
-    account_types: await seedAccountTypes(db),
-    payment_methods: await seedPaymentMethods(db),
-    categories: await seedCategories(db),
-  };
+export async function initializeAll(db: PrismaClient = prisma): Promise<Record<string, number>> {
+  return db.$transaction(async (tx) => ({
+    account_types: await seedAccountTypes(tx),
+    payment_methods: await seedPaymentMethods(tx),
+    categories: await seedCategories(tx),
+  }));
 }
 
 export async function getAccountTotalValue(

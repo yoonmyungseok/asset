@@ -46,6 +46,7 @@ export type GeminiErrorKind =
   | "rate_limit"
   | "not_found"
   | "transient"
+  | "timeout"
   | "invalid_output";
 
 export class GeminiClientError extends Error {
@@ -112,6 +113,9 @@ export function classifyGeminiError(
 ): GeminiClientError {
   if (error instanceof GeminiClientError) {
     return error;
+  }
+  if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+    return new GeminiClientError("timeout", "Gemini 요청 시간 초과", { model });
   }
   const status = extractHttpStatus(error);
   const rawMessage =

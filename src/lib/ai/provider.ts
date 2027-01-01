@@ -49,6 +49,7 @@ export type AiProviderMode = "auto" | "gemini" | "ollama" | "template";
 
 export type GenerateAssetAiReportOptions = {
   provider?: AiProviderMode;
+  onProgress?: (stage: "cache" | "gemini" | "ollama" | "template", attempt?: { current: number; total: number }) => void;
   geminiModels?: string[];
   geminiApiKey?: string;
   geminiTimeoutMs?: number;
@@ -295,6 +296,7 @@ export async function generateAssetAiReport(
   // 1. 최우선 보안 가드 (위반 시 캐시·폴백 없이 즉시 차단)
   assertSanitizedPayload(payload, options.guardContext);
 
+  options.onProgress?.("cache");
   const providerMode = resolveAiProviderMode(options.provider);
   const periodKey = buildPeriodKey(payload);
   const inputHash = computePayloadHash(payload);
@@ -329,7 +331,8 @@ export async function generateAssetAiReport(
   // 3. Gemini 6단계 무료 모델 체인 시도 (provider="auto" | "gemini")
   if (providerMode === "auto" || providerMode === "gemini") {
     const models = options.geminiModels ?? parseGeminiModelsFromEnv();
-    for (const model of models) {
+    for (const [index, model] of models.entries()) {
+      options.onProgress?.("gemini", { current: index + 1, total: models.length });
       attemptedModels.push(`gemini:${model}`);
       try {
         const report = await callGeminiStructuredReport(payload, {
@@ -371,6 +374,7 @@ export async function generateAssetAiReport(
         if (error instanceof SanitizeViolationError) {
           throw error;
         }
+        console.warn("[ai-briefing] provider=gemini failure=" + (error instanceof GeminiClientError ? error.kind : "unknown"));
         // 단락 규칙: API 키 미설정 또는 인증 오류(401/403)는 나머지 Gemini 모델을 건너뛴다.
         if (
           error instanceof GeminiClientError &&
@@ -385,6 +389,7 @@ export async function generateAssetAiReport(
 
   // 4. 로컬 Ollama (루프백 강제) 폴백 (provider="auto" | "gemini" | "ollama")
   if (providerMode !== "template") {
+    options.onProgress?.("ollama");
     const ollamaModel = (
       options.ollamaModel ??
       process.env.OLLAMA_MODEL ??
@@ -426,12 +431,15 @@ export async function generateAssetAiReport(
         created_at: createdAt,
         monthly_comparison: payload.monthly_comparison,
       };
-    } catch {
+    } catch (error) {
+      const kind = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "timeout" : "unavailable_or_invalid";
+      console.warn("[ai-briefing] provider=ollama failure=" + kind);
       // Ollama 미기동·타임아웃·스키마 오류 시 결정적 템플릿으로 최종 폴백
     }
   }
 
   // 5. 결정적 규칙 기반 템플릿 폴백
+  options.onProgress?.("template");
   attemptedModels.push("template:deterministic");
   const templateReport = buildTemplateAssetReport(payload);
   if (useCache && options.cacheTemplateFallback) {

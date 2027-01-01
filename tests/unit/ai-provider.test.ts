@@ -241,9 +241,39 @@ describe("generateAssetAiReport — 다단계 폴백·단락·캐시 (Phase G2-5
     expect(calledModels.length).toBeGreaterThan(calledBeforeSecond);
   });
 
+  it("모의 Gemini 실패 시 다음 모델과 로컬·템플릿 폴백 단계를 순서대로 알린다", async () => {
+    const stages: string[] = [];
+    const attempts: Array<{ current: number; total: number }> = [];
+    const models: string[] = [];
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const result = await generateAssetAiReport(buildSamplePayload(), {
+        provider: "auto", useCache: false, geminiApiKey: "fake-key",
+        geminiModels: ["mock-first", "mock-second"],
+        onProgress: (stage, attempt) => { stages.push(stage); if (attempt) attempts.push(attempt); },
+        geminiGenerateImpl: async ({ model }) => {
+          models.push(model);
+          throw Object.assign(new Error("429 simulated sensitive content"), { status: 429 });
+        },
+        ollamaFetchImpl: vi.fn(async () => { throw new Error("mock local failure"); }) as unknown as typeof fetch,
+      });
+      expect(models).toEqual(["mock-first", "mock-second"]);
+      expect(attempts).toEqual([{ current: 1, total: 2 }, { current: 2, total: 2 }]);
+      expect(stages).toEqual(["cache", "gemini", "gemini", "ollama", "template"]);
+      expect(result.source).toBe("template");
+      expect(log.mock.calls.map(([message]) => message)).toEqual([
+        "[ai-briefing] provider=gemini failure=rate_limit",
+        "[ai-briefing] provider=gemini failure=rate_limit",
+        "[ai-briefing] provider=ollama failure=unavailable_or_invalid",
+      ]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("sensitive content");
+    } finally { log.mockRestore(); }
+  });
+
   it("short-circuits remaining Gemini models on 401/403 auth error and falls back to local Ollama", async () => {
     const cacheDir = createTempCacheDir();
     const payload = buildSamplePayload();
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     const geminiCalls: string[] = [];
     const ollamaUrls: string[] = [];
 
@@ -252,7 +282,7 @@ describe("generateAssetAiReport — 다단계 폴백·단락·캐시 (Phase G2-5
       geminiApiKey: "bad-key",
       geminiGenerateImpl: async ({ model }) => {
         geminiCalls.push(model);
-        throw Object.assign(new Error("401 API_KEY_INVALID"), { status: 401 });
+        throw Object.assign(new Error("401 API_KEY_INVALID secret-private-value"), { status: 401 });
       },
       ollamaFetchImpl: vi.fn(async (url: string | URL | Request) => {
         ollamaUrls.push(String(url));
@@ -268,6 +298,9 @@ describe("generateAssetAiReport — 다단계 폴백·단락·캐시 (Phase G2-5
     expect(geminiCalls).toEqual(["gemini-helium"]);
     expect(ollamaUrls).toHaveLength(1);
     expect(new URL(ollamaUrls[0]).hostname).toBe("127.0.0.1");
+    expect(log).toHaveBeenCalledWith("[ai-briefing] provider=gemini failure=auth");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret-private-value");
+    log.mockRestore();
     expect(result.source).toBe("ollama");
     expect(result.model).toBe("qwen3.5:9b");
   });
