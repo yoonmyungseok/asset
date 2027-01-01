@@ -130,7 +130,7 @@ export async function runTaxCardSeed(client: PrismaClient = getDefaultPrisma()) 
 
   // EXCLUDED는 priority와 무관하게 항상 우선한다(집계 서비스 규칙).
   // 통신비 기기할부 제외분만 확정 후 분류 대상으로 남기고, 나머지 제외 카테고리는
-  // docs/TAX_DEDUCTION_MAPPING_DRAFT.md 초안에 따라 시드한다.
+  // docs/TAX_DEDUCTION_MAPPING.md 매핑표에 따라 시드한다.
   //
   // `category`(잎 이름) 행은 이미 시드된 DB와의 하위 호환용으로 유지한다.
   // 집계는 `category_path`(전체 경로, `부모/잎`)를 더 높은 priority로 먼저
