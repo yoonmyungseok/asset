@@ -1,6 +1,10 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 
+import {
+  isIsaAccountType,
+  isPensionTaxCreditAccountType,
+} from "@/lib/constants/account-types";
 import { getTaxCardTracker } from "@/lib/services/tax-card-tracker";
 
 /**
@@ -217,13 +221,10 @@ export type YearEndChecklistDbResult = YearEndChecklist & {
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
-const PENSION_ACCOUNT_CODES = ["PENSION_SAVINGS", "IRP"] as const;
-const ISA_ACCOUNT_CODES = ["ISA"] as const;
-
 /**
  * DB에서 카드 집계 + 연금·ISA 연간 한도를 읽어 체크리스트를 만든다.
- * 연금·ISA는 활성 계좌의 해당 연도 한도·납입 합계 기준이며, 한도 행이
- * 없거나 한도 0원인 계좌는 잔여 계산에서 제외한다 (안내 항목으로 표시).
+ * 연금·ISA는 활성 계좌의 해당 연도 한도·납입 합계 기준(생산적금융 ISA 포함)이며,
+ * 한도 행이 없거나 한도 0원인 계좌는 잔여 계산에서 제외한다 (안내 항목으로 표시).
  */
 export async function getYearEndChecklist(
   db: DbClient,
@@ -252,16 +253,10 @@ export async function getYearEndChecklist(
       continue;
     }
     const contributed = toNonNegative(row.contributed_amount);
-    if (
-      code != null &&
-      (PENSION_ACCOUNT_CODES as readonly string[]).includes(code)
-    ) {
+    if (isPensionTaxCreditAccountType(code)) {
       pensionLimit = pensionLimit.plus(limit);
       pensionContributed = pensionContributed.plus(contributed);
-    } else if (
-      code != null &&
-      (ISA_ACCOUNT_CODES as readonly string[]).includes(code)
-    ) {
+    } else if (isIsaAccountType(code)) {
       isaLimit = isaLimit.plus(limit);
       isaContributed = isaContributed.plus(contributed);
     }

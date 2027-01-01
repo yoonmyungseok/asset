@@ -120,7 +120,7 @@
 | GET | `/api/v1/tax/card-tracker?year=` |
 | PUT | `/api/v1/tax/profile` |
 | POST | `/api/v1/tax/reconcile` |
-| GET | `/api/v1/tax/saving-simulation?year=&pension_contribution=&isa_conversion_amount=` |
+| GET | `/api/v1/tax/saving-simulation?year=&pension_savings_contribution=&irp_contribution=&isa_conversion_amount=&productive_isa_contribution=&is_youth=` |
 | GET | `/api/v1/year-end-checklist?year=&month=` |
 
 집계: 총급여 × 25% 시작선 초과분을 유형별 금액 비례로 배분해 공제율 적용(단순화 가정).
@@ -128,8 +128,8 @@
 `PUT /api/v1/tax/profile`은 `year`와 함께 `total_salary`·`child_count`(0~10, 공제 대상 자녀 수)를 부분 갱신할 수 있다.
 `GET /api/v1/tax/card-tracker`는 자녀 수(`child_count`), 적용된 기본한도 라벨(`base_limit_label`), 기준표 상태(`status`), 카드 전환 시나리오(`scenario`: `phase`·`recommended_payment`·`remaining_to_threshold`·`remaining_deduction_limit`·`summary`), 미분류 지출 건수(`unmapped_count`)와 금액(`unmapped_total`)을 함께 반환한다. 카테고리 매핑은 `category_path`(`부모/잎`)를 우선 사용하고 다른 부모 아래 동명 잎에는 하위 호환용 `category` 잎 매핑이 전파되지 않도록 차단하며, 현금·계좌이체·선불(`네이버페이`·`상품권`·`지역화폐`)은 카드가 없고 `#현금영수증` 태그가 있는 거래에만 `cash_receipt:issued` 파생 키로 `DEBIT_CASH`를 적용한다.
 `POST /api/v1/tax/reconcile`은 `multipart/form-data`(`year`, `file`: `.xlsx`/`.csv`/HTML `.xls`, 최대 10MB)로 홈택스 간소화 자료를 메모리에서 파싱해 유형별 앱 집계와 차이·차이율(±1% 허용 오차 판정) 및 차이 원인 후보(`discrepancy_causes`)를 반환한다(DB 무변경).
-`GET /api/v1/tax/saving-simulation`은 카드 예상 소득공제(`expected_deduction`)에 총급여 기준 간이 한계세율(5,000만원 이하 6.6%·8,800만원 이하 16.5%·1.5억원 이하 26.4%·초과 38.5%, 지방소득세 포함 추정치)을 곱한 절세액, 연금저축·IRP 납입 예정 총액(`pension_contribution`, 생략 시 해당 연도 기납입 합계)과 ISA 전환액(`isa_conversion_amount`, 생략 시 0원)을 합산해 기본 900만원 + 전환액 10%(최대 300만원) 한도로 캡한 뒤 세액공제율(총급여 5,500만원 이하 16.5%·초과 13.2%)을 곱한 세액공제액, 그리고 합계 예상 환급액(`total_saving`)을 반환한다. 총급여 미입력 시 카드 절세액·합계는 `null`이고 `warnings`에 `NO_SALARY`를 담는다. 전부 참고용 추정치이며 `/ledger/tax-card`의 통합 절세 시뮬레이터 섹션이 이 API를 호출한다.
-`GET /api/v1/year-end-checklist`는 연말 시즌(10~12월, `month` 생략 시 현재 월) 홈 카드용 점검 목록을 반환한다. 연금저축·IRP 활성 계좌의 해당 연도 한도·납입 합계 잔여(`PENSION_REMAINING`), ISA 활성 계좌의 한도·납입 합계 잔여(`ISA_REMAINING`), 카드 25% 시작선 잔여(`CARD_THRESHOLD`)를 `warning`으로, 소진·달성·한도 정보 없음은 `info`로 구분한다. 1~9월에는 `visible=false`와 빈 `items`를 반환해 홈에서 숨긴다. 전부 참고용 추정치이며 홈의 연말 체크리스트 카드가 이 API를 호출한다.
+`GET /api/v1/tax/saving-simulation`은 카드 예상 소득공제(`expected_deduction`)에 총급여 기준 간이 한계세율(5,000만원 이하 6.6%·8,800만원 이하 16.5%·1.5억원 이하 26.4%·초과 38.5%, 지방소득세 포함 추정치)을 곱한 절세액, 연금저축(`pension_savings_contribution`, 단독 600만원 한도)·IRP/DC 추가납입(`irp_contribution`, 합산 900만원 한도, 하위 호환용 단일 `pension_contribution`도 지원)·ISA 전환액(`isa_conversion_amount`, 전환액 10%·최대 300만원 추가 한도)에 세액공제율을 적용한 세액공제액, 그리고 청년(`is_youth=true`, 만 15~34세·병역 최대 6년 미산입) 대상 **IRP 16.5% 우대**(소득세법 제59조의3 제1항)와 **생산적금융 ISA 10% 소득공제**(`productive_isa_contribution`, 총급여 7,500만원 이하·연 최대 200만원, 조특법 제91조의29)를 합산한 예상 환급액(`total_saving`)을 반환한다. 입력 생략 시 DB의 연금저축·IRP·생산적금융 ISA 기납입 합계를 기본값으로 사용하며, 총급여 미입력 시 카드·생산적금융 ISA 절세액과 합계는 `null`이고 `warnings`에 `NO_SALARY`를 담는다. 전부 참고용 추정치이며 `/ledger/tax-card`의 통합 절세 시뮬레이터 섹션이 이 API를 호출한다.
+`GET /api/v1/year-end-checklist`는 연말 시즌(10~12월, `month` 생략 시 현재 월) 홈 카드용 점검 목록을 반환한다. 연금저축·IRP 활성 계좌의 해당 연도 한도·납입 합계 잔여(`PENSION_REMAINING`), ISA(일반 `ISA` + 생산적금융 `PRODUCTIVE_ISA`) 활성 계좌의 한도·납입 합계 잔여(`ISA_REMAINING`), 카드 25% 시작선 잔여(`CARD_THRESHOLD`)를 `warning`으로, 소진·달성·한도 정보 없음은 `info`로 구분한다. 1~9월에는 `visible=false`와 빈 `items`를 반환해 홈에서 숨긴다. 전부 참고용 추정치이며 홈의 연말 체크리스트 카드가 이 API를 호출한다.
 
 홈 카드는 브라우저의 현재 연도가 조회된 귀속연도와 같고 현재 월이 응답의 월과 일치하는 10~12월에만 표시한다. 귀속연도는 현재 `TAX_TRACKER_YEAR`(2027)이며 API에서 임의 연도·월을 명시해 조회하는 기능은 별도다. 날짜가 바뀌면 홈 카드는 날짜를 다시 확인하고 체크리스트를 재조회한다.
 

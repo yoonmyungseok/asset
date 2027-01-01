@@ -99,7 +99,11 @@ export const taxReconcileCauseSchema = z.object({
 export const taxSavingSimulationQuerySchema = z.object({
   year: z.number().int().min(2000).max(2100),
   pension_contribution: z.number().int().min(0).max(100_000_000).optional(),
+  pension_savings_contribution: z.number().int().min(0).max(100_000_000).optional(),
+  irp_contribution: z.number().int().min(0).max(100_000_000).optional(),
   isa_conversion_amount: z.number().int().min(0).max(100_000_000).optional(),
+  productive_isa_contribution: z.number().int().min(0).max(200_000_000).optional(),
+  is_youth: z.boolean().optional(),
 });
 
 export const yearEndChecklistQuerySchema = z.object({
@@ -142,7 +146,11 @@ export type YearEndChecklistQuery = z.infer<typeof yearEndChecklistQuerySchema>;
 export const taxSavingSimulationResponseSchema = z.object({
   year: z.number().int(),
   total_salary: z.number().int().nullable(),
+  is_youth: z.boolean(),
   pension_contributed_so_far: decimalSchema,
+  pension_savings_contributed_so_far: decimalSchema,
+  irp_contributed_so_far: decimalSchema,
+  productive_isa_contributed_so_far: decimalSchema,
   isa_conversion_applied: decimalSchema,
   card: z.object({
     expected_deduction: decimalSchema,
@@ -159,6 +167,31 @@ export const taxSavingSimulationResponseSchema = z.object({
     isa_bonus_limit: decimalSchema,
     total_limit: decimalSchema,
     credit: decimalSchema,
+    savings: z.object({
+      contribution: decimalSchema,
+      limit: decimalSchema,
+      eligible: decimalSchema,
+      credit_rate: z.number(),
+      credit: decimalSchema,
+    }),
+    irp: z.object({
+      contribution: decimalSchema,
+      eligible: decimalSchema,
+      credit_rate: z.number(),
+      credit_rate_label: z.string(),
+      credit: decimalSchema,
+    }),
+  }),
+  productive_isa: z.object({
+    contribution: decimalSchema,
+    eligible: z.boolean(),
+    deduction_limit: decimalSchema,
+    deduction: decimalSchema,
+    marginal_rate: z.number().nullable(),
+    saving: decimalSchema.nullable(),
+    ineligible_reason: z
+      .enum(["NOT_YOUTH", "NO_SALARY", "OVER_SALARY_75M", "NO_CONTRIBUTION"])
+      .nullable(),
   }),
   total_saving: decimalSchema.nullable(),
   warnings: z.array(z.string()),

@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 
+import { isRetirementPensionAccountType } from "@/lib/constants/account-types";
 import { toDecimal } from "@/lib/decimal";
 import { getAccountTotalValue } from "@/lib/services/core";
 import { holdingMarketValue, parseMetadata, SAFE_ASSET_CLASSES } from "@/lib/utils";
@@ -83,7 +84,7 @@ function toPercent(value: Decimal, total: Decimal): Decimal | null {
 }
 
 function isRiskRegulated(code: string): boolean {
-  return code === "DC_PENSION" || code === "IRP";
+  return isRetirementPensionAccountType(code);
 }
 
 /**

@@ -1,14 +1,15 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 
+import {
+  isIsaAccountType,
+  isPensionTaxCreditAccountType,
+} from "@/lib/constants/account-types";
 import { toDecimal } from "@/lib/decimal";
 import { getAccountTotalValue } from "@/lib/services/core";
 import { sumExpensesForRecentMonths } from "@/lib/services/dashboard-insights";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
-
-const PENSION_LIMIT_ACCOUNT_CODES = ["IRP", "PENSION_SAVINGS"] as const;
-const ISA_LIMIT_ACCOUNT_CODE = "ISA";
 
 /** 비상금 목표 개월수 (M3-3 결정사항) */
 export const EMERGENCY_TARGET_MONTHS = 6;
@@ -316,12 +317,10 @@ export async function getMonthlySurplusAllocation(
     }
     const remaining = Decimal.max(0, limit.minus(toDecimal(row.contributed_amount)));
     const code = row.account.account_type.code;
-    if (
-      (PENSION_LIMIT_ACCOUNT_CODES as readonly string[]).includes(code)
-    ) {
+    if (isPensionTaxCreditAccountType(code)) {
       pensionHasLimit = true;
       pensionRemainingSum = pensionRemainingSum.plus(remaining);
-    } else if (code === ISA_LIMIT_ACCOUNT_CODE) {
+    } else if (isIsaAccountType(code)) {
       isaHasLimit = true;
       isaRemainingSum = isaRemainingSum.plus(remaining);
     }

@@ -540,10 +540,20 @@ export interface TaxCardTracker {
   }[];
 }
 
+export type ProductiveIsaIneligibleReason =
+  | 'NOT_YOUTH'
+  | 'NO_SALARY'
+  | 'OVER_SALARY_75M'
+  | 'NO_CONTRIBUTION';
+
 export interface TaxSavingSimulation {
   year: number;
   total_salary: number | null;
+  is_youth: boolean;
   pension_contributed_so_far: string;
+  pension_savings_contributed_so_far: string;
+  irp_contributed_so_far: string;
+  productive_isa_contributed_so_far: string;
   isa_conversion_applied: string;
   card: {
     expected_deduction: string;
@@ -560,6 +570,29 @@ export interface TaxSavingSimulation {
     isa_bonus_limit: string;
     total_limit: string;
     credit: string;
+    savings: {
+      contribution: string;
+      limit: string;
+      eligible: string;
+      credit_rate: number;
+      credit: string;
+    };
+    irp: {
+      contribution: string;
+      eligible: string;
+      credit_rate: number;
+      credit_rate_label: string;
+      credit: string;
+    };
+  };
+  productive_isa: {
+    contribution: string;
+    eligible: boolean;
+    deduction_limit: string;
+    deduction: string;
+    marginal_rate: number | null;
+    saving: string | null;
+    ineligible_reason: ProductiveIsaIneligibleReason | null;
   };
   total_saving: string | null;
   warnings: string[];

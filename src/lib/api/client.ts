@@ -170,13 +170,25 @@ export const api = {
     }),
   getTaxSavingSimulation: (
     year: number,
-    options?: { pension_contribution?: number; isa_conversion_amount?: number },
+    options?: {
+      pension_contribution?: number;
+      pension_savings_contribution?: number;
+      irp_contribution?: number;
+      isa_conversion_amount?: number;
+      productive_isa_contribution?: number;
+      is_youth?: boolean;
+    },
   ) =>
     request<import('@/types/api').TaxSavingSimulation>(
       `/tax/saving-simulation${qs({
         year,
         pension_contribution: options?.pension_contribution,
+        pension_savings_contribution: options?.pension_savings_contribution,
+        irp_contribution: options?.irp_contribution,
         isa_conversion_amount: options?.isa_conversion_amount,
+        productive_isa_contribution: options?.productive_isa_contribution,
+        is_youth:
+          options?.is_youth == null ? undefined : String(options.is_youth),
       })}`,
     ),
   getYearEndChecklist: (year: number, month?: number) =>

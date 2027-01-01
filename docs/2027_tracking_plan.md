@@ -1,7 +1,7 @@
 # 2027 자산 관리 대시보드 — 진행 추적 계획
 
-- 기준 시각: 2026-12-27 18:26 (최신화)
-- 기준 커밋: `3e32f12` (main) + 그 위 M3-6 미커밋 구현분 → M3-6 구현 완료 ✅ 및 테스트 752/752 반영 (아래 §1 M3·§4 로그)
+- 기준 시각: 2027-01-01 15:38 (최신화)
+- 기준 커밋: `4750a20` (`main` · `origin/main` — Prisma 7 및 SQLite 어댑터 전환 포함)
 - 상위 검토 문서: [2027_asset_dashboard_review.md](file:///Users/yoonms5319/.gemini/antigravity/brain/c7972fbb-812f-4eff-a397-f665a447c44e/2027_asset_dashboard_review.md)
 
 상태 표기: ✅ 완료 · 🟡 진행 중(미커밋/부분) · ⬜ 미착수 · ⛔ 사용자 결정·입력 대기
@@ -22,26 +22,40 @@
 | 통합 테스트 (시드·트래커) + 단위 테스트 (시나리오·태그·카테고리 경로) | ✅ | `tests/integration/tax-card-*.test.ts`, `tests/unit/tax-category-path.test.ts`(`computeTaxCardScenario`), `tests/unit/tax-deduction-tags.test.ts` |
 | 전통시장·도서공연 태그 입력 UI, 태그 유틸·단위 테스트 | ✅ | `TransactionFormModal.tsx`, `tax-deduction-tags.ts` (M1-1 커밋 포함) |
 | 카테고리 → 공제유형 매핑표 초안 | ✅ | [TAX_DEDUCTION_MAPPING_DRAFT.md](file:///Users/yoonms5319/Desktop/AI/asset/docs/TAX_DEDUCTION_MAPPING_DRAFT.md) (M1-1 커밋 포함) |
-| 확장 시드 매핑 (월세·따릉이·로또·보험·카드대금 등) | ✅ | `seed.ts` 및 실제 DB 모두 28행 반영·멱등 재실행 확인 완료 (M1-2, 대중교통 삭제에 따라 M2-1에서 32→28행) |
+| 확장 시드 매핑 (월세·따릉이·로또·보험·카드대금 등) | ✅ | `seed.ts` 및 실제 DB 반영 완료 (2027-01-01 기준 29행 — M2-1에서 32→28행 정리 후 `#미발급확정` 추가 등 반영) |
 | 2027 총급여 | ✅ | 로컬 DB에 입력 완료 (M1-4, 민감 정보라 문서에 금액 미기재) |
 | 카테고리 잎 이름 중복 문제 (`기타` 6곳, `식비`, `문화`) | ✅ | `category_path`(전체 경로) 우선 매칭 + `생활/기타`≠`용돈/기타` 통합 테스트 (M1-3) |
-| 계좌이체 현금영수증 플래그 | ✅ | 현금·계좌이체 거래에 `#현금영수증` 태그(`cash_receipt:issued`)·거래 폼 토글 구현, 미발급분은 공제 제외 (M2-3) |
+| 계좌이체·선불 결제 현금영수증 플래그 | ✅ | 현금·계좌이체·선불(`네이버페이`·`상품권`·`지역화폐`) 거래에 `#현금영수증` 태그(`cash_receipt:issued`)·`#미발급확정`(`cash_receipt:unissued`) 토글 구현, 미발급분은 공제 제외 (M2-3, `b3c9f16`·`d06a7b8`) |
+| 공제 태그 추천·UI 정리 | ✅ | `tax-tag-recommendations.ts` 추가 및 `TransactionFormModal.tsx` 태그 버튼 패딩·간격·정렬 개선 (`b3c9f16`·`dce7ab6`) |
 | 2026 세법개정 반영 (일몰 2028 연장, 자녀 수별 한도) | ✅ | 공식 기준 확인·`confirmed` 전환 완료, 자녀 수별 기본한도(`tax_card_base_limits` 9행) 반영 (M2-1·M2-2) |
 | 홈택스 간소화 자료 대사 | 🟡 | `hometax-excel-parser.ts`·`tax-card-reconcile.ts`·`POST /api/v1/tax/reconcile`·`HometaxReconcileSection.tsx` 구현 및 샘플 `.xlsx`/`.csv`/HTML `.xls` 테스트 완료, 커밋 완료(`dc1adc5`·`3c7627c`)·실제 브라우저 검증 완료 (2028-01 실제 자료 최종 검증만 대기, 체크리스트는 §4 아래) |
 
-### 영역 ② 수입·소비 분석·추천 — M3-1·M3-2·M3-3·M3-4·M3-5·M3-6 완료
-기존: `/ledger/analysis`, 전월 비교, 저축률·비상금 개월수·부채비율, `is_fixed`, 정기거래. 여기에 M3-1 예산 모델(`budgets` 테이블·CRUD API·`/ledger/budgets` 화면, 실적 대비 %)·M3-2 실소비 분리(`computeNetExpenseBreakdown`)·M3-3 잉여 자금 배분(`computeSurplusAllocation`·`surplus_allocation` API·배분 추천 카드)·M3-4 적자 대응 규칙(`computeDeficitResponse` + `getMonthlyDeficitResponse` 월 집계, `deficit_response` API)·M3-5 월간 리포트 연결(`/ledger/analysis`에 잉여·적자 카드 표시, "참고용·투자자문 아님" 문구 포함)이 추가됨.
+### 영역 ② 수입·소비 분석·추천 — M3-1~M3-6 완료 + 더치페이 원거래 연결 배포 완료
+기존: `/ledger/analysis`, 전월 비교, 저축률·비상금 개월수·부채비율, `is_fixed`, 정기거래. 여기에 M3-1 예산 모델(`budgets` 테이블·CRUD API·`/ledger/budgets` 화면, 실적 대비 %)·M3-2 실소비 분리(`computeNetExpenseBreakdown`)·M3-3 잉여 자금 배분(`computeSurplusAllocation`·`surplus_allocation` API·배분 추천 카드)·M3-4 적자 대응 규칙(`computeDeficitResponse` + `getMonthlyDeficitResponse` 월 집계, `deficit_response` API)·M3-5 월간 리포트 연결(`/ledger/analysis`에 잉여·적자 카드 표시, "참고용·투자자문 아님" 문구 포함)·M3-6 로컬 LLM 서술이 추가됨.
+- **2027-01-01 추가 완료**: 더치페이 원거래 연결(`linked_transaction_id`) S1~S6 구현·운영 DB 마이그레이션(`20270101120000_add_ledger_linked_transaction`)·배포 완료 (`6832446`·`fecb10b`·`187606f`, 상세: [dutch_pay_linked_transaction_design.md](dutch_pay_linked_transaction_design.md)).
+- **2027-01-01 인프라·데이터 안전성 보강**: 계좌/부채 삭제 시 연관 데이터 보호 및 스냅샷 정리(`e9c8971`), 계좌이체 입력 순서 개선(`1bad0f4`), 런타임 환경변수·설정 파일 NFT 추적 제외(`7e0e2c4`), **Prisma 7 + `@prisma/adapter-better-sqlite3`(`timestampFormat: "unixepoch-ms"`) 전환**(`4750a20`).
 
-### 영역 ③ 연금·ISA 정기 점검 — 약 15% (스킬 2개만 존재)
-- ISA·DC 점검 스킬 존재(Google Sheet 원천). 연금저축·IRP 스킬 없음.
+### 영역 ③ 연금·ISA 정기 점검 — 구현 기반 완료, 개설·예약 등록 대기
+- 목표 비중 모델(M4-2)·드리프트/규제 계산(M4-3)·월간 리포트 스크립트(`scripts/monthly-pension-report.ts`, M4-5)·데이터 원천 DB 단일화 결정(M4-6)·연금저축/IRP 점검 스킬 작성(M4-4) 완료.
 - **DB에 연금저축·IRP 계좌가 없음** (ISA 1, DC 1만 활성). 사용자 확인(2026-12-27): 둘 다 미보유·개설 예정 → 계좌 등록과 해당 2027 한도 행은 개설 후로 연기.
-- `account_yearly_limits`에 2027년 행 없음 → 중개형 ISA 2027년 행 추가 완료(M4-1). 2026년 중개형 ISA 행(한도 0 / 납입 1,350,115)은 한도 2,000만원으로 정정 완료. 납입액은 2026년 매수 합계와 일치하는 총누적 기준(앱 `updateContributedAmount`와 동일 정의)으로 유지 — 사용자는 원금을 전액 출금했고 잔량은 수익금임을 확인. 출금 내역은 `investment_transactions`(매도·출금 행)에 이미 기록됨.
+- `account_yearly_limits`에 중개형 ISA 2027년 행 추가 완료(M4-1). `account_target_allocations`는 활성 2계좌(`DC_PENSION` 92% / `ISA` 8%, 합계 100%) 설정 완료.
+- `~/Library/LaunchAgents`에 월간 연금·ISA 리포트용 `launchd` plist는 아직 미등록(PM2 `asset`은 `online` 상태).
 
-### 검증 상태 (2026-12-27 갱신)
-- `tsc --noEmit`: 통과
-- `npm test`: **752개 테스트 통과 (752/752)** (프록시 환경변수 전부(`all_proxy`·`NODE_USE_ENV_PROXY` 포함) 해제 실행 기준 — 샌드박스 주입 시 `run-account-sheet` 29건이 설계상 `UNSAFE_ENVIRONMENT`로 실패. M3-6 서술 단위 10건·통합 3건 포함, 2026-12-27 18:25 재실행으로 재확인)
-- ESLint: **오류 0건** (경고 22건은 기존). 기존 오류 3건(`ledger/page.tsx` 2건, `ledger/analysis/page.tsx` 1건)은 해소했고(M1-0), `ledger/page.tsx` 초기 마운트 시 당월 오늘 날짜 선택 회귀 수정 및 마이크로태스크 취소 처리 추가. `logs/` 빌드 산출물을 제외 목록에 추가
-- `data/asset.db` SHA-256: `97f30ab755b966e6b7a68b0fcd6c0e875f2439dec378284bdf1b7821d1e0db81` (M4-1 정비 이후: 2026 중개형 ISA 한도 정정 + 2027 ISA 행 추가, `integrity_check=ok`. 백업: `data/asset.m4-1-backup-20261227.db`)
+### 영역 ④ 2027-01-01 기준 데이터·운영 점검 현황 (민감 금액 제외)
+- **공제 태그 사용량**: `tags`·`ledger_transaction_tags` 0건 (`#전통시장`·`#도서공연`·`#현금영수증` 1월부터 실사용 필요). 2026년 계좌이체 지출은 70건.
+- **부채 금리**: 활성 신용카드 부채 2건 모두 `interest_rate` 미입력(`surplus-allocation`에서 `NO_RATE`로 건너뜀).
+- **카드 실적 기준**: `card_benefits` 17건 중 `min_spending` 설정 3건 (M5-4 선행 정비 필요).
+- **2027-01 예산**: `budgets` 6건 등록(`교통`·`데이트`·`문화`·`생활`·`세금(0원)`·`식비`), `주거` 미등록.
+- **보유 종목 만기일**: `holdings.maturity_date` 0건 (적금 4건은 `metadata_json`에 만기일 키 보유).
+- **SQLite `DateTime` 혼재**: 2026-09-02~09-09 초기 이관분 일부(`daily_snapshots` 2행, `account_snapshots` 22행, `liability_snapshots` 2행, `liability_transactions` 9행, `accounts.created_at` 22행, `ledger_transactions.created_at` 12행)가 `text`(ISO 문자열)로 잔존. `sqlite-date-filter.ts`가 주요 범위 조회를 방어하고 있으나, 향후 `MAX()`/무필터 정렬 시 왜곡 가능성이 있어 정규화 검토 필요.
+- **백업 DB 누적**: `data/*.db*` 백업 파일 11개 누적(실행 DB 포함 13개) → 보관 정책 정립 필요.
+
+### 검증 상태 (2027-01-01 갱신)
+- `npx tsc --noEmit`: 통과 (2027-01-01 재실행)
+- `npm run lint`: 오류 0건 (기존 경고 22건 유지, 신규 경고 0건, 2027-01-01 재실행)
+- `npm test` (프록시 환경변수 해제 실행): **70개 테스트 파일, 889/889 통과** (2027-01-01 재실행, `account_types` 상수화·`PRODUCTIVE_ISA`·절세 시뮬레이터 확장 단위·통합 테스트 포함)
+- 운영 서버: PM2 `asset` `online` 상태 (2027-01-01 확인, 금번 변경분은 미빌드·미리로드).
+- `data/asset.db` SHA-256: `5c617b679e567451e5e173316dd304aa2e25b5d191f8310a38ff7e7666b0414a` (금번 코드 변경에서는 `npm run db:seed` 미실행 — `PRODUCTIVE_ISA` 시드 운영 반영은 백업·승인 후).
 
 ---
 
@@ -123,10 +137,23 @@
 | ID | 작업 | 완료 기준 | 상태 |
 |---|---|---|---|
 | M5-1 | 통합 절세 시뮬레이터 | 카드 공제 + 연금계좌 세액공제 + ISA 만기 전환 추가공제를 한 화면에서 예상 환급액으로 표시 | ✅ 구현·테스트·브라우저 확인 완료 |
-| M5-2 | 연말 체크리스트 (10~12월) | 연금 한도 잔여·카드 시작선 상황·ISA 납입 잔여 경고가 홈에 표시 | 🟡 구현·테스트 완료, 브라우저 확인 대기 |
+| M5-2 | 연말 체크리스트 (10~12월) | 연금 한도 잔여·카드 시작선 상황·ISA 납입 잔여 경고가 홈에 표시 | ✅ 구현·테스트·브라우저 확인 완료 (`7e91f8d`) |
 | M5-3 | 카드사·은행 엑셀 가져오기 | 1개 이상 카드사 형식 import, 중복 거래 방지 | ⬜ |
-| M5-4 | 카드 실적 충족 추적 | `card_benefits.min_spending` 대비 월 실적 표시 | ⬜ |
-| M5-5 | 배당·이자 집계 | 연간 금융소득과 금융소득종합과세 기준(2천만) 대비 표시 | ⬜ |
+| M5-4 | 카드 실적 충족 추적 | `card_benefits.min_spending` 대비 월 실적 표시 (현재 17건 중 3건 설정) | ⬜ |
+| M5-5 | 배당·이자 집계 | 연간 금융소득과 금융소득종합과세 기준(2천만) 대비 표시 (고배당기업 배당소득 분리과세 신청 대상 확인 연계) | ⬜ |
+
+### 2027 시행 세제·제도 추가 검토 항목 (2027-01-01 신규 등록)
+
+> [!NOTE]
+> 아래 항목은 2027-01-01 웹 검색 기반(2차 출처 포함) 정리이며, 코드 반영·가입·신고 전 국가법령정보센터·국세청·취급 금융사 공식 원문으로 최종 확인한다.
+
+| 구분 | 내용 (요지) | 앱·데이터 영향 | 상태 |
+|---|---|---|---|
+| **청년 IRP 세액공제율 우대** | **소득세법 제59조의3 제1항** 확인: 대통령령으로 정하는 청년의 퇴직연금계좌(IRP·DC 본인 추가납입) 납입액은 소득 무관 15%(지방세 포함 16.5%) 적용 (2027-01-01 이후 납입분, 순수 연금저축은 기존 소득 기준 유지). *미확인*: 시행령 청년 정의 공포 본문(연령 기준일·병역 가산)·합산 900만 초과 시 IRP 우선 배정 순서 | `tax-saving-simulator.ts` 연금저축(600만) vs IRP(900만)·청년(`is_youth`) 16.5% 분리 구현·테스트 완료 | 🟡 구현 완료, 시행령·배분순서 원문 확인 대기 |
+| **생산적금융 ISA 신설** | **조특법 제91조의29 제1·2항** 확인: 국내 자산 한정, 연 2,000만/총 2억, 3년 이상 유지 시 이자·배당 전액 비과세, 일반 ISA와 중복 가입 허용(일반 ISA 5년 상한·이월 폐지는 철회). **소득세법 제59조의3 제3항 확정**: 만기 잔액 연금계좌 전환금액(추가공제) 대상에 `제91조의29` 명시 포함. *미확인*: `제91조의29` 제3항 이하 금융소득종합과세 대상자 단서(가입 제한 vs 15.4% 분리과세) | `src/lib/constants/account-types.ts` 공통 상수화 + `PRODUCTIVE_ISA` 시드 추가 + `tax-saving-simulator.ts`·`surplus-allocation.ts`·`year-end-checklist.ts` 반영 완료 | 🟡 구현 완료, 금융소득종합과세 단서·운영 DB 시드 대기 |
+| **청년미래적금 (2027 개편)** | 일반형 소득요건 폐지 등 개편(2027년 1분기 신규 모집 예정) | `surplus-allocation.ts` 우선순위 및 적금 계좌 추적 반영 여부 검토 | ⛔ 모집 공고·가입 여부 확인 |
+| **고배당기업 배당소득 분리과세** | 2026년 이후 지급분부터 2,000만 원 초과 시에도 14~30% 분리과세 선택 가능(2027년 5월 종소세 최초 신고, 자동 적용 아님·신청서 제출 필요) | M5-5(배당·이자 집계) 설계 시 분리과세 대상 구분 반영 | ⬜ M5-5 연계 |
+| **신용카드 잔여 유권해석** | `tax-card-rules-2027.ts` 주석 잔재: `1.2억 초과 기본한도 200만 원` 레거시 구간, `통신비 기기할부`·`따릉이/택시/로또` 처리 | 기준표/매핑 문서 최종 정리 | ⬜ 국세청 안내 확인 |
 
 ---
 
@@ -160,6 +187,9 @@ M1은 1월 거래가 쌓이기 시작하는 시점이라 최우선이다. 단, �
 
 ## 4. 추적 로그
 
+| 2027-01-01 | M5-1 확장 · `account_types` | ✅ 구현·테스트 완료 (889/889) | `src/lib/constants/account-types.ts` 신설로 계좌 유형 코드·시드(`PRODUCTIVE_ISA` 추가) 일원화 및 `seed.ts`·`core.ts`·`surplus-allocation.ts`·`year-end-checklist.ts`·`drift-report.ts` 연동. `tax-saving-simulator.ts`·API(`GET /api/v1/tax/saving-simulation`)·검증·타입·클라이언트·UI(`TaxSavingSimulatorSection.tsx`)에 연금저축(600만)·IRP(900만, 청년 `is_youth` 16.5% 우선 배정)·생산적금융 ISA(청년·총급여 7,500만 이하 10%, 최대 200만) 확장 및 `docs/API_V1.md` 현행화. `tsc --noEmit` 통과, `npm run lint` 오류 0건(기존 경고 22건), `npm test`(프록시 해제) **70파일 889/889 통과**. 잔여: 운영 DB `db:seed` 반영(백업·승인 후)·빌드/PM2 리로드·`/ledger/tax-card` 브라우저 확인·법령 세부 원문 대조 |
+| 2027-01-01 | 추적 문서 | ✅ 2027-01-01 현행화 | 기준 커밋 `4750a20` 반영: 더치페이 원거래 연결(`6832446`·`fecb10b`·`187606f`), 계좌·부채 삭제 보호(`e9c8971`), 태그 추천·미발급확정(`b3c9f16`), 선불 결제수단(`d06a7b8`), 계좌이체 입력 순서(`1bad0f4`), 태그 버튼 UI(`dce7ab6`), NFT 추적 제외(`7e0e2c4`), Prisma 7 + `better-sqlite3` 어댑터(`unixepoch-ms`) 전환(`4750a20`), 2027 시행 세제 검토 항목(청년 IRP·생산적금융 ISA·청년미래적금·고배당 배당소득 분리과세) 및 DB 메타데이터 공백(`tags` 0건·부채 금리 0/2·`min_spending` 3/17·`DateTime` 혼재·백업 11개·`launchd` 미등록) 반영. DB 무변경, `data/asset.db` SHA-256 `bd2308b36a5cad5d4dde4da1bd23783e5a6dffae8decc9919962ed9eaf8ed7f0` |
+| 2027-01-01 | 인프라·가계부 | ✅ 커밋·운영 반영 | `4750a20` Prisma 7(`@prisma/adapter-better-sqlite3`, `unixepoch-ms`) 전환 · `7e0e2c4` NFT 추적 제외 · `dce7ab6` 세금 태그 버튼 UI · `1bad0f4` 계좌이체 입력 순서 · `d06a7b8` 선불 결제수단(`네이버페이`·`상품권`·`지역화폐`) · `b3c9f16` 2027 세금 카드 규칙 및 태그 추천(`tax-tag-recommendations.ts`) · `e9c8971` 계좌·부채 삭제 보호 및 스냅샷 정리 · `187606f`/`fecb10b`/`6832446` 더치페이 원거래 연결(`linked_transaction_id`) S1~S6 완료·운영 DB 반영 |
 | 2026-12-27 | M5-1 | 🟡 구현·테스트 완료, 브라우저 확인 대기 | 순수 `computeTaxSavingSimulation` + `GET /api/v1/tax/saving-simulation`(snake_case 응답, `docs/API_V1.md` 기록) + `/ledger/tax-card` 통합 절세 시뮬레이터 섹션(연금 예정액·ISA 전환액 입력, "참고용 추정치·투자자문 아님" 문구). 가정: 카드 간이 한계세율(총급여 기준 6.6/16.5/26.4/38.5%)·연금 세액공제율(5,500만원 기준 16.5/13.2%)·연금 한도 900만 + ISA 전환액 10%(최대 300만). 단위 8건(순수 함수)·렌더 1건·통합 3건 포함 전체 `npm test` **797/797 통과**(프록시 해제 기준), `tsc --noEmit` 통과·변경 파일 lint 오류 0건. DB 무변경. `npm run build`는 샌드박스 listen 차단(Turbopack 오류)으로 로컬에서 미검증 — 환경성 실패. 잔여: 로컬 브라우저에서 `/ledger/tax-card` 시뮬레이터 섹션 확인 후 ✅, 커밋은 사용자 승인 후 |
 | 일시 | ID | 결과 | 비고 |
 |---|---|---|---|
