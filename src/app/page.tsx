@@ -73,7 +73,7 @@ export default function DashboardPage() {
         <Card className={styles.card}>
           <h3 className="section-title">계좌별 자산</h3>
           {overview.accounts_summary.length > 0 ? (
-            <div className="table-scroll">
+            <div className={`table-scroll ${styles.accountListScroll}`} tabIndex={0} aria-label="계좌별 자산 목록">
               <table className="table">
                 <thead>
                   <tr><th>계좌</th><th>유형</th><th>평가금액</th><th>비중</th></tr>

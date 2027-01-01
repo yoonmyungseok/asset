@@ -187,14 +187,20 @@ export function AiBriefingCard({ query }: Props) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <h3 className="section-title !mb-0 order-1">AI {activeLabel} 자산 브리핑</h3>
 
+        <div className="order-2 flex shrink-0 flex-nowrap gap-2 sm:order-3">
+          <button type="button" onClick={handleRefresh} disabled={refreshing || generating || isLoading || loadingType !== null}
+            className="btn btn-secondary min-h-11 whitespace-nowrap px-2 text-xs">
+            {refreshing ? '조회 중...' : '새로고침 ↻'}
+          </button>
         <button
           type="button"
           onClick={handleGenerate}
           disabled={generating || refreshing || isLoading || isQueryError || loadingType === activeType}
           className="order-2 min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 sm:order-3"
         >
-          {generating ? '분석 중...' : hasReport ? '새로 분석' : 'AI 브리핑 생성'}
+          {generating ? '분석 중...' : hasReport ? '새로 분석' : 'AI 분석 생성'}
         </button>
+        </div>
 
         {(badge || (data?.cached && hasReport)) && (
           <div className="order-3 flex w-full flex-wrap items-center gap-1.5 sm:order-2 sm:mr-auto sm:w-auto">
@@ -215,10 +221,6 @@ export function AiBriefingCard({ query }: Props) {
         )}
       </div>
 
-      <button type="button" onClick={handleRefresh} disabled={refreshing || generating || isLoading || loadingType !== null}
-        className="btn btn-secondary mb-3 min-h-11">
-        {refreshing ? '조회 중...' : '브리핑 새로고침 ↻'}
-      </button>
       {refreshError && <p role="alert" className="mb-3 text-sm text-red-700">{refreshError}</p>}
 
       <div role="tablist" aria-label="AI 브리핑 유형" className="mb-3 flex flex-wrap gap-1.5">

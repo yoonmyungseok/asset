@@ -59,3 +59,15 @@
   border-radius: var(--radius-lg);
   background: var(--color-gray-200);
 }
+
+.accountListScroll {
+  max-height: 31rem;
+  overflow-y: auto;
+}
+
+.accountListScroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-white);
+}
