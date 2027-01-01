@@ -15,8 +15,9 @@ export function aggregateDailyTotals(transactions: LedgerTransaction[]): Record<
     const dateKey = toDateKey(tx.transaction_date);
     const day = acc[dateKey] ?? { income: 0, expense: 0, transactions: [] };
     day.transactions.push(tx);
-    if (tx.type === 'income' || tx.type === 'reimbursement_in') day.income += Number(tx.amount);
-    else if (tx.type === 'expense' || tx.type === 'reimbursement_out') day.expense += Number(tx.amount);
+    // 반환예정 이체·반환입금은 계좌 잔액을 움직이지만 지출·수입이 아니라 일별 합계에서 제외한다.
+    if (tx.type === 'income') day.income += Number(tx.amount);
+    else if (tx.type === 'expense') day.expense += Number(tx.amount);
     acc[dateKey] = day;
     return acc;
   }, {});

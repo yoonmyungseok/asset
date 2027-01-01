@@ -254,11 +254,12 @@ export default function LedgerPage() {
       setTransactions(txRes.items);
       setComparisonSummary(summaryRes);
 
+      // 반환예정 이체·반환입금은 계좌 잔액을 움직이지만 지출·수입이 아니라 상단 합계에서 제외한다.
       const income = txRes.items
-        .filter((t) => t.type === 'income' || t.type === 'reimbursement_in')
+        .filter((t) => t.type === 'income')
         .reduce((s, t) => s + Number(t.amount), 0);
       const expense = txRes.items
-        .filter((t) => t.type === 'expense' || t.type === 'reimbursement_out')
+        .filter((t) => t.type === 'expense')
         .reduce((s, t) => s + Number(t.amount), 0);
       setSummary({ income: String(income), expense: String(expense), net: String(income - expense) });
     } finally {
@@ -289,10 +290,10 @@ export default function LedgerPage() {
   const filteredTransactions = useMemo(() => {
     if (filterType === 'all') return transactions;
     if (filterType === 'expense') {
-      return transactions.filter((t) => t.type === 'expense' || t.type === 'reimbursement_out');
+      return transactions.filter((t) => t.type === 'expense');
     }
     if (filterType === 'income') {
-      return transactions.filter((t) => t.type === 'income' || t.type === 'reimbursement_in');
+      return transactions.filter((t) => t.type === 'income');
     }
     if (filterType === 'transfer' || filterType === 'card_bill_payment') {
       return transactions.filter((t) => t.type === filterType);
@@ -601,8 +602,9 @@ export default function LedgerPage() {
                   <div className="space-y-1">
                     {dailyTotals[selectedDate].transactions.map((tx) => {
                       const visual = getTransactionVisual(tx);
-                      const isIncome = tx.type === 'income' || tx.type === 'reimbursement_in';
-                      const isTransfer = tx.type === 'transfer';
+                      const isIncome = tx.type === 'income';
+                      // 반환예정 이체·반환입금은 손익이 아닌 계좌 이동이라 이체 행처럼 중립 표시한다.
+                      const isTransfer = tx.type === 'transfer' || tx.type === 'reimbursement_out' || tx.type === 'reimbursement_in';
                       const primaryLabel =
                         tx.merchant ||
                         tx.memo ||
@@ -679,10 +681,10 @@ export default function LedgerPage() {
               const dayGroup = dailyTotals[date];
               const transactionsForDate = dayGroup.transactions;
               const dayIncome = transactionsForDate
-                .filter((t) => t.type === 'income' || t.type === 'reimbursement_in')
+                .filter((t) => t.type === 'income')
                 .reduce((s, t) => s + Number(t.amount), 0);
               const dayExpense = transactionsForDate
-                .filter((t) => t.type === 'expense' || t.type === 'reimbursement_out')
+                .filter((t) => t.type === 'expense')
                 .reduce((s, t) => s + Number(t.amount), 0);
               const dayTransfer = transactionsForDate
                 .filter((t) => t.type === 'transfer')
@@ -714,8 +716,9 @@ export default function LedgerPage() {
                   <div className="space-y-0.5">
                     {transactionsForDate.map((tx) => {
                       const visual = getTransactionVisual(tx);
-                      const isIncome = tx.type === 'income' || tx.type === 'reimbursement_in';
-                      const isTransfer = tx.type === 'transfer';
+                      const isIncome = tx.type === 'income';
+                      // 반환예정 이체·반환입금은 손익이 아닌 계좌 이동이라 이체 행처럼 중립 표시한다.
+                      const isTransfer = tx.type === 'transfer' || tx.type === 'reimbursement_out' || tx.type === 'reimbursement_in';
                       const primaryLabel =
                         tx.merchant ||
                         tx.memo ||

@@ -12,8 +12,9 @@ interface Props {
 }
 
 function amountClass(type: LedgerTransaction['type']) {
-  if (type === 'income' || type === 'reimbursement_in') return 'tx-amount-income';
-  if (type === 'expense' || type === 'reimbursement_out') return 'tx-amount-expense';
+  if (type === 'income') return 'tx-amount-income';
+  if (type === 'expense') return 'tx-amount-expense';
+  // 반환예정 이체·반환입금은 계좌 이동 방향만 표시하고 지출·수입 색상을 쓰지 않는다.
   return 'text-muted';
 }
 
@@ -25,10 +26,10 @@ function amountPrefix(type: LedgerTransaction['type']) {
 
 export default function LedgerTransactionGroup({ date, transactions, showHeader = true, onEdit, onDelete }: Props) {
   const dayIncome = transactions
-    .filter((t) => t.type === 'income' || t.type === 'reimbursement_in')
+    .filter((t) => t.type === 'income')
     .reduce((s, t) => s + Number(t.amount), 0);
   const dayExpense = transactions
-    .filter((t) => t.type === 'expense' || t.type === 'reimbursement_out')
+    .filter((t) => t.type === 'expense')
     .reduce((s, t) => s + Number(t.amount), 0);
   const dayNet = dayIncome - dayExpense;
 
