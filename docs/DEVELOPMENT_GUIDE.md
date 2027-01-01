@@ -27,9 +27,11 @@ http://localhost:4000
 | `DATABASE_URL` | `file:./data/asset.db` |
 | `GOOGLE_*` | Sheets 서비스 계정 (건강, 선택) |
 | `AI_PROVIDER` | AI 분석 모드 (`auto` \| `gemini` \| `ollama` \| `template`, 기본 `auto`) |
+| `LEDGER_NARRATION_PROVIDER` | `/api/v1/ledger-narration` 전용 공급자 (`ollama` \| `gemini` \| `auto`, 기본 `ollama`) |
 | `GEMINI_API_KEY` | Gemini API 무료 티어 키 (선택, 미설정 시 로컬 폴백) |
 | `GEMINI_MODELS` | 쉼표 구분 Gemini 무료 모델 폴백 체인 (기본 6종) |
 | `AI_REDACT_NAMES` | 쉼표 구분 실명 등 비식별 차단 금지어 목록 |
+| `AI_CACHE_DIR` | AI 리포트 SHA-256 해시 캐시 경로 (기본 `data/ai-cache`) |
 | `OLLAMA_BASE_URL` | 로컬 Ollama 주소 (기본 `http://127.0.0.1:11434`, 루프백 강제) |
 | `OLLAMA_MODEL` | 로컬 Ollama 기본 모델 (기본 `qwen3.5:9b`) |
 

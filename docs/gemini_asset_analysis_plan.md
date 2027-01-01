@@ -73,12 +73,12 @@ flowchart LR
 모든 구현 단계(G1~G6)는 아래 항목을 충족해야 `✅`로 전환한다.
 
 - [x] `npx tsc --noEmit` 오류 0건
-- [x] `npm test` 기존 전체 테스트(기준 889건) + 신규 단위/통합 테스트 100% 통과 (외부 Gemini API 호출은 단위·통합 테스트에서 모킹) — G5 기준 **80파일 940/940 통과**
+- [x] `npm test` 기존 전체 테스트(기준 889건) + 신규 단위/통합 테스트 100% 통과 (외부 Gemini API 호출은 단위·통합 테스트에서 모킹) — **81파일 945/945 통과** (`69.06s`)
 - [x] `npm run lint` 신규 오류 0건 (기존 경고 22건 유지)
 - [x] **보안 게이트**: 금지 6대 항목 주입 테스트(계좌번호·주민번호·실명·금융사·키·적요) 100% 차단 확인 (`tests/unit/ai-sanitize.test.ts` 17/17)
 - [x] 민감 파일(`.env`, `data/ai-cache/`, `logs/`, `data/*.db`)이 `git status`에 노출되지 않음 (`git ls-files` 0건, `.gitignore` 반영 확인)
 - [x] 관련 `docs/` 갱신 ([DEVELOPMENT_GUIDE.md §문서 수정](DEVELOPMENT_GUIDE.md#문서-수정) 매트릭스 기준) — G6-1 완료
-- [ ] `git diff` 검토 후 사용자 승인 하에 커밋 (자동 커밋 금지)
+- [x] `git diff` 검토 후 사용자 승인 하에 커밋 (자동 커밋 금지) — `b1beb77`·`b5f5b71`·`5911d89` 커밋 완료
 - [ ] `.env` 수정·운영 DB 반영·PM2 재기동·`launchd` 등록은 별도 사용자 승인 후 수행 (PM2 재기동·`launchd` 등록은 반영 완료; `.env` 추가 키·운영 DB 반영·커밋은 필요 시 승인 후 수행)
 
 ---
@@ -239,14 +239,48 @@ API 키 없이 로컬 DB 집계만으로 **실제 Gemini에 전송될 페이로�
 | ID | 작업 | 완료 기준 (DoD) | 검증 방법 | 상태 |
 |---|---|---|---|---|
 | **G6-1** | 프로젝트 문서 일괄 현행화 | [DEVELOPMENT_GUIDE.md §문서 수정](DEVELOPMENT_GUIDE.md#문서-수정) 매트릭스에 따라 `API_V1.md`, `ARCHITECTURE.md`, `DIRECTORY_STRUCTURE.md`, `DEVELOPMENT_GUIDE.md`, `DECISIONS.md`, `README.md`, `2027_tracking_plan.md` 갱신 | `npx tsx scripts/doc-audit.ts` 라우트 대조 | ✅ |
-| **G6-2** | 프로덕션 빌드 & PM2 재기동 | `npm run build` 성공(NFT 추적 경고 없음) 후 `pm2 restart asset` `online` 확인, `http://localhost:4000` 라이브 응답 및 브라우저 콘솔 오류 0 | 최신 `.next/BUILD_ID` (`NXepEyxNLq0rwCN7lyQrw`, 20:33) · PM2 `asset` `online`(20:33:47 기동, `unstable restarts: 0`) · 라이브 브라우저 재검증(`1280×800`·`390×844`): 콘솔 오류 0, HTTP≥400 0, 가로 오버플로 0, 자동 POST 0, 경미 결함 3종 해소 확인 (빌드 시 NFT 경고 여부는 로그 미보관) | ✅ |
-| **G6-3** | `launchd` 주간/월간 자동 실행 등록 | `~/Library/LaunchAgents/` plist 설치(매주 월요일 09:00 `weekly`, 매월 1일 09:00 `monthly`), **2회 연속 정상 실행(`REPORT_OK`)** 로그 확인 | `plutil -lint` OK · `launchctl list` 등록 확인 · `weekly` 1회 수동 실행 `REPORT_OK`(종료 코드 `0`, `stderr`는 `npm notice` 2줄/97 bytes) · `monthly`는 `runs = 0`(2027-02-01 09:00 1차 예정) | 🟡 |
+| **G6-2** | 프로덕션 빌드 & PM2 재기동 | `npm run build` 성공(NFT 추적 경고 없음) 후 `pm2 restart asset` `online` 확인, `http://localhost:4000` 라이브 응답 및 브라우저 콘솔 오류 0 | 최신 `.next/BUILD_ID` (`NXepEyxNLq0rwCN7lyQrw`, 20:33) · PM2 `asset` `online`(20:48:53 `--update-env` 재기동, `restarts: 69`, `unstable restarts: 0`) · 라이브 브라우저 재검증(`1280×800`·`390×844`): 콘솔 오류 0, HTTP≥400 0, 가로 오버플로 0, 자동 POST 0, 경미 결함 3종 해소 및 `/ledger/analysis` 실서버 `Gemini 서술 (gemini-helium)` 배지 확인 완료 (빌드 시 NFT 경고 여부는 로그 미보관) | ✅ |
+| **G6-3** | `launchd` 주간/월간 자동 실행 등록 | `~/Library/LaunchAgents/` plist 설치(매주 월요일 09:00 `weekly`, 매월 1일 09:00 `monthly`), **2회 연속 정상 실행(`REPORT_OK`)** 로그 확인 | `plutil -lint` OK · `launchctl list` 등록 확인 · `weekly` 1회 수동 실행 `REPORT_OK`(종료 코드 `0`, `stderr`는 `npm notice` 2줄/97 bytes) · `monthly`는 `runs = 0`(2027-02-01 09:00 1차 예정, 현재 해시 `b71d672849b7` ≠ 캐시 `d80f92e0100b`로 수동 스모크 시 Gemini 1회 호출 예상) | 🟡 |
 
 #### G6 체크리스트
 - [x] `G6-1`: `docs/` 7개 문서 현행화 및 `scripts/doc-audit.ts` 통과
-- [x] `G6-2`: 빌드·PM2 재기동·HTTP 200 및 `http://localhost:4000` 데스크톱·모바일 브라우저 최종 검증 완료 (콘솔 오류 0·오버플로 0·자동 POST 0; 빌드 시 NFT 경고 여부는 로그 미보관)
-- [ ] `G6-3`: `launchd` plist 등록 완료 (`com.yoonms5319.asset-ai-report-weekly`·`monthly`) · `weekly` 1회 수동 `REPORT_OK` 확인 · 잔여: 실제 스케줄 2회 연속 `REPORT_OK` 로그 기록 (`weekly`: 1/4·1/11 09:00 / `monthly`: 2/1·3/1 09:00)
+- [x] `G6-2`: 빌드·PM2 재기동(`20:48:53 --update-env`, `restarts: 69`)·HTTP 200 및 `http://localhost:4000` 데스크톱·모바일 브라우저 검증(콘솔 오류 0·오버플로 0·자동 POST 0·실서버 `Gemini 서술 (gemini-helium)` 배지 확인) 완료 (빌드 시 NFT 경고 여부는 로그 미보관)
+- [ ] `G6-3`: `launchd` plist 등록 완료 (`com.yoonms5319.asset-ai-report-weekly`·`monthly`) · `weekly` 1회 수동 `REPORT_OK` 확인 · 잔여: `monthly` 1회 실행 확인 및 실제 스케줄 2회 연속 `REPORT_OK` 로그 기록 (`weekly`: 1/4·1/11 09:00 / `monthly`: 2/1·3/1 09:00)
 - [ ] 전체 마일스톤(G0~G6) 최종 점검 및 사용자 종료 승인
+
+#### G6-3 읽기 전용 로그 점검 체크리스트 (2회 연속 `REPORT_OK` 확인 전까지 상태 `🟡` 유지)
+
+> 운영 환경·`launchd`·PM2·DB·캐시는 변경하지 않고, 등록 상태와 로그 파일만 **읽기 전용**으로 점검한다.
+
+- **점검 예정 시점**
+  - `weekly`: `2027-01-04(월) 09:00` 이후 (1차) / `2027-01-11(월) 09:00` 이후 (2차)
+  - `monthly`: `2027-02-01(월) 09:00` 이후 (1차) / `2027-03-01(월) 09:00` 이후 (2차)
+- **읽기 전용 점검 명령어**
+  ```bash
+  # 1) launchd 등록·종료 코드·실행 횟수 확인 (상태 변경 없음)
+  plutil -lint ~/Library/LaunchAgents/com.yoonms5319.asset-ai-report-*.plist
+  launchctl print gui/$(id -u)/com.yoonms5319.asset-ai-report-weekly | grep -E "state =|runs =|last exit code|job state"
+  launchctl print gui/$(id -u)/com.yoonms5319.asset-ai-report-monthly | grep -E "state =|runs =|last exit code|job state"
+
+  # 2) stdout/stderr 로그 및 생성 마크다운 확인 (민감 수치 미출력, 메타 줄만 확인)
+  grep "REPORT_OK" logs/ai-report-weekly.stdout.log logs/ai-report-monthly.stdout.log 2>/dev/null || true
+  grep -v "^npm notice" logs/ai-report-weekly.stderr.log logs/ai-report-monthly.stderr.log 2>/dev/null || true
+  ls -lh logs/ai-asset-report-*.md 2>/dev/null || true
+  ```
+- **정상 판정 기준 (모두 충족 시 해당 회차 `✅`)**
+  - [ ] `last exit code = 0` (`launchctl print`)
+  - [ ] `stdout.log`에 해당 회차 날짜(`period=...`)의 `REPORT_OK` 라인 1건 추가
+  - [ ] `stderr.log`에 `npm notice` 외 오류 메시지(`AI_REPORT_ERROR`, `SanitizeViolationError`, 스택 트레이스 등) 0건
+  - [ ] `logs/ai-asset-report-{weekly,monthly}-<period>.md` 파일 존재 및 크기 > 0
+- **회차별 기록 표**
+
+| 대상 | 구분 | 예정 시각 (KST) | `runs` | `exit` | `REPORT_OK` (`source`/`model`/`cached`) | 오류(`stderr`) | 상태 |
+|---|---|---|---|---|---|---|---|
+| `weekly` | 수동 사전 | 2027-01-01 | 1 | 0 | `gemini` / `gemini-3.6-flash` / `false` (`2027-01-01`) | 없음 (`npm notice`만) | ✅ |
+| `weekly` | 스케줄 1차 | 2027-01-04 09:00 | — | — | 대기 | 대기 | ⬜ |
+| `weekly` | 스케줄 2차 | 2027-01-11 09:00 | — | — | 대기 | 대기 | ⬜ |
+| `monthly` | 스케줄 1차 | 2027-02-01 09:00 | — | — | 대기 | 대기 | ⬜ |
+| `monthly` | 스케줄 2차 | 2027-03-01 09:00 | — | — | 대기 | 대기 | ⬜ |
 
 ---
 
@@ -304,8 +338,8 @@ API 키 없이 로컬 DB 집계만으로 **실제 Gemini에 전송될 페이로�
 | **G0-1** | 구현 전 | ① 총급여 표현 ② 보유 `symbol`/종목명 포함 여부 ③ 구독 항목 표현 | ✅ 확정 | ① 총급여: **원값 그대로** ② 보유 종목: **`symbol`/종목명 포함** ③ 구독: **카테고리 월 합계만** (2027-01-01) |
 | **G0-2** | 구현 전 | 무료 티어 활성 모델 ID 및 폴백 순서 | ✅ 확정 | `gemini-helium` → `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` (2027-01-01) |
 | **G3-3** | G3 실호출 | 로컬 `.env`에 `GEMINI_API_KEY`·`GEMINI_MODELS` 직접 입력 | ✅ 완료 | 사용자 수동 실행 2회 완료 (`model=gemini-3.8-flash`, 1차 `cached=false` → 2차 `cached=true`, 2027-01-01) |
-| **G6-2** | G6 배포 | `npm run build && pm2 restart asset` 실행 및 라이브 확인 | ✅ 완료 | 최신 빌드(`NXepEyxNLq0rwCN7lyQrw`, 20:33)·PM2 `asset` `online`(20:33:47) 및 데스크톱·모바일 브라우저 재검증 완료(콘솔 오류 0·오버플로 0·자동 POST 0·경미 결함 3종 해소; 빌드 시 NFT 경고 로그 미보관) (2027-01-01) |
-| **G6-3** | G6 자동화 | `launchd` 주간/월간 자동 실행 plist 등록 승인 | 🟡 등록 완료 | plist 2종 설치·`launchctl bootstrap` 완료, 2회 연속 실행 로그 대기 (2027-01-01) |
+| **G6-2** | G6 배포 | `npm run build && pm2 restart asset` 실행 및 라이브 확인 | ✅ 완료 | 최신 빌드(`NXepEyxNLq0rwCN7lyQrw`, 20:33)·PM2 `asset` `online`(20:48:53 `--update-env`, `restarts: 69`) 및 데스크톱·모바일 브라우저 재검증 완료(콘솔 오류 0·오버플로 0·자동 POST 0·경미 결함 3종 해소·실서버 `Gemini 서술 (gemini-helium)` 배지 확인; 빌드 시 NFT 경고 로그 미보관) (2027-01-01) |
+| **G6-3** | G6 자동화 | `launchd` 주간/월간 자동 실행 plist 등록 승인 | 🟡 등록 완료 | plist 2종 설치·`launchctl bootstrap` 완료, `weekly` 수동 1회 `REPORT_OK`, `monthly` `runs=0`(해시 불일치로 스모크 시 Gemini 1회 호출 예상)·2회 연속 스케줄 로그 대기 (2027-01-01) |
 
 ---
 
@@ -321,6 +355,8 @@ API 키 없이 로컬 DB 집계만으로 **실제 Gemini에 전송될 페이로�
 
 | 일시 | Phase / ID | 결과 | 비고 |
 |---|---|---|---|
+| 2027-01-01 | G6 (`G6-2`·`G6-3` 잔여 추적 및 문서 정합성) | 🟡 잔여 게이트 확인 완료 | G0~G5·G6-1·G6-2 완료 상태 및 PM2 `asset` `online`(20:48:53 `--update-env`, `restarts: 69`, `unstable restarts: 0`), `launchd` plist 2종(`plutil -lint` OK, `weekly` `runs=1`/`exit 0`, `monthly` `runs=0`/`never exited`) 실측. `monthly-2027-01` 현재 입력 해시(`b71d672849b7`) ≠ 기존 캐시(`d80f92e0100b`, `tokens=5070` 동일) 확인 → 수동 `kickstart` 시 Gemini 1회 호출 예상으로 승인 대기. `DEVELOPMENT_GUIDE.md`(`LEDGER_NARRATION_PROVIDER`·`AI_CACHE_DIR`) 및 G6-2 표 PM2 정보 동기화. 미커밋 4개 파일(`.env.example`, `docs/DEVELOPMENT_GUIDE.md`, `docs/2027_tracking_plan.md`, `docs/gemini_asset_analysis_plan.md`) |
+| 2027-01-01 | G6 (`G6-2` 실서버 Gemini 서술·전체 테스트·커밋) | ✅ 완료 | `npm test`(프록시 해제) **81파일 945/945 통과**(`69.06s`), 커밋 `5911d89` 반영 완료. `.env.example`에 `LEDGER_NARRATION_PROVIDER`·`AI_CACHE_DIR` 주석 템플릿 추가. `pm2 restart asset --update-env`(`online`, `restarts: 69`, `2027-01-01T11:48:53.347Z`) 후 `http://localhost:4000/ledger/analysis` `"문장으로 보기"` 실서버 확인: `POST /api/v1/ledger-narration` HTTP 200(`11,528ms`), **`Gemini 서술 (gemini-helium)`** 배지·면책 문구 정상, 개별 구독명 미포함(`"구독은 총 N건"`), 콘솔 오류 0·HTTP≥400 0 |
 | 2027-01-01 | G6 (`G6-2` UI 보완 재검증) | ✅ 3가지 결함 해소·재검증 완료 | 경미한 관찰 사항 3종 수정 및 단위 테스트 보완(기존 `b1beb77`·`b5f5b71` 커밋 이후 6개 파일 미커밋): ① `AppLayout.tsx` 초기 `netWorth` `null` 전환(`'—'` → 포맷 금액, `NaN원` 깜빡임 해소) ② `ledger-narration.ts` `formatMoney` 기반 천단위 콤마 및 `selectEuroParticle`(`으로`/`로`) 처리 ③ `AiBriefingCard.tsx` 모바일 2행·데스크톱 1행 헤더 정렬. `npx tsc --noEmit` 통과, 변경 파일 `eslint` 오류 0건, `npm test` 80/81파일(`944/945`) → `cleanup()` 추가 후 `ai-briefing-card.test.ts` 3/3 재통과(81파일 945건 기준). 최신 빌드(`NXepEyxNLq0rwCN7lyQrw`, 20:33)·PM2 `asset` `online`(20:33:47) 라이브 `http://localhost:4000` 재검증(`1280×800`·`390×844`): 콘솔 오류 0, HTTP≥400 0, 가로 오버플로 0, 자동 POST 0, 3가지 결함 전부 해소 확인 |
 | 2027-01-01 | G6 (`G6-2`) | ✅ 완료 (프로덕션 브라우저 검증) | `http://localhost:4000` 데스크톱(`1280×800`)·모바일(`390×844`) 브라우저 검증 완료: 콘솔 오류 0, HTTP≥400 0, 가로 오버플로 0(`boundingBox()`+스크린샷 확인, `page.evaluate` 미지원). ① 홈 `/` `AiBriefingCard`: `GET /api/v1/ai/briefing?type=monthly` HTTP 200(자동 POST 0), `Gemini · gemini-3.8-flash`·`캐시` 배지·`"새로 분석"` 버튼(미클릭)·2×2/1열 신호 카드·면책 문구 정상 ② `/ledger/analysis`: `"문장으로 보기"` 클릭 `POST /api/v1/ledger-narration` HTTP 200(>30초, `ollama` 기본 타임아웃 후 템플릿 폴백), `규칙 기반 요약` 배지·면책 문구 정상. 경미한 관찰(차단 사유 아님): 초기 로드 사이드바 `순자산 · NaN원` 깜빡임, 템플릿 금액 콤마 누락·조사(`으로`/`로`) 오류, 모바일 `AiBriefingCard` 헤더 3행 줄바꿈. 미확인: 빌드 시 NFT 경고 여부(로그 미보관), `console.warn`, 키보드 `Tab`/`:focus-visible`, 실서버 `Gemini 서술` 배지 경로 |
 | 2027-01-01 | G6 (`G6-2`·`G6-3`·`§2` DoD) | 🟡 실제 상태 현행화 | G6-2 빌드·PM2·HTTP 확인 반영(`.next/BUILD_ID`: `hmb7_hIw26XIHKEpS-X-v`, 20:15:20 / PM2 `asset` 20:15:21 `online`, `unstable restarts: 0`, `Ready in 42ms` / `GET /`·`/ledger/analysis`·`/api/v1/ai/briefing?type=monthly` HTTP 200, `cached=true`, `model=gemini-3.8-flash`). 잔여: 프로덕션 브라우저 콘솔 오류 0 확인(빌드 NFT 경고 미보관). G6-3: `weekly` `runs=1`·`exit 0`(`stderr`는 오류 없는 `npm notice` 2줄/97 bytes), `monthly` `runs=0`(2027-02-01 09:00 1차 예정). `§2` 공통 DoD 완료 항목 체크 및 미커밋·민감 파일 미노출(`git ls-files` 0건) 현행화 |
