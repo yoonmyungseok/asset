@@ -3,8 +3,8 @@ import Decimal from "decimal.js";
 
 import { roundAvgCostPrice } from "@/lib/decimal";
 import { prisma } from "@/lib/db";
-import { getQuote, RateLimitError } from "@/lib/external/market-data";
-import { getCryptoQuote } from "@/lib/external/crypto-market-data";
+import { getQuote, MARKET_DATA_TIMEOUT_MS, RateLimitError } from "@/lib/external/market-data";
+import { CRYPTO_QUOTE_TIMEOUT_MS, getCryptoQuote } from "@/lib/external/crypto-market-data";
 import { ServiceError } from "@/lib/service-error";
 import { applyBuy, removeHolding } from "@/lib/services/core";
 import {
@@ -70,7 +70,15 @@ export function prepareHoldingFields(payload: HoldingCreate) {
   };
 }
 
-export async function refreshPrices(holdingIds?: number[] | null) {
+// 순차 갱신의 전체 예산. 종목별 상한은 예산을 종목 수로 나눈 값을 자산별 기본 상한으로 제한한다.
+export const REFRESH_PRICES_TOTAL_BUDGET_MS = 30_000;
+// Yahoo 최단 성공 실측(약 307ms)보다 아래로 두면 하한 구간 종목이 보장 실패한다.
+const REFRESH_PRICES_MIN_PER_SYMBOL_MS = 500;
+
+export async function refreshPrices(
+  holdingIds?: number[] | null,
+  options: { totalBudgetMs?: number } = {},
+) {
   const holdings = await prisma.holding.findMany({
     where: {
       quantity: { gt: 0 },
@@ -82,13 +90,31 @@ export async function refreshPrices(holdingIds?: number[] | null) {
 
   let updated = 0;
   const failed: Array<{ holding_id: number; symbol: string; reason: string }> = [];
+  const totalBudgetMs = options.totalBudgetMs ?? REFRESH_PRICES_TOTAL_BUDGET_MS;
+  const deadlineMs = Date.now() + totalBudgetMs;
+  const perSymbolBudgetMs =
+    holdings.length > 0 ? Math.floor(totalBudgetMs / holdings.length) : MARKET_DATA_TIMEOUT_MS;
 
-  for (const holding of holdings) {
+  for (let index = 0; index < holdings.length; index += 1) {
+    const holding = holdings[index]!;
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 0) {
+      for (const rest of holdings.slice(index)) {
+        failed.push({ holding_id: rest.id, symbol: rest.symbol, reason: "시세 조회 시간 초과" });
+      }
+      break;
+    }
     try {
+      const assetTimeoutMs =
+        holding.asset_class === "crypto" ? CRYPTO_QUOTE_TIMEOUT_MS : MARKET_DATA_TIMEOUT_MS;
+      const timeoutMs = Math.max(
+        REFRESH_PRICES_MIN_PER_SYMBOL_MS,
+        Math.min(assetTimeoutMs, perSymbolBudgetMs, remainingMs),
+      );
       // 암호화폐는 계좌에 지정된 거래소의 원화 시세를 사용한다.
       const quote = holding.asset_class === "crypto"
-        ? { price: await getCryptoQuote(holding.account.institution, holding.symbol), name: null }
-        : await getQuote(holding.symbol);
+        ? { price: await getCryptoQuote(holding.account.institution, holding.symbol, timeoutMs), name: null }
+        : await getQuote(holding.symbol, timeoutMs);
       await prisma.holding.update({
         where: { id: holding.id },
         data: {

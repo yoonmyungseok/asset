@@ -88,4 +88,34 @@ describe("암호화폐 거래소 자산", () => {
     const automatic = await updateHolding(holding.id, { manual_price: null });
     expect(holdingCurrentPrice(automatic).toNumber()).toBe(200);
   });
+
+  it("전체 예산을 초과하면 남은 종목을 시간 초과로 표시하고 종료한다", async () => {
+    const account = await prisma.account.create({ data: { account_type_id: await getAccountTypeId("CRYPTO_EXCHANGE"), name: "업비트", institution: "업비트" } });
+    const holdings = [];
+    for (const symbol of ["BTC", "ETH", "XRP", "SOL"]) {
+      holdings.push(await prisma.holding.create({ data: { account_id: account.id, asset_class: "crypto", symbol, name: symbol, quantity: "0.01", avg_cost_price: 100 } }));
+    }
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              const error = new Error("aborted");
+              error.name = "TimeoutError";
+              reject(error);
+            },
+            { once: true },
+          );
+        }),
+    );
+
+    const started = Date.now();
+    const result = await refreshPrices(holdings.map((holding) => holding.id), { totalBudgetMs: 700 });
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(result.updated).toBe(0);
+    expect(result.failed).toHaveLength(holdings.length);
+    expect(result.failed[result.failed.length - 1]?.reason).toBe("시세 조회 시간 초과");
+  }, 15000);
 });

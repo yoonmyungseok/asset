@@ -8,6 +8,9 @@ const NAVER_BASIC_URL = "https://m.stock.naver.com/api/stock/{code}/basic";
 const USER_AGENT = "Mozilla/5.0 (compatible; AssetApp/1.0)";
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const MIN_REQUEST_INTERVAL_MS = 300;
+// 실측 정상 응답은 최대 약 1초 수준이라 2배 여유를 둔다. 시세는 선택적 보정 정보이므로
+// 무한 대기 대신 타임아웃 후 기존 실패 폴백으로 넘긴다.
+export const MARKET_DATA_TIMEOUT_MS = 2000;
 const KOREAN_SYMBOL_RE = /^([A-Z0-9]{6})(?:\.(KS|KQ))?$/;
 
 type ChartCacheEntry = {
@@ -79,7 +82,7 @@ async function throttle(): Promise<void> {
   lastRequestAt = Date.now();
 }
 
-async function fetchNaverBasic(code: string): Promise<Record<string, unknown> | null> {
+async function fetchNaverBasic(code: string, timeoutMs: number = MARKET_DATA_TIMEOUT_MS): Promise<Record<string, unknown> | null> {
   const cached = naverCache.get(code);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.data;
@@ -88,7 +91,10 @@ async function fetchNaverBasic(code: string): Promise<Record<string, unknown> | 
   await throttle();
   const url = NAVER_BASIC_URL.replace("{code}", code);
   try {
-    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+    const response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (response.status !== 200) {
       return null;
     }
@@ -109,7 +115,7 @@ function symbolFromNaver(code: string, data: Record<string, unknown>): string {
   return `${code}.${suffix}`;
 }
 
-async function fetchChart(symbol: string): Promise<[Record<string, unknown>, Array<number | null> | null]> {
+async function fetchChart(symbol: string, timeoutMs: number = MARKET_DATA_TIMEOUT_MS): Promise<[Record<string, unknown>, Array<number | null> | null]> {
   const cached = chartCache.get(symbol);
   if (cached && cached.expiresAt > Date.now()) {
     return [cached.meta, cached.closes];
@@ -121,6 +127,7 @@ async function fetchChart(symbol: string): Promise<[Record<string, unknown>, Arr
   try {
     response = await fetch(`${url}?interval=1d&range=5d`, {
       headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new Error("시세 조회 실패");
@@ -170,10 +177,10 @@ function extractPrice(meta: Record<string, unknown>, closes: Array<number | null
   return null;
 }
 
-async function lookupSymbolFallback(symbol: string): Promise<MarketSearchItem | null> {
+async function lookupSymbolFallback(symbol: string, timeoutMs: number = MARKET_DATA_TIMEOUT_MS): Promise<MarketSearchItem | null> {
   const code = extractKoreanCode(symbol) ?? symbol.trim().toUpperCase().split(".")[0];
   if (/^[A-Z0-9]{6}$/.test(code)) {
-    const data = await fetchNaverBasic(code);
+    const data = await fetchNaverBasic(code, timeoutMs);
     if (data && data.stockName) {
       return {
         symbol: symbolFromNaver(code, data),
@@ -183,7 +190,7 @@ async function lookupSymbolFallback(symbol: string): Promise<MarketSearchItem | 
   }
 
   try {
-    const [meta] = await fetchChart(symbol);
+    const [meta] = await fetchChart(symbol, timeoutMs);
     const name = meta.shortName ?? meta.longName;
     if (!name) {
       return null;
@@ -194,10 +201,10 @@ async function lookupSymbolFallback(symbol: string): Promise<MarketSearchItem | 
   }
 }
 
-async function quoteFallback(symbol: string): Promise<MarketQuoteResponse> {
+async function quoteFallback(symbol: string, timeoutMs: number = MARKET_DATA_TIMEOUT_MS): Promise<MarketQuoteResponse> {
   const code = extractKoreanCode(symbol);
   if (code) {
-    const data = await fetchNaverBasic(code);
+    const data = await fetchNaverBasic(code, timeoutMs);
     if (data) {
       const price = parseDisplayPrice(String(data.closePrice ?? ""));
       if (price != null) {
@@ -212,7 +219,7 @@ async function quoteFallback(symbol: string): Promise<MarketQuoteResponse> {
     }
   }
 
-  const [meta, closes] = await fetchChart(symbol);
+  const [meta, closes] = await fetchChart(symbol, timeoutMs);
   const price = extractPrice(meta, closes);
   if (price == null) {
     throw new Error("시세 조회 실패");
@@ -227,8 +234,8 @@ async function quoteFallback(symbol: string): Promise<MarketQuoteResponse> {
   };
 }
 
-export async function getQuote(symbol: string): Promise<MarketQuoteResponse> {
-  return quoteFallback(symbol);
+export async function getQuote(symbol: string, timeoutMs: number = MARKET_DATA_TIMEOUT_MS): Promise<MarketQuoteResponse> {
+  return quoteFallback(symbol, timeoutMs);
 }
 
 export async function searchMarket(query: string): Promise<MarketSearchItem[]> {

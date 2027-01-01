@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api/client';
 import CategorySpendingBreakdown from '@/components/ledger/CategorySpendingBreakdown';
 import DeficitResponseCard from '@/components/ledger/DeficitResponseCard';
@@ -20,6 +20,7 @@ export default function LedgerAnalysisPage() {
   const [narration, setNarration] = useState<LedgerNarration | null>(null);
   const [narrating, setNarrating] = useState(false);
   const [narrationError, setNarrationError] = useState<string | null>(null);
+  const autoNarratedRef = useRef<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -55,7 +56,7 @@ export default function LedgerAnalysisPage() {
     }
   };
 
-  const handleNarrate = async () => {
+  const handleNarrate = useCallback(async () => {
     setNarrating(true);
     setNarrationError(null);
     try {
@@ -66,7 +67,17 @@ export default function LedgerAnalysisPage() {
     } finally {
       setNarrating(false);
     }
-  };
+  }, [year, month]);
+
+  // 페이지 진입·월 변경 시 AI 요약을 자동으로 1회 호출한다.
+  // 수동 재시도(handleNarrate 직접 호출)는 이 가드와 무관하게 항상 실행된다.
+  const narrationKey = `${year}-${month}`;
+  useEffect(() => {
+    if (autoNarratedRef.current === narrationKey) return;
+    autoNarratedRef.current = narrationKey;
+    setNarration(null);
+    void handleNarrate();
+  }, [narrationKey, handleNarrate]);
 
   if (loading && !summary) {
     return (
@@ -138,11 +149,11 @@ export default function LedgerAnalysisPage() {
           </Link>
           <button
             type="button"
-            onClick={handleNarrate}
+            onClick={() => void handleNarrate()}
             disabled={narrating}
             className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
           >
-            <span>{narrating ? '문장 변환 중...' : '문장으로 보기'}</span>
+            <span>{narrating ? '문장 변환 중...' : narration ? '다시 생성' : '문장으로 보기'}</span>
           </button>
         </div>
       </header>
@@ -153,10 +164,40 @@ export default function LedgerAnalysisPage() {
       </div>
 
       {/* 로컬 LLM 서술 결과 (M3-6) */}
+      {narrating && !narration && !narrationError && (
+        <section
+          aria-label="AI 요약 불러오는 중"
+          className="mb-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+        >
+          <div className="mb-1 flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-bold text-gray-900">이달의 가계부 요약</h2>
+            <span className="rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+              생성 중...
+            </span>
+          </div>
+          <div className="animate-pulse space-y-2" aria-hidden="true">
+            <div className="h-3.5 w-full rounded bg-gray-200" />
+            <div className="h-3.5 w-11/12 rounded bg-gray-200" />
+            <div className="h-3.5 w-4/5 rounded bg-gray-200" />
+          </div>
+          <p className="mt-2 text-xs text-gray-500">AI 요약을 자동으로 생성하고 있습니다...</p>
+        </section>
+      )}
       {narrationError && (
-        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {narrationError}
-        </p>
+        <div
+          role="alert"
+          className="mb-4 flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p>{narrationError}</p>
+          <button
+            type="button"
+            onClick={() => void handleNarrate()}
+            disabled={narrating}
+            className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
+          >
+            {narrating ? '재시도 중...' : '다시 시도'}
+          </button>
+        </div>
       )}
       {narration && (
         <section
