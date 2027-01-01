@@ -150,6 +150,7 @@ export function buildAssetAiUserPrompt(payload: SanitizedAssetReportPayload): st
     `다음 ${payload.period.year}년 ${payload.period.month}월 기준(${payload.period.as_of_date}) ` +
     `비식별 자산 집계(${payload.report_type})를 분석해 지정된 JSON 스키마로 응답해줘.\n` +
     prevComparisonGuide +
+    (payload.monthly_comparison ? "월간 비교 수치는 monthly_comparison의 각 시작일과 종료일을 기준으로 해석하고, cashflow의 월 전체 집계와 구분해줘. 연결 정산은 원거래에 귀속돼.\n" : "") +
     `집계 JSON:\n${JSON.stringify(payload)}`
   );
 }

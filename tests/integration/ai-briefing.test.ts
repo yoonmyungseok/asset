@@ -2,12 +2,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { writeCachedAiReport } from "@/lib/ai/cache";
 import { AI_REPORT_DISCLAIMER } from "@/lib/ai/schema";
 import type { AiBriefingResponse } from "@/types/api";
 import { apiClient } from "../helpers/api-client";
+import { prisma } from "@/lib/db";
+import { getCategoryId } from "../helpers/seed-ids";
 
 let tempCacheDir: string;
 let prevCacheDirEnv: string | undefined;
@@ -19,6 +21,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   if (prevCacheDirEnv === undefined) {
     delete process.env.AI_CACHE_DIR;
   } else {
@@ -28,6 +31,45 @@ afterEach(() => {
 });
 
 describe("AI briefing API (Phase G4-2)", () => {
+  it("실제 템플릿 생성 결과와 가계부 분석의 월간 수치를 비교한다", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-02-15T03:00:00.000Z"));
+    const food = await getCategoryId("외식", "식비");
+    const salary = await getCategoryId("급여");
+    const expense = await prisma.ledgerTransaction.create({ data: {
+      transaction_date: new Date("2027-01-10T00:00:00.000Z"),
+      type: "expense", amount: 100000, category_id: food,
+    } });
+    await prisma.ledgerTransaction.createMany({ data: [
+      { transaction_date: new Date("2027-02-10T00:00:00.000Z"), type: "reimbursement_in", amount: 40000, category_id: food, linked_transaction_id: expense.id },
+      { transaction_date: new Date("2027-01-05T00:00:00.000Z"), type: "income", amount: 200000, category_id: salary },
+      { transaction_date: new Date("2026-12-05T00:00:00.000Z"), type: "income", amount: 160000, category_id: salary },
+      { transaction_date: new Date("2026-12-10T00:00:00.000Z"), type: "expense", amount: 80000, category_id: food },
+    ] });
+
+    const generatedResponse = await apiClient.post("/api/v1/ai/briefing", {
+      json: { type: "monthly", year: 2027, month: 1, provider: "template", force: true },
+    });
+    expect(generatedResponse.status).toBe(200);
+    const briefing = await generatedResponse.json<AiBriefingResponse>();
+    expect(briefing.source).toBe("template");
+    expect(briefing.monthly_comparison).toEqual({
+      current_start: "2027-01-01", current_end: "2027-01-31",
+      previous_start: "2026-12-01", previous_end: "2026-12-31",
+      current_income: "200000", previous_income: "160000",
+      current_expense: "60000", previous_expense: "80000",
+    });
+
+    const summaryResponse = await apiClient.get("/api/v1/ledger-transactions/summary?year=2027&month=1&basis=net");
+    expect(summaryResponse.status).toBe(200);
+    const summary = await summaryResponse.json<{ total_income: string; total_expense: string; net_expense: string; net_expense_cashflow: string }>();
+    expect(String(summary.total_income)).toBe(briefing.monthly_comparison?.current_income);
+    expect(String(summary.net_expense)).toBe(briefing.monthly_comparison?.current_expense);
+    expect(String(summary.total_expense)).toBe("100000");
+    expect(String(summary.net_expense_cashflow)).toBe("140000");
+    expect(briefing.report?.cashflow_review).toContain("수입 200000원, 실소비 60000원(결제총액 100000원)");
+    expect(briefing.report?.health_signals.find((signal) => signal.domain === "cashflow")?.summary).toContain("140000원 흑자");
+  });
   it("GET returns empty report when cache is absent (zero external calls)", async () => {
     const res = await apiClient.get("/api/v1/ai/briefing?type=monthly&year=2027&month=1");
     expect(res.status).toBe(200);
@@ -49,6 +91,11 @@ describe("AI briefing API (Phase G4-2)", () => {
         model: "gemini-3.8-flash",
         attempted_models: ["gemini:gemini-3.8-flash"],
         created_at: "2027-01-20T09:00:00.000Z",
+        monthly_comparison: {
+          current_start: "2027-01-01", current_end: "2027-01-20",
+          previous_start: "2026-12-01", previous_end: "2026-12-20",
+          current_income: "200", previous_income: "100", current_expense: "80", previous_expense: "60",
+        },
         report: {
           headline: "캐시된 월간 브리핑 헤드라인",
           health_signals: [{ domain: "cashflow", status: "good", summary: "안정적" }],
@@ -72,6 +119,7 @@ describe("AI briefing API (Phase G4-2)", () => {
     expect(data.source).toBe("gemini");
     expect(data.model).toBe("gemini-3.8-flash");
     expect(data.report?.headline).toBe("캐시된 월간 브리핑 헤드라인");
+    expect(data.monthly_comparison?.current_end).toBe("2027-01-20");
   });
 
   it("POST generates deterministic template briefing when provider=template and rejects invalid query", async () => {

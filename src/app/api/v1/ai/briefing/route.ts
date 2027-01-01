@@ -97,6 +97,7 @@ export async function GET(request: NextRequest) {
       attempted_models: cached.attempted_models,
       input_hash: cached.input_hash,
       created_at: cached.created_at,
+      monthly_comparison: cached.monthly_comparison ?? null,
       report: cached.report,
     });
   } catch (error) {
@@ -138,6 +139,7 @@ export async function POST(request: NextRequest) {
       attempted_models: result.attempted_models,
       input_hash: result.input_hash,
       created_at: result.created_at,
+      monthly_comparison: result.monthly_comparison ?? null,
       report: result.report,
     });
   } catch (error) {

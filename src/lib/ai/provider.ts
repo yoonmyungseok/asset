@@ -79,6 +79,7 @@ export type GenerateAssetAiReportResult = {
   input_hash: string;
   period_key: string;
   created_at: string;
+  monthly_comparison?: SanitizedAssetReportPayload["monthly_comparison"];
 };
 
 export function resolveAiProviderMode(
@@ -317,6 +318,7 @@ export async function generateAssetAiReport(
         input_hash: cachedEntry.input_hash,
         period_key: cachedEntry.period_key,
         created_at: cachedEntry.created_at,
+        monthly_comparison: cachedEntry.monthly_comparison,
       };
     }
   }
@@ -348,6 +350,7 @@ export async function generateAssetAiReport(
               model,
               attempted_models: attemptedModels,
               created_at: createdAt,
+              monthly_comparison: payload.monthly_comparison,
               report,
             },
             options.cacheDir,
@@ -362,6 +365,7 @@ export async function generateAssetAiReport(
           input_hash: inputHash,
           period_key: periodKey,
           created_at: createdAt,
+          monthly_comparison: payload.monthly_comparison,
         };
       } catch (error) {
         if (error instanceof SanitizeViolationError) {
@@ -405,6 +409,7 @@ export async function generateAssetAiReport(
             model: ollamaResult.model,
             attempted_models: attemptedModels,
             created_at: createdAt,
+            monthly_comparison: payload.monthly_comparison,
             report: ollamaResult.report,
           },
           options.cacheDir,
@@ -419,6 +424,7 @@ export async function generateAssetAiReport(
         input_hash: inputHash,
         period_key: periodKey,
         created_at: createdAt,
+        monthly_comparison: payload.monthly_comparison,
       };
     } catch {
       // Ollama 미기동·타임아웃·스키마 오류 시 결정적 템플릿으로 최종 폴백
@@ -439,6 +445,7 @@ export async function generateAssetAiReport(
         model: "deterministic-template",
         attempted_models: attemptedModels,
         created_at: createdAt,
+        monthly_comparison: payload.monthly_comparison,
         report: templateReport,
       },
       options.cacheDir,
@@ -453,5 +460,6 @@ export async function generateAssetAiReport(
     input_hash: inputHash,
     period_key: periodKey,
     created_at: createdAt,
+    monthly_comparison: payload.monthly_comparison,
   };
 }

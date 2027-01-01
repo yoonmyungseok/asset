@@ -6,6 +6,7 @@
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
+import { buildMonthlyComparison } from "@/lib/ai/monthly-comparison";
 
 import {
   getDefaultAiCacheDir,
@@ -35,6 +36,7 @@ import type {
   SanitizedTaxSection,
 } from "@/lib/ai/types";
 import { toDecimal } from "@/lib/decimal";
+import { BUDGET_EXCLUDED_CATEGORY_NAMES } from "@/lib/utils/ledger";
 import { ServiceError } from "@/lib/service-error";
 import { getKstDateString } from "@/lib/services/account-sheets-config";
 import { getMonthlyBudgetPerformanceByBasis } from "@/lib/services/budgets";
@@ -44,10 +46,12 @@ import {
   getDashboardCashflowComparison,
   getNetWorthDelta,
 } from "@/lib/services/dashboard-overview";
-import { getMonthlyDeficitResponse } from "@/lib/services/deficit-response";
+import { computeDeficitResponseByBasis, getMonthlyDeficitResponse } from "@/lib/services/deficit-response";
 import { getDriftReport } from "@/lib/services/drift-report";
 import {
   aggregateMonthExpenseBreakdown,
+  computeLinkedNetExpenseBreakdown,
+  loadSettlementTransactionsForRange,
   prevCalendarMonth,
 } from "@/lib/services/ledger-comparison";
 import { getMonthlySurplusAllocation } from "@/lib/services/surplus-allocation";
@@ -117,6 +121,7 @@ async function buildRecentCashflowPoints(
   year: number,
   month: number,
   count: number,
+  linked: boolean,
 ): Promise<SanitizedMonthlyCashflowPoint[]> {
   const points: SanitizedMonthlyCashflowPoint[] = [];
   let cursor = { year, month };
@@ -125,7 +130,7 @@ async function buildRecentCashflowPoints(
     const { from, to } = monthSqliteDateBounds(cursor.year, cursor.month);
     const [income, breakdown, expenses] = await Promise.all([
       aggregateMonthlyIncome(db, cursor.year, cursor.month),
-      aggregateMonthExpenseBreakdown(db, cursor.year, cursor.month),
+      linked ? reportTypeBreakdown(db, cursor.year, cursor.month) : aggregateMonthExpenseBreakdown(db, cursor.year, cursor.month),
       db.ledgerTransaction.findMany({
         where: await applySqliteDateRange({ type: "expense" }, "ledger_transactions", from, to),
         select: {
@@ -145,7 +150,10 @@ async function buildRecentCashflowPoints(
       const key = tx.category.parent?.name ?? tx.category.name;
       byParent.set(key, (byParent.get(key) ?? new Decimal(0)).plus(toDecimal(tx.amount)));
     }
-    const topCategories = Array.from(byParent.entries())
+    const categories = linked && "by_category" in breakdown
+      ? breakdown.by_category.map((row) => [row.category_key, row.net_amount] as const)
+      : Array.from(byParent.entries());
+    const topCategories = categories
       .sort((a, b) => b[1].comparedTo(a[1]))
       .slice(0, TOP_CATEGORIES_PER_MONTH)
       .map(([category, amount]) => ({
@@ -167,6 +175,32 @@ async function buildRecentCashflowPoints(
   }
 
   return points.reverse();
+}
+
+async function reportTypeBreakdown(db: DbClient, year: number, month: number) {
+  const transactions = await loadSettlementTransactionsForRange(db, year, month, year, month);
+  return computeLinkedNetExpenseBreakdown({ year, month, transactions });
+}
+
+async function monthlyDeficitByNet(db: DbClient, year: number, month: number, income: Decimal) {
+  const start = new Date(Date.UTC(year, month - 4, 1));
+  const [transactions, budgets, recurringItems, categories] = await Promise.all([
+    loadSettlementTransactionsForRange(db, start.getUTCFullYear(), start.getUTCMonth() + 1, year, month),
+    db.budget.findMany({ where: { year, month, category: { name: { notIn: [...BUDGET_EXCLUDED_CATEGORY_NAMES] } } }, include: { category: true } }),
+    db.recurringItem.findMany({ where: { is_active: true, type: "expense" }, include: { category: { include: { parent: true } } } }),
+    db.category.findMany({ where: { parent_id: null, type: "expense", is_active: true } }),
+  ]);
+  return computeDeficitResponseByBasis({
+    year, month, income, basis: "net", transactions,
+    budgets: budgets.length ? budgets.map((row) => ({ categoryKey: row.category.name, budget: toDecimal(row.amount) })) : null,
+    categoryKeys: categories.map((category) => category.name),
+    recurringItems: recurringItems.map((item) => ({
+      id: item.id, name: item.merchant ?? item.memo ?? item.category.name,
+      amount: toDecimal(item.amount), type: item.type, isActive: item.is_active,
+      categoryName: item.category.name, parentCategoryName: item.category.parent?.name ?? null,
+      frequency: item.frequency,
+    })),
+  });
 }
 
 export type BuildAssetReportOptions = {
@@ -266,7 +300,7 @@ export async function buildSanitizedAssetReport(
 
   const [monthIncome, monthBreakdown, netWorthDelta] = await Promise.all([
     aggregateMonthlyIncome(db, year, month),
-    aggregateMonthExpenseBreakdown(db, year, month),
+    reportType === "monthly" ? reportTypeBreakdown(db, year, month) : aggregateMonthExpenseBreakdown(db, year, month),
     getNetWorthDelta(db, totals.net_worth, asOf),
   ]);
 
@@ -319,18 +353,26 @@ export async function buildSanitizedAssetReport(
 
   // 3. 현금흐름·예산·잉여/적자 섹션
   if (includeCashflow) {
-    const [comparison, surplus, deficit, budgetPerf, recentMonths] = await Promise.all([
+    const [comparison, surplus, deficit, budgetPerf, recentMonths, monthlyComparison] = await Promise.all([
       getDashboardCashflowComparison(db, year, month, monthIncome, monthBreakdown.net_expense),
       getMonthlySurplusAllocation(db, year, month, monthIncome, monthBreakdown.net_expense),
-      getMonthlyDeficitResponse(db, year, month, monthIncome, monthBreakdown.net_expense),
+      reportType === "monthly" ? monthlyDeficitByNet(db, year, month, monthIncome) : getMonthlyDeficitResponse(db, year, month, monthIncome, monthBreakdown.net_expense),
       getMonthlyBudgetPerformanceByBasis(db, year, month, "net"),
       buildRecentCashflowPoints(
         db,
         year,
         month,
         reportType === "weekly" ? 3 : RECENT_CASHFLOW_MONTHS,
+        reportType === "monthly",
       ),
+      reportType === "monthly" ? buildMonthlyComparison(db, year, month, todayKst) : null,
     ]);
+
+    if (reportType === "monthly") payload.monthly_comparison = monthlyComparison;
+    const comparisonRate = (current: string, previous: string) => {
+      const base = new Decimal(previous);
+      return base.gt(0) ? new Decimal(current).minus(base).div(base).times(100) : null;
+    };
 
     const cashflow: SanitizedCashflowSection = {
       year,
@@ -339,8 +381,8 @@ export async function buildSanitizedAssetReport(
       gross_expense: roundWon(monthBreakdown.gross_expense),
       net_expense: roundWon(monthBreakdown.net_expense),
       net_cashflow: roundWon(monthIncome.minus(monthBreakdown.net_expense)),
-      prev_month_income_change_rate: roundRate(comparison.income_change_rate),
-      prev_month_expense_change_rate: roundRate(comparison.expense_change_rate),
+      prev_month_income_change_rate: reportType === "monthly" ? roundRate(monthlyComparison && comparisonRate(monthlyComparison.current_income, monthlyComparison.previous_income)) : roundRate(comparison.income_change_rate),
+      prev_month_expense_change_rate: reportType === "monthly" ? roundRate(monthlyComparison && comparisonRate(monthlyComparison.current_expense, monthlyComparison.previous_expense)) : roundRate(comparison.expense_change_rate),
       savings_rate_percent: roundRate(insights.savings_rate),
       emergency_months: roundRate(insights.emergency_months),
       is_deficit: deficit.isDeficit,

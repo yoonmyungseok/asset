@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Card } from '@astryxdesign/core/Card';
+import Link from 'next/link';
 import { api } from '@/lib/api/client';
 import type { AiBriefingReportType, AiBriefingResponse, AiBriefingSource } from '@/types/api';
 import { DashboardPlaceholder, DashboardQueryError } from './DashboardLoadState';
@@ -181,6 +182,12 @@ export function AiBriefingCard({ query }: Props) {
   };
 
   const badge = data?.source ? SOURCE_BADGE[data.source] : null;
+  const comparison = activeType === 'monthly' ? data?.monthly_comparison : null;
+  const changes = comparison ? [
+    { title: '수입', current: BigInt(comparison.current_income), previous: BigInt(comparison.previous_income) },
+    { title: '실소비', current: BigInt(comparison.current_expense), previous: BigInt(comparison.previous_expense) },
+    { title: '수입 − 실소비', current: BigInt(comparison.current_income) - BigInt(comparison.current_expense), previous: BigInt(comparison.previous_income) - BigInt(comparison.previous_expense) },
+  ] : [];
 
   return (
     <Card className={styles.card}>
@@ -279,6 +286,38 @@ export function AiBriefingCard({ query }: Props) {
         </p>
       ) : (
         <div className="space-y-4">
+          {activeType === 'monthly' && (
+            <p className="text-xs text-gray-500">
+              가계부 집계 월 {data.period_key} 전체
+              {data.created_at && !Number.isNaN(Date.parse(data.created_at)) && (
+                <> · 생성 {new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.created_at))}</>
+              )}
+            </p>
+          )}
+          {comparison && (
+            <section>
+              <h4 className="mb-1.5 text-xs font-semibold text-gray-700">핵심 변화</h4>
+              <p className="mb-2 text-xs text-gray-500">
+                <span className="inline-block">{comparison.current_start} ~ {comparison.current_end}</span>
+                {' '}· 비교{' '}
+                <span className="inline-block">{comparison.previous_start} ~ {comparison.previous_end}</span>
+              </p>
+              <ul className="space-y-1.5">
+                {changes.map((change) => (
+                  <li key={change.title} className="rounded-lg border border-gray-100 px-3 py-2 text-xs text-gray-700">
+                    <strong>{change.title}</strong> {change.current.toLocaleString('ko-KR')}원
+                    {' '}· 이전 {change.previous.toLocaleString('ko-KR')}원
+                    {' '}· 차이 {(change.current - change.previous).toLocaleString('ko-KR')}원
+                    <Link className="flex min-h-11 items-center text-indigo-700 underline" href={`/ledger/analysis?year=${comparison.current_start.slice(0, 4)}&month=${Number(comparison.current_start.slice(5, 7))}`}>가계부 분석</Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-gray-500">연결된 정산은 입금일과 관계없이 원거래에 반영됩니다. 가계부 분석은 월 전체 기준입니다.</p>
+            </section>
+          )}
+          {activeType === 'monthly' && !comparison && (
+            <p className="text-xs text-gray-500">비교 정보가 없는 브리핑입니다. 새로 분석하면 비교 구간을 확인할 수 있습니다.</p>
+          )}
           <p className="text-sm font-semibold leading-relaxed text-gray-900 break-words">
             {data.report.headline}
           </p>

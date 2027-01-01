@@ -161,6 +161,8 @@
 
 `GET /api/v1/ai/briefing?type=monthly&year=&month=`는 `data/ai-cache/`(또는 `AI_CACHE_DIR`)의 캐시 파일만 읽어 반환한다(외부 LLM 호출 0회, 캐시 미스 시 `cached: false`, `report: null`). `type`은 `monthly` | `weekly` | `portfolio` | `tax`(기본 `monthly`).
 
+월간 응답의 `monthly_comparison`에는 수입·실소비의 현재 및 이전 비교 기간과 금액이 담긴다. 월중에는 해당 일자까지, 지난 월에는 각 월 전체를 비교하며 전월에 해당 일자가 없으면 말일까지 비교한다. 실소비는 가계부 분석과 같은 원거래 연결 정산 기준이다. 연결된 반환입금은 실제 입금 월과 관계없이 원거래에 귀속되며 미연결 정산은 해당 월 집계 규칙을 따른다. 비교 정보가 없는 기존 캐시는 `null`을 반환한다. `created_at`은 생성 시각이다. 가계부 월 집계는 해당 월 전체이고 비교 구간은 별도로 표시한다.
+
 `POST /api/v1/ai/briefing`은 `{ type?, year?, month?, provider?, force? }`를 받아 ① 비식별 통합 페이로드 생성(`buildSanitizedAssetReport`, 직전 캐시 요약 `prev_summary` 비식별 재검증 포함) ② SHA-256 입력 해시 캐시 확인 ③ 캐시 미스 또는 `force: true` 시 다단계 폴백(`Gemini 무료 6모델 → 로컬 Ollama(루프백) → 결정적 템플릿`)을 실행해 `{ cached, report_type, period_key, source, model, attempted_models, input_hash, created_at, report }`를 반환한다. 금지 6대 항목 위반(`SanitizeViolationError`) 시 폴백 없이 `422`로 즉시 차단한다.
 
 ## Market

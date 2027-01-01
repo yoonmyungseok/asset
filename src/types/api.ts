@@ -424,6 +424,7 @@ export interface AiBriefingResponse {
   attempted_models: string[];
   input_hash: string | null;
   created_at: string | null;
+  monthly_comparison?: import('@/lib/ai/monthly-comparison').MonthlyComparison | null;
   report: AiBriefingReport | null;
 }
 

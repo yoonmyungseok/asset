@@ -48,6 +48,21 @@ function buildBriefing(overrides?: Partial<AiBriefingResponse>): AiBriefingRespo
 }
 
 describe("AiBriefingCard (Phase G4-3)", () => {
+  it("월간 비교 구간과 근거 수치, 가계부 링크를 표시한다", () => {
+    const data = buildBriefing({ monthly_comparison: {
+      current_start: "2027-01-01", current_end: "2027-01-20",
+      previous_start: "2026-12-01", previous_end: "2026-12-20",
+      current_income: "200000", previous_income: "100000",
+      current_expense: "80000", previous_expense: "60000",
+    } });
+    render(React.createElement(AiBriefingCard, { query: { status: "success", data, reload: vi.fn() } }));
+    expect(screen.getByText(/2027-01-01 ~ 2027-01-20/)).toBeTruthy();
+    expect(screen.getByText(/가계부 집계 월.*생성/)).toBeTruthy();
+    expect(screen.getByText("핵심 변화")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "가계부 분석" })).toHaveLength(3);
+    expect(screen.getAllByRole("link", { name: "가계부 분석" })[0].getAttribute("href")).toBe("/ledger/analysis?year=2027&month=1");
+    expect(screen.getByText(/차이 20,000원/)).toBeTruthy();
+  });
   it("키보드로 브리핑 유형을 전환하고 선택한 탭에 초점을 유지한다", async () => {
     vi.spyOn(api, "getAiBriefing").mockResolvedValue(buildBriefing({ report_type: "weekly" }));
     render(React.createElement(AiBriefingCard, {
@@ -69,7 +84,7 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     const { rerender } = render(React.createElement(AiBriefingCard, {
       query: { status: "loading", data: null, reload },
     }));
-    const create = screen.getByRole("button", { name: "AI 브리핑 생성" }) as HTMLButtonElement;
+    const create = screen.getByRole("button", { name: "AI 분석 생성" }) as HTMLButtonElement;
     expect(create.disabled).toBe(true);
     fireEvent.click(create);
 
@@ -93,7 +108,7 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     render(React.createElement(AiBriefingCard, { query: { status: "success", data: original, reload: vi.fn() } }));
     fireEvent.click(screen.getByRole("button", { name: "새로 분석" }));
     await screen.findByText("생성 결과");
-    fireEvent.click(screen.getByRole("button", { name: /브리핑 새로고침/ }));
+    fireEvent.click(screen.getByRole("button", { name: /새로고침/ }));
     await screen.findByText("새 조회 결과");
     expect(screen.queryByText("생성 결과")).toBeNull();
     expect(get).toHaveBeenCalledWith({ type: "monthly" });
@@ -107,7 +122,7 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     render(React.createElement(AiBriefingCard, { query: { status: "success", data: base, reload: vi.fn() } }));
     fireEvent.click(screen.getByRole("tab", { name: "주간" }));
     await screen.findByText("주간 기존 결과");
-    fireEvent.click(screen.getByRole("button", { name: /브리핑 새로고침/ }));
+    fireEvent.click(screen.getByRole("button", { name: /새로고침/ }));
     await screen.findByText(/새로고침하지 못했습니다/);
     expect(screen.getByText("주간 기존 결과")).toBeTruthy();
     expect(get).toHaveBeenCalledTimes(2);
@@ -122,7 +137,7 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     const get = vi.spyOn(api, "getAiBriefing");
     render(React.createElement(AiBriefingCard, { query: { status: "success", data: base, reload: vi.fn() } }));
     fireEvent.click(screen.getByRole("button", { name: "새로 분석" }));
-    const refresh = screen.getByRole("button", { name: /브리핑 새로고침/ }) as HTMLButtonElement;
+    const refresh = screen.getByRole("button", { name: /새로고침/ }) as HTMLButtonElement;
     expect(refresh.disabled).toBe(true);
     fireEvent.click(refresh);
     expect(get).not.toHaveBeenCalled();
@@ -164,7 +179,7 @@ describe("AiBriefingCard (Phase G4-3)", () => {
       }),
     );
 
-    const button = screen.getByRole("button", { name: "AI 브리핑 생성" });
+    const button = screen.getByRole("button", { name: "AI 분석 생성" });
     fireEvent.click(button);
 
     await waitFor(() => {
@@ -235,7 +250,7 @@ describe("AiBriefingCard (Phase G4-3)", () => {
       expect(screen.getByText("AI 주간 자산 브리핑")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "AI 브리핑 생성" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 분석 생성" }));
 
     await waitFor(() => {
       expect(generateSpy).toHaveBeenCalledWith({ type: "weekly", force: false });

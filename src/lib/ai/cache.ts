@@ -11,6 +11,18 @@ import path from "node:path";
 
 import { AssetAiReportSchema, type AssetAiReport } from "@/lib/ai/schema";
 import type { AiReportType } from "@/lib/ai/types";
+import { z } from "zod";
+
+const monthlyComparisonSchema = z.object({
+  current_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  current_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  previous_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  previous_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  current_income: z.string().regex(/^-?\d+$/),
+  previous_income: z.string().regex(/^-?\d+$/),
+  current_expense: z.string().regex(/^-?\d+$/),
+  previous_expense: z.string().regex(/^-?\d+$/),
+});
 
 export type AiExecutionSource = "gemini" | "ollama" | "template";
 
@@ -24,6 +36,7 @@ export type CachedAiReportEntry = {
   attempted_models: string[];
   created_at: string;
   report: AssetAiReport;
+  monthly_comparison?: z.infer<typeof monthlyComparisonSchema> | null;
 };
 
 /**
@@ -110,6 +123,7 @@ export function readCachedAiReport(options: {
       attempted_models: parsed.attempted_models.filter((m): m is string => typeof m === "string"),
       created_at: parsed.created_at,
       report,
+      monthly_comparison: monthlyComparisonSchema.safeParse(parsed.monthly_comparison).data ?? null,
     };
   } catch {
     return null;

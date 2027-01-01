@@ -209,6 +209,7 @@ export type SanitizedAssetReportPayload = {
   };
   accounts: SanitizedAccountSummary[];
   cashflow?: SanitizedCashflowSection;
+  monthly_comparison?: import("@/lib/ai/monthly-comparison").MonthlyComparison | null;
   portfolio?: SanitizedPortfolioSection;
   liabilities?: SanitizedLiabilityItem[];
   cards?: SanitizedCardSummary[];
