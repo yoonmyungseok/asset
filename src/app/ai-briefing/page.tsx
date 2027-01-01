@@ -2,7 +2,6 @@
 
 import { AiBriefingCard } from '@/components/dashboard/AiBriefingCard';
 import { useDashboardQuery } from '@/components/dashboard/useDashboardQuery';
-import { PageHeader } from '@/components/layout/AppLayout';
 import { api } from '@/lib/api/client';
 import styles from '@/app/dashboard.module.css';
 
@@ -13,8 +12,10 @@ export default function AiBriefingPage() {
 
   return (
     <div className={styles.dashboard}>
-      <PageHeader title="AI 자산 브리핑" />
-      <AiBriefingCard query={briefing} />
+      <div className="page-header"><h1 className="page-title">AI 자산 브리핑</h1></div>
+      <div className="max-w-4xl">
+        <AiBriefingCard query={briefing} />
+      </div>
     </div>
   );
 }

@@ -3,11 +3,11 @@
 import { Button } from '@astryxdesign/core/Button';
 import styles from '@/app/dashboard.module.css';
 
-export function DashboardQueryError({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function DashboardQueryError({ message, onRetry, retryClassName }: { message: string; onRetry: () => void; retryClassName?: string }) {
   return (
     <div className="space-y-2">
       <p role="alert" className="text-danger text-sm">{message}</p>
-      <Button label="다시 시도" variant="secondary" size="sm" onClick={onRetry} />
+      <Button label="다시 시도" variant="secondary" size="sm" onClick={onRetry} className={retryClassName} />
     </div>
   );
 }

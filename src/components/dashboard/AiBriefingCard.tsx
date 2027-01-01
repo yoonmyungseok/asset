@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { api } from '@/lib/api/client';
 import type { AiBriefingReportType, AiBriefingResponse, AiBriefingSource } from '@/types/api';
@@ -62,6 +62,8 @@ export function AiBriefingCard({ query }: Props) {
   >({});
   const [loadingType, setLoadingType] = useState<AiBriefingReportType | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const requestVersion = useRef(0);
@@ -105,14 +107,30 @@ export function AiBriefingCard({ query }: Props) {
     activeType === 'monthly' ? query.status === 'error' && !data : Boolean(loadError) && !data;
 
   const handleSelectType = (type: AiBriefingReportType) => {
-    if (type === activeType || generating || loadingType) return;
+    if (type === activeType || generating || refreshing || loadingType) return;
     requestVersion.current += 1;
     setGenerateError(null);
+    setRefreshError(null);
     setLoadError(null);
     const hasLocal =
       Boolean(reportsByType[type]) || (type === query.data?.report_type && Boolean(query.data));
     setLoadingType(hasLocal || (type === 'monthly' && query.status === 'loading') ? null : type);
     setActiveType(type);
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (generating || refreshing || loadingType !== null) return;
+    const index = REPORT_TABS.findIndex((tab) => tab.value === activeType);
+    let nextIndex: number;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % REPORT_TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + REPORT_TABS.length) % REPORT_TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = REPORT_TABS.length - 1;
+    else return;
+    event.preventDefault();
+    const next = REPORT_TABS[nextIndex];
+    handleSelectType(next.value);
+    event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#briefing-tab-${next.value}`)?.focus();
   };
 
   const handleRetryLoad = () => {
@@ -130,7 +148,23 @@ export function AiBriefingCard({ query }: Props) {
     setLoadingType(activeType);
   };
 
+  const handleRefresh = async () => {
+    if (refreshing || generating || isLoading || loadingType !== null) return;
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      const result = await api.getAiBriefing({ type: activeType });
+      setReportsByType((previous) => ({ ...previous, [activeType]: result }));
+      setLoadError(null);
+    } catch {
+      setRefreshError('AI 브리핑을 새로고침하지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const handleGenerate = async () => {
+    if (generating || refreshing || isLoading || isQueryError || loadingType === activeType) return;
     setGenerating(true);
     setGenerateError(null);
     try {
@@ -156,8 +190,8 @@ export function AiBriefingCard({ query }: Props) {
         <button
           type="button"
           onClick={handleGenerate}
-          disabled={generating || loadingType === activeType}
-          className="order-2 shrink-0 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 sm:order-3"
+          disabled={generating || refreshing || isLoading || isQueryError || loadingType === activeType}
+          className="order-2 min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 sm:order-3"
         >
           {generating ? '분석 중...' : hasReport ? '새로 분석' : 'AI 브리핑 생성'}
         </button>
@@ -181,6 +215,12 @@ export function AiBriefingCard({ query }: Props) {
         )}
       </div>
 
+      <button type="button" onClick={handleRefresh} disabled={refreshing || generating || isLoading || loadingType !== null}
+        className="btn btn-secondary mb-3 min-h-11">
+        {refreshing ? '조회 중...' : '브리핑 새로고침 ↻'}
+      </button>
+      {refreshError && <p role="alert" className="mb-3 text-sm text-red-700">{refreshError}</p>}
+
       <div role="tablist" aria-label="AI 브리핑 유형" className="mb-3 flex flex-wrap gap-1.5">
         {REPORT_TABS.map((tab) => {
           const selected = tab.value === activeType;
@@ -189,10 +229,15 @@ export function AiBriefingCard({ query }: Props) {
               key={tab.value}
               type="button"
               role="tab"
+              id={`briefing-tab-${tab.value}`}
+              aria-controls="briefing-panel"
               aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={handleTabKeyDown}
               onClick={() => handleSelectType(tab.value)}
-              disabled={generating || loadingType !== null}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+              disabled={generating || refreshing}
+              aria-disabled={generating || refreshing || loadingType !== null}
+              className={`min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors aria-disabled:opacity-50 ${
                 selected
                   ? 'border-gray-900 bg-gray-900 text-white'
                   : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-100'
@@ -204,6 +249,7 @@ export function AiBriefingCard({ query }: Props) {
         })}
       </div>
 
+      <div id="briefing-panel" role="tabpanel" aria-labelledby={`briefing-tab-${activeType}`}>
       {generateError && (
         <p
           role="alert"
@@ -221,9 +267,10 @@ export function AiBriefingCard({ query }: Props) {
         <DashboardQueryError
           message={activeType === 'monthly' ? 'AI 브리핑 상태를 불러오지 못했습니다.' : loadError ?? 'AI 브리핑 상태를 불러오지 못했습니다.'}
           onRetry={handleRetryLoad}
+          retryClassName="!min-h-11"
         />
       ) : !data?.report ? (
-        <p className="text-muted text-sm leading-relaxed">
+        <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm leading-relaxed text-gray-700">
           아직 생성된 {data?.period_key ?? '이번 기간'} 브리핑이 없습니다. 상단의{' '}
           <strong>AI 브리핑 생성</strong> 버튼을 누르면 비식별 집계 데이터로{' '}
           {REPORT_EMPTY_HINT[activeType]}
@@ -302,6 +349,7 @@ export function AiBriefingCard({ query }: Props) {
           </p>
         </div>
       )}
+      </div>
     </Card>
   );
 }
