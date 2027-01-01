@@ -749,6 +749,78 @@ function TransactionForm({
           </div>
         )}
 
+        {/* 계좌이체 상세 (이체 유형 및 계좌 선택) — 내부이체 선택 시 카테고리가 숨겨지므로 카테고리보다 먼저 배치한다. */}
+        {isBankTransfer && (
+          <div className="space-y-3 rounded-2xl border border-gray-200 bg-gray-50 p-3.5">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-500">이체 유형</label>
+              <div className="relative">
+                <select
+                  value={transferMode}
+                  onChange={(e) => {
+                    const mode = e.target.value as TransferMode;
+                    setTransferMode(mode);
+                    setToAccountId('');
+                    if (mode === 'internal') setCategoryId('');
+                  }}
+                  className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                >
+                  <option value="external">외부 계좌 (지출)</option>
+                  <option value="internal">내 계좌 간 이체</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-500">출금 계좌</label>
+              {accounts.length === 0 ? (
+                <p className="text-xs text-gray-500">
+                  등록된 계좌가 없습니다. 자산 화면에서 계좌를 추가해 주세요.
+                </p>
+              ) : (
+                <div className="relative">
+                  <select
+                    value={fromAccountId}
+                    onChange={(e) => setFromAccountId(Number(e.target.value) || '')}
+                    className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  >
+                    <option value="">출금 계좌 선택</option>
+                    {accounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.name}
+                        {account.institution ? ` · ${account.institution}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {isInternalTransfer && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-500">입금 계좌</label>
+                <div className="relative">
+                  <select
+                    value={toAccountId}
+                    onChange={(e) => setToAccountId(Number(e.target.value) || '')}
+                    className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  >
+                    <option value="">입금 계좌 선택</option>
+                    {accounts
+                      .filter((account) => account.id !== fromAccountId)
+                      .map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.name}
+                          {account.institution ? ` · ${account.institution}` : ''}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* 카테고리 선택 */}
         {showCategory && (
           <div>
@@ -978,78 +1050,6 @@ function TransactionForm({
               <p className="px-1 text-[11px] text-gray-500">
                 전통시장·도서공연 태그가 함께 선택되면 집계 시 한 유형만 적용됩니다.
               </p>
-            )}
-          </div>
-        )}
-
-        {/* 계좌이체 상세 (이체 유형 및 계좌 선택) */}
-        {isBankTransfer && (
-          <div className="space-y-3 rounded-2xl border border-gray-200 bg-gray-50 p-3.5">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-500">이체 유형</label>
-              <div className="relative">
-                <select
-                  value={transferMode}
-                  onChange={(e) => {
-                    const mode = e.target.value as TransferMode;
-                    setTransferMode(mode);
-                    setToAccountId('');
-                    if (mode === 'internal') setCategoryId('');
-                  }}
-                  className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
-                >
-                  <option value="external">외부 계좌 (지출)</option>
-                  <option value="internal">내 계좌 간 이체</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-500">출금 계좌</label>
-              {accounts.length === 0 ? (
-                <p className="text-xs text-gray-500">
-                  등록된 계좌가 없습니다. 자산 화면에서 계좌를 추가해 주세요.
-                </p>
-              ) : (
-                <div className="relative">
-                  <select
-                    value={fromAccountId}
-                    onChange={(e) => setFromAccountId(Number(e.target.value) || '')}
-                    className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
-                  >
-                    <option value="">출금 계좌 선택</option>
-                    {accounts.map((account) => (
-                      <option key={account.id} value={account.id}>
-                        {account.name}
-                        {account.institution ? ` · ${account.institution}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-
-            {isInternalTransfer && (
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-500">입금 계좌</label>
-                <div className="relative">
-                  <select
-                    value={toAccountId}
-                    onChange={(e) => setToAccountId(Number(e.target.value) || '')}
-                    className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
-                  >
-                    <option value="">입금 계좌 선택</option>
-                    {accounts
-                      .filter((account) => account.id !== fromAccountId)
-                      .map((account) => (
-                        <option key={account.id} value={account.id}>
-                          {account.name}
-                          {account.institution ? ` · ${account.institution}` : ''}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
             )}
           </div>
         )}
