@@ -134,7 +134,7 @@ function buildDiscrepancyCauses(
       severity: "warning",
       title: `앱 미분류 지출 ${tracker.unmapped_count}건(${formatKrw(tracker.unmapped_total)}) 존재`,
       detail:
-        "카테고리 매핑이 없거나 #현금영수증 태그가 꺼진 현금·계좌이체 거래가 집계에서 빠져 있습니다. 홈택스보다 앱 금액이 적게 나올 수 있습니다.",
+        "카테고리 매핑이 없거나 #현금영수증 태그가 꺼진 현금·계좌이체·선불(네이버페이·상품권·지역화폐) 거래가 집계에서 빠져 있습니다. 홈택스보다 앱 금액이 적게 나올 수 있습니다.",
     });
   }
 
@@ -168,7 +168,7 @@ function buildDiscrepancyCauses(
         severity: "warning",
         title: `체크카드·현금영수증 앱 집계 부족 (${formatKrw(debitRow.diff_amount)})`,
         detail:
-          "현금·계좌이체 결제 중 현금영수증을 발급받았으나 #현금영수증 태그를 켜지 않은 거래, 또는 기명식 선불카드·지역화폐 사용분이 누락되었을 수 있습니다.",
+          "현금·계좌이체·선불(네이버페이·상품권·지역화폐) 결제 중 현금영수증을 발급받았으나 #현금영수증 태그를 켜지 않은 거래, 또는 기명식 선불카드·지역화폐 사용분이 누락되었을 수 있습니다.",
       });
     } else if (debitRow.diff_amount.isPositive()) {
       causes.push({

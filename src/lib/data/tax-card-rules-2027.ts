@@ -101,8 +101,8 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
       code: "DEBIT_CASH",
       label: "체크카드·현금영수증",
       rate: 0.3,
-      appliesTo: "Card.card_type = debit 또는 현금·계좌이체 + #현금영수증 태그",
-      note: "확정. 같은 조 제2항제4호. 현금·계좌이체는 현금영수증 발급 태그가 있는 건만 집계한다.",
+      appliesTo: "Card.card_type = debit 또는 현금·계좌이체·선불(네이버페이·상품권·지역화폐) + #현금영수증 태그",
+      note: "확정. 같은 조 제2항제4호. 현금·계좌이체·선불 결제는 현금영수증 발급 태그가 있는 건만 집계한다.",
     },
     {
       code: "BOOK_PERF",
@@ -170,7 +170,7 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
   defaultMappings: [
     { source: "Card.card_type = credit", deductionCode: "CREDIT", reason: "기본 매핑" },
     { source: "Card.card_type = debit", deductionCode: "DEBIT_CASH", reason: "기본 매핑" },
-    { source: "현금·계좌이체 + 태그 현금영수증 (cash_receipt = issued)", deductionCode: "DEBIT_CASH", reason: "현금영수증 발급분만 공제 집계" },
+    { source: "현금·계좌이체·선불 + 태그 현금영수증 (cash_receipt = issued)", deductionCode: "DEBIT_CASH", reason: "현금영수증 발급분만 공제 집계" },
     { source: "카드 외 지출 + 태그 미발급확정 (cash_receipt = unissued)", deductionCode: "EXCLUDED", reason: "현금영수증 미발급·공제 제외 확정" },
     { source: "Category = 문화 + 태그 도서공연", deductionCode: "BOOK_PERF", reason: "수동 태그 필요" },
     { source: "태그 전통시장", deductionCode: "MARKET", reason: "수동 태그 필요" },

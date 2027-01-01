@@ -14,6 +14,7 @@ import {
   getHighlightedTaxDeductionTag,
   getTaxCategoryHint,
   isCashReceiptEligiblePayment,
+  isPrepaidPaymentMethod,
   mergeTaxDeductionTags,
   sanitizeTaxDeductionTagsForPayment,
   shouldShowNonEligiblePaymentHint,
@@ -306,6 +307,8 @@ function TransactionForm({
   const isTaxTagEligibleForm = type === 'expense' && !isInternalTransfer;
   const showCashReceiptToggle =
     isTaxTagEligibleForm && isCashReceiptEligiblePayment(selectedPaymentMethod?.name);
+  const showPrepaidPaymentHint =
+    isTaxTagEligibleForm && isPrepaidPaymentMethod(selectedPaymentMethod?.name);
   const selectedSpecialTaxTagCount = selectedTaxTags.filter(
     (tag) => tag !== CASH_RECEIPT_TAG && tag !== CASH_RECEIPT_UNISSUED_TAG,
   ).length;
@@ -735,6 +738,14 @@ function TransactionForm({
                 ))}
               </select>
             </div>
+            {showPrepaidPaymentHint && (
+              <p
+                role="note"
+                className="mt-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-medium text-sky-800"
+              >
+                ℹ️ 충전·구매는 이동/제외로 처리하고 실제 사용 시 소비로 기록하세요. 현금영수증 발급 시 30% 공제, 포인트·미발급분은 #미발급확정으로 처리합니다.
+              </p>
+            )}
           </div>
         )}
 
@@ -960,7 +971,7 @@ function TransactionForm({
 
             {showPaymentHint && (
               <p className="px-1 text-[11px] text-amber-700/90">
-                카드 결제이거나 현금·계좌이체에서 현금영수증을 발급받은 경우 연말정산에 반영됩니다.
+                카드 결제이거나 현금·계좌이체·네이버페이·상품권·지역화폐에서 현금영수증을 발급받은 경우 연말정산에 반영됩니다.
               </p>
             )}
             {selectedSpecialTaxTagCount > 1 && (

@@ -15,7 +15,7 @@ export interface TaxTagKeywordRule {
   includeKeywords: readonly string[];
   /** 오분류 방지용 제외 키워드 목록 (하나라도 일치하면 해당 규칙 추천 차단) */
   excludeKeywords: readonly string[];
-  /** 특정 결제수단 조건이 필요한 경우에만 true (현금영수증은 현금·계좌이체 전용) */
+  /** 특정 결제수단 조건이 필요한 경우에만 true (현금영수증은 현금·계좌이체·선불 결제 전용) */
   requiresCashReceiptPayment?: boolean;
 }
 

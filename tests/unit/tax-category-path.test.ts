@@ -216,6 +216,46 @@ describe("resolveTransactionDeductionCode", () => {
       ),
     ).toBeNull();
 
+    // 선불(네이버페이·상품권·지역화폐) + 현금영수증 → DEBIT_CASH, 태그 없으면 null(미분류)
+    for (const prepaid of ["네이버페이", "상품권", "지역화폐"]) {
+      expect(
+        resolveTransactionDeductionCode(
+          {
+            type: "expense",
+            category: { name: "외식", parent: { name: "식비" } },
+            payment_method: { name: prepaid },
+            card: null,
+            tags: [{ tag: { name: "현금영수증" } }],
+          },
+          cashReceiptRules,
+        ),
+      ).toBe("DEBIT_CASH");
+      expect(
+        resolveTransactionDeductionCode(
+          {
+            type: "expense",
+            category: { name: "외식", parent: { name: "식비" } },
+            payment_method: { name: prepaid },
+            card: null,
+            tags: [],
+          },
+          cashReceiptRules,
+        ),
+      ).toBeNull();
+      expect(
+        resolveTransactionDeductionCode(
+          {
+            type: "expense",
+            category: { name: "외식", parent: { name: "식비" } },
+            payment_method: { name: prepaid },
+            card: null,
+            tags: [{ tag: { name: "미발급확정" } }],
+          },
+          cashReceiptRules,
+        ),
+      ).toBe("EXCLUDED");
+    }
+
     // 신용카드에 #현금영수증 태그가 잘못 붙어도 CREDIT 유지
     expect(
       resolveTransactionDeductionCode(

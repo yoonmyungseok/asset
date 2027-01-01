@@ -66,6 +66,17 @@ describe('recommendTaxDeductionTags', () => {
       source: 'keyword',
     });
 
+    // 현금영수증 키워드는 선불(네이버페이·상품권·지역화폐) 결제에서도 추천한다.
+    for (const prepaid of ['네이버페이', '상품권', '지역화폐']) {
+      expect(
+        recommendTaxDeductionTags({
+          merchant: '동네 카페',
+          memo: '현금영수증 발급',
+          paymentMethodName: prepaid,
+        }).map((r) => r.tag),
+      ).toEqual([CASH_RECEIPT_TAG]);
+    }
+
     // 카드 결제에서는 현금영수증을 추천하지 않는다.
     expect(
       recommendTaxDeductionTags({

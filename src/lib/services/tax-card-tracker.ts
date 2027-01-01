@@ -110,7 +110,7 @@ export function resolveTransactionDeductionCode(
   if (tx.card) {
     keys.push(["card_type", tx.card.card_type]);
   }
-  // 카드가 없는 현금·계좌이체 거래에 #현금영수증 태그가 붙은 경우에만 파생 키를 부여한다.
+  // 카드가 없는 현금·계좌이체·선불(네이버페이·상품권·지역화폐) 거래에 #현금영수증 태그가 붙은 경우에만 파생 키를 부여한다.
   // 카드 결제에 태그가 잘못 붙더라도 카드 공제 유형(CREDIT/DEBIT_CASH)을 덮어쓰지 않는다.
   const hasCashReceiptTag = tx.tags.some((tag) => tag.tag.name === CASH_RECEIPT_TAG);
   const hasCashReceiptUnissuedTag = tx.tags.some(

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { prisma } from "@/lib/db";
 import { TAX_CARD_2027_DRAFT } from "@/lib/data/tax-card-rules-2027";
+import { seedPaymentMethods } from "@/lib/services/core";
+import { PREPAID_PAYMENT_METHODS } from "@/lib/utils/tax-deduction-tags";
 
-import { runTaxCardSeed } from "../../prisma/seed";
+import { runSeed, runTaxCardSeed } from "../../prisma/seed";
 
 describe("tax card seed", () => {
   it("2027년 기준표 1행·공제율 4행·자녀별 한도 9행·매핑 29행을 멱등하게 시드하고 폐기 매핑·공제율을 제거한다", async () => {
@@ -84,5 +86,18 @@ describe("tax card seed", () => {
     ]) {
       expect(bySource.get(`category_path:${path}`)).toBe("EXCLUDED");
     }
+  });
+
+  it("runSeed와 seedPaymentMethods가 선불 결제수단(네이버페이·상품권·지역화폐)을 멱등하게 시드한다", async () => {
+    await runSeed(prisma);
+    await seedPaymentMethods(prisma);
+    const methods = await prisma.paymentMethod.findMany({ orderBy: { id: "asc" } });
+    const names = methods.map((m) => m.name);
+    for (const name of ["현금", "카드", "계좌이체", ...PREPAID_PAYMENT_METHODS]) {
+      expect(names).toContain(name);
+    }
+    expect(names.filter((n) => n === "네이버페이")).toHaveLength(1);
+    expect(names.filter((n) => n === "상품권")).toHaveLength(1);
+    expect(names.filter((n) => n === "지역화폐")).toHaveLength(1);
   });
 });

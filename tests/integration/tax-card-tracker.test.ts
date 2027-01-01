@@ -520,6 +520,21 @@ describe("tax card tracker API", () => {
       update: {},
       create: { name: "현금" },
     });
+    const naverPayMethod = await prisma.paymentMethod.upsert({
+      where: { name: "네이버페이" },
+      update: {},
+      create: { name: "네이버페이" },
+    });
+    const giftCardMethod = await prisma.paymentMethod.upsert({
+      where: { name: "상품권" },
+      update: {},
+      create: { name: "상품권" },
+    });
+    const localCurrencyMethod = await prisma.paymentMethod.upsert({
+      where: { name: "지역화폐" },
+      update: {},
+      create: { name: "지역화폐" },
+    });
     const cardMethod = await prisma.paymentMethod.upsert({
       where: { name: "카드" },
       update: {},
@@ -558,8 +573,12 @@ describe("tax card tracker API", () => {
       }
     };
 
-    // 계좌이체+현금영수증 2,500만(DEBIT_CASH), 현금+태그없음 10만(미분류), 신용카드+현금영수증 1,000만(CREDIT 유지)
+    // 계좌이체+현금영수증 2,500만(DEBIT_CASH), 선불 3종+현금영수증 각 10만(총 30만, DEBIT_CASH),
+    // 현금+태그없음 10만(미분류), 신용카드+현금영수증 1,000만(CREDIT 유지)
     await createExpense(25_000_000, transferMethod.id, null, true);
+    await createExpense(100_000, naverPayMethod.id, null, true);
+    await createExpense(100_000, giftCardMethod.id, null, true);
+    await createExpense(100_000, localCurrencyMethod.id, null, true);
     await createExpense(100_000, cashMethod.id, null, false);
     await createExpense(10_000_000, cardMethod.id, credit.id, true);
 
@@ -586,12 +605,12 @@ describe("tax card tracker API", () => {
     expect(body1.base_limit).toBe(3_500_000);
     expect(body1.base_limit_label).toContain("자녀 1명");
     expect(body1.status).toBe("confirmed");
-    expect(Number(body1.eligible_total)).toBe(35_000_000);
+    expect(Number(body1.eligible_total)).toBe(35_300_000);
     expect(body1.unmapped_count).toBe(1);
     expect(Number(body1.unmapped_total)).toBe(100_000);
 
     const byCode = new Map(body1.by_code.map((row) => [row.code, Number(row.amount)]));
-    expect(byCode.get("DEBIT_CASH")).toBe(25_000_000);
+    expect(byCode.get("DEBIT_CASH")).toBe(25_300_000);
     expect(byCode.get("CREDIT")).toBe(10_000_000);
 
     // 자녀 2명으로 변경하면 기본한도가 400만원으로 상향된다.

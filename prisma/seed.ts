@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { runCareSeed } from "../src/lib/care/seed";
 import { TAX_CARD_2027_DRAFT } from "../src/lib/data/tax-card-rules-2027";
+import { PREPAID_PAYMENT_METHODS } from "../src/lib/utils/tax-deduction-tags";
 
 const prisma = new PrismaClient();
 
@@ -18,7 +19,12 @@ const ACCOUNT_TYPE_SEEDS = [
   { code: "CHECKING", name: "입출금", category: "cash", supports_holdings: false, supports_contribution_limit: false, sort_order: 8 },
 ] as const;
 
-const PAYMENT_METHOD_SEEDS = ["현금", "카드", "계좌이체"] as const;
+const PAYMENT_METHOD_SEEDS = [
+  "현금",
+  "카드",
+  "계좌이체",
+  ...PREPAID_PAYMENT_METHODS,
+] as const;
 
 const CATEGORY_SEEDS = [
   { type: "expense", name: "식비", children: ["외식", "장보기", "카페"] },
@@ -137,12 +143,12 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
   // 집계는 `category_path`(전체 경로, `부모/잎`)를 더 높은 priority로 먼저
   // 매칭하므로, 잎 이름이 중복되는 기타·식비·문화도 경로로 구분된다.
   //
-  // 현금·계좌이체는 #현금영수증 태그가 있는 거래에만 파생 키(`cash_receipt:issued`)가
-  // 부여되므로, 기존 무조건 매핑(`payment_method:현금`)은 폐기 목록에서 정리한다.
+  // 현금·계좌이체·선불(네이버페이·상품권·지역화폐)은 #현금영수증 태그가 있는 거래에만
+  // 파생 키(`cash_receipt:issued`)가 부여되므로, 기존 무조건 매핑(`payment_method:현금`)은 폐기 목록에서 정리한다.
   const mappings = [
     { source_kind: "card_type", source_value: "credit", deduction_code: "CREDIT", priority: 10, reason: "기본 매핑" },
     { source_kind: "card_type", source_value: "debit", deduction_code: "DEBIT_CASH", priority: 10, reason: "기본 매핑" },
-    { source_kind: "cash_receipt", source_value: "issued", deduction_code: "DEBIT_CASH", priority: 25, reason: "현금·계좌이체 현금영수증 발급분" },
+    { source_kind: "cash_receipt", source_value: "issued", deduction_code: "DEBIT_CASH", priority: 25, reason: "현금·계좌이체·선불 결제 현금영수증 발급분" },
     { source_kind: "cash_receipt", source_value: "unissued", deduction_code: "EXCLUDED", priority: 100, reason: "현금영수증 미발급·공제 제외 확정" },
     { source_kind: "tag", source_value: "도서공연", deduction_code: "BOOK_PERF", priority: 30, reason: "수동 태그 필요" },
     { source_kind: "tag", source_value: "전통시장", deduction_code: "MARKET", priority: 30, reason: "수동 태그 필요" },

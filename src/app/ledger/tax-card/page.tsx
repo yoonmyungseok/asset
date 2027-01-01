@@ -392,7 +392,7 @@ export default function TaxCardPage() {
                 <span>
                   미분류 지출 <strong>{data.unmapped_count}건</strong> ({formatMoney(data.unmapped_total)})
                   {data.unmapped_count > 0
-                    ? ' — 집계에서 제외됩니다. 현금·계좌이체 지출은 #현금영수증 발급 또는 #미발급확정으로 처리하면 0건으로 정리됩니다.'
+                    ? ' — 집계에서 제외됩니다. 현금·계좌이체·선불(네이버페이·상품권·지역화폐) 지출은 #현금영수증 발급 또는 #미발급확정으로 처리하면 0건으로 정리됩니다.'
                     : ' — 목표 0건 달성'}
                 </span>
                 {data.unmapped_count > 0 && (

@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CASH_RECEIPT_ELIGIBLE_PAYMENT_METHODS,
   CASH_RECEIPT_TAG,
   CASH_RECEIPT_TAG_META,
   CASH_RECEIPT_UNISSUED_TAG,
   CASH_RECEIPT_UNISSUED_TAG_META,
+  PREPAID_PAYMENT_METHODS,
   TAX_DEDUCTION_TAGS,
   applyQuickTaxDeductionTag,
   extractTaxDeductionTags,
   getHighlightedTaxDeductionTag,
   getTaxCategoryHint,
   isCashReceiptEligiblePayment,
+  isPrepaidPaymentMethod,
   mergeTaxDeductionTags,
   sanitizeTaxDeductionTagsForPayment,
   shouldShowNonEligiblePaymentHint,
@@ -83,6 +86,8 @@ describe('getHighlightedTaxDeductionTag', () => {
 describe('shouldShowNonEligiblePaymentHint', () => {
   it('공제 태그가 선택되고 카드·현금 외 결제수단이면 true를 반환한다(현금영수증 동시 선택 시 제외)', () => {
     expect(shouldShowNonEligiblePaymentHint(['전통시장'], '계좌이체')).toBe(true);
+    expect(shouldShowNonEligiblePaymentHint(['전통시장'], '네이버페이')).toBe(true);
+    expect(shouldShowNonEligiblePaymentHint(['전통시장', CASH_RECEIPT_TAG], '네이버페이')).toBe(false);
     expect(shouldShowNonEligiblePaymentHint(['전통시장', CASH_RECEIPT_TAG], '계좌이체')).toBe(false);
     expect(shouldShowNonEligiblePaymentHint([CASH_RECEIPT_TAG], '계좌이체')).toBe(false);
     expect(shouldShowNonEligiblePaymentHint(['전통시장'], '카드')).toBe(false);
@@ -95,10 +100,30 @@ describe('shouldShowNonEligiblePaymentHint', () => {
 describe('현금영수증 태그 유틸', () => {
   it('메타 공제율이 기준표 DEBIT_CASH(30%)와 일치하고 결제수단별 정리가 동작한다', () => {
     expect(CASH_RECEIPT_TAG_META.ratePercent).toBe(30);
+    expect(PREPAID_PAYMENT_METHODS).toEqual(['네이버페이', '상품권', '지역화폐']);
+    expect(CASH_RECEIPT_ELIGIBLE_PAYMENT_METHODS).toEqual([
+      '현금',
+      '계좌이체',
+      '네이버페이',
+      '상품권',
+      '지역화폐',
+    ]);
     expect(isCashReceiptEligiblePayment('현금')).toBe(true);
     expect(isCashReceiptEligiblePayment('계좌이체')).toBe(true);
+    expect(isCashReceiptEligiblePayment('네이버페이')).toBe(true);
+    expect(isCashReceiptEligiblePayment('상품권')).toBe(true);
+    expect(isCashReceiptEligiblePayment('지역화폐')).toBe(true);
     expect(isCashReceiptEligiblePayment('카드')).toBe(false);
+    expect(isPrepaidPaymentMethod('네이버페이')).toBe(true);
+    expect(isPrepaidPaymentMethod('상품권')).toBe(true);
+    expect(isPrepaidPaymentMethod('지역화폐')).toBe(true);
+    expect(isPrepaidPaymentMethod('현금')).toBe(false);
+    expect(isPrepaidPaymentMethod('카드')).toBe(false);
     expect(sanitizeTaxDeductionTagsForPayment(['전통시장', CASH_RECEIPT_TAG], '카드')).toEqual(['전통시장']);
+    expect(sanitizeTaxDeductionTagsForPayment(['전통시장', CASH_RECEIPT_TAG], '네이버페이')).toEqual([
+      '전통시장',
+      CASH_RECEIPT_TAG,
+    ]);
     expect(sanitizeTaxDeductionTagsForPayment(['전통시장', CASH_RECEIPT_TAG], '계좌이체')).toEqual([
       '전통시장',
       CASH_RECEIPT_TAG,

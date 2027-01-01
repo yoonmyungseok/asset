@@ -20,6 +20,7 @@ import {
   parseMetadata,
 } from "@/lib/utils";
 import { normalizeChartDate } from "@/lib/utils/format";
+import { PREPAID_PAYMENT_METHODS } from "@/lib/utils/tax-deduction-tags";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -36,7 +37,12 @@ const ACCOUNT_TYPE_SEEDS = [
   { code: "CHECKING", name: "입출금", category: "cash", supports_holdings: false, supports_contribution_limit: false, sort_order: 8 },
 ] as const;
 
-const PAYMENT_METHOD_SEEDS = ["현금", "카드", "계좌이체"] as const;
+const PAYMENT_METHOD_SEEDS = [
+  "현금",
+  "카드",
+  "계좌이체",
+  ...PREPAID_PAYMENT_METHODS,
+] as const;
 
 const CATEGORY_SEEDS = [
   { type: "expense", name: "식비", children: ["외식", "장보기", "카페"] },

@@ -76,14 +76,14 @@ export const TAX_DEDUCTION_TAGS: ReadonlyArray<TaxDeductionTagMeta> = [
   },
 ];
 
-/** 현금·계좌이체 지출의 현금영수증 발급 여부 표시용 태그 메타데이터. */
+/** 현금·계좌이체·선불 지출의 현금영수증 발급 여부 표시용 태그 메타데이터. */
 export const CASH_RECEIPT_TAG_META: CashReceiptTagMeta = {
   code: 'DEBIT_CASH',
   tag: CASH_RECEIPT_TAG,
   label: '현금영수증 발급',
   icon: '🧾',
   ratePercent: getDraftRatePercent('DEBIT_CASH'),
-  guide: '현금·계좌이체 지출 중 현금영수증을 발급받은 건만 선택',
+  guide: '현금·계좌이체·선불 결제 중 현금영수증을 발급받은 건만 선택',
 };
 
 /** 현금영수증 미발급·공제 제외 확정 표시용 태그 메타데이터. */
@@ -106,9 +106,35 @@ export function isTaxDeductionTag(tagName: string): tagName is TaxDeductionTagNa
   return TAX_DEDUCTION_TAG_SET.has(tagName);
 }
 
-/** 현금영수증 발급 토글을 적용할 수 있는 결제수단(현금·계좌이체)인지 판별한다. */
+/** 선불 충전·교환형 결제수단 (충전·구매는 이동/제외 처리, 사용 시 소비 기록 + 현금영수증 발급 시 30% 공제) */
+export const PREPAID_PAYMENT_METHODS = [
+  '네이버페이',
+  '상품권',
+  '지역화폐',
+] as const;
+
+/** 현금영수증 발급(#현금영수증) 태그로 DEBIT_CASH 공제를 적용할 수 있는 결제수단 */
+export const CASH_RECEIPT_ELIGIBLE_PAYMENT_METHODS = [
+  '현금',
+  '계좌이체',
+  ...PREPAID_PAYMENT_METHODS,
+] as const;
+
+const PREPAID_PAYMENT_METHOD_SET = new Set<string>(PREPAID_PAYMENT_METHODS);
+const CASH_RECEIPT_ELIGIBLE_PAYMENT_METHOD_SET = new Set<string>(
+  CASH_RECEIPT_ELIGIBLE_PAYMENT_METHODS,
+);
+
+/** 선불 충전·교환형 결제수단(네이버페이·상품권·지역화폐)인지 판별한다. */
+export function isPrepaidPaymentMethod(paymentMethodName?: string | null): boolean {
+  return Boolean(paymentMethodName && PREPAID_PAYMENT_METHOD_SET.has(paymentMethodName));
+}
+
+/** 현금영수증 발급 토글을 적용할 수 있는 결제수단(현금·계좌이체·선불)인지 판별한다. */
 export function isCashReceiptEligiblePayment(paymentMethodName?: string | null): boolean {
-  return paymentMethodName === '현금' || paymentMethodName === '계좌이체';
+  return Boolean(
+    paymentMethodName && CASH_RECEIPT_ELIGIBLE_PAYMENT_METHOD_SET.has(paymentMethodName),
+  );
 }
 
 /** 결제수단 변경 시 카드 결제에 현금영수증·미발급확정 태그가 남지 않도록 정리한다. */
@@ -356,7 +382,7 @@ export function getTaxCategoryHint(
 }
 
 /**
- * 공제 태그(전통시장·도서공연)가 켜져 있는데 카드·현금이 아닌 결제수단(예: 계좌이체)에서
+ * 공제 태그(전통시장·도서공연)가 켜져 있는데 카드·현금이 아닌 결제수단(예: 계좌이체·선불)에서
  * 현금영수증 태그 없이 선택된 경우 안내 문구 표시 여부를 반환한다.
  */
 export function shouldShowNonEligiblePaymentHint(
