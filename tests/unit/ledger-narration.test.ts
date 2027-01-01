@@ -6,6 +6,7 @@ import {
   buildNarrationUserPrompt,
   buildTemplateNarration,
   narrateRuleSummary,
+  selectEuroParticle,
   type NarrationRuleSummary,
 } from "@/lib/services/ledger-narration";
 import { ServiceError } from "@/lib/service-error";
@@ -95,14 +96,44 @@ describe("toNarrationRuleSummary", () => {
   });
 });
 
+describe("selectEuroParticle", () => {
+  it("selects '로' for vowel endings and 'ㄹ' batchim, '으로' for other consonants", () => {
+    expect(selectEuroParticle("아이클라우드")).toBe("로");
+    expect(selectEuroParticle("넷플릭스")).toBe("로");
+    expect(selectEuroParticle("구글")).toBe("로");
+    expect(selectEuroParticle("테스트구독")).toBe("으로");
+    expect(selectEuroParticle("멜론")).toBe("으로");
+  });
+
+  it("handles digit endings by Korean reading", () => {
+    expect(selectEuroParticle("요금제1")).toBe("로");
+    expect(selectEuroParticle("요금제2")).toBe("로");
+    expect(selectEuroParticle("요금제7")).toBe("로");
+    expect(selectEuroParticle("요금제0")).toBe("으로");
+    expect(selectEuroParticle("요금제3")).toBe("으로");
+    expect(selectEuroParticle("요금제6")).toBe("으로");
+  });
+});
+
 describe("buildTemplateNarration", () => {
-  it("covers deficit, overrun, increase, fixed ratio and subscriptions", () => {
+  it("covers deficit, overrun, increase, fixed ratio and subscriptions with commas and particle", () => {
     const text = buildTemplateNarration(buildSummary());
-    expect(text).toContain("200000원 적자");
+    expect(text).toContain("200,000원 적자");
     expect(text).toContain("식비");
-    expect(text).toContain("100000원 초과");
+    expect(text).toContain("100,000원 초과");
+    expect(text).toContain("170,000원 증가");
     expect(text).toContain("고정비 비중은 25%");
-    expect(text).toContain("테스트구독");
+    expect(text).toContain("테스트구독으로 월 합계 11,000원입니다.");
+  });
+
+  it("uses '로' when the last subscription name ends without batchim", () => {
+    const text = buildTemplateNarration(
+      buildSummary({
+        subscription_names: ["쿠팡와우", "아이클라우드"],
+        subscription_monthly_total: "28990",
+      }),
+    );
+    expect(text).toContain("쿠팡와우·아이클라우드로 월 합계 28,990원입니다.");
   });
 
   it("states balanced months without overruns", () => {
@@ -167,7 +198,7 @@ describe("narrateRuleSummary", () => {
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(result.source).toBe("template");
-    expect(result.text).toContain("200000원 적자");
+    expect(result.text).toContain("200,000원 적자");
   });
 
   it("falls back to template without calling fetch for remote base urls", async () => {

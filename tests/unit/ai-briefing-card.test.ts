@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import { api } from "@/lib/api/client";
 import type { AiBriefingResponse } from "@/types/api";
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
 });
 
@@ -87,5 +88,30 @@ describe("AiBriefingCard (Phase G4-3)", () => {
       expect(spy).toHaveBeenCalledWith({ type: "monthly", force: false });
       expect(screen.getByText("로컬 LLM · qwen3.5:9b")).toBeTruthy();
     });
+  });
+
+  it("groups badges below title+button row on mobile and keeps button single-line", () => {
+    render(
+      React.createElement(AiBriefingCard, {
+        query: {
+          status: "success",
+          data: buildBriefing(),
+          reload: vi.fn(),
+        },
+      }),
+    );
+
+    const button = screen.getByRole("button", { name: "새로 분석" });
+    expect(button.className).toContain("whitespace-nowrap");
+    expect(button.className).toContain("shrink-0");
+    expect(button.className).toContain("order-2");
+    expect(button.className).toContain("sm:order-3");
+
+    const cacheBadge = screen.getByText("캐시");
+    const badgeGroup = cacheBadge.parentElement;
+    expect(badgeGroup?.className).toContain("order-3");
+    expect(badgeGroup?.className).toContain("w-full");
+    expect(badgeGroup?.className).toContain("sm:order-2");
+    expect(badgeGroup?.className).toContain("sm:w-auto");
   });
 });

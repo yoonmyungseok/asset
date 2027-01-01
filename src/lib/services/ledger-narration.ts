@@ -16,6 +16,7 @@ import {
 import { ServiceError } from "@/lib/service-error";
 import type { DeficitResponse } from "@/lib/services/deficit-response";
 import type { MonthlySurplusAllocationResult } from "@/lib/services/surplus-allocation";
+import { formatMoney } from "@/lib/utils/format";
 
 export const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
 export const DEFAULT_OLLAMA_MODEL = "qwen3.5:9b";
@@ -145,24 +146,48 @@ export function buildNarrationUserPrompt(summary: NarrationRuleSummary | Record<
   );
 }
 
+/** 한국어 조사 '으로'/'로'를 마지막 글자의 받침(종성)에 맞춰 선택한다. */
+export function selectEuroParticle(word: string): "으로" | "로" {
+  const trimmed = word.trim();
+  if (!trimmed) return "으로";
+  const lastChar = trimmed[trimmed.length - 1];
+  const code = lastChar.charCodeAt(0);
+  // 한글 완성형: 받침 없음(0) 또는 ㄹ 받침(8)이면 '로', 그 외 받침은 '으로'
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    const jongseong = (code - 0xac00) % 28;
+    return jongseong === 0 || jongseong === 8 ? "로" : "으로";
+  }
+  // 숫자 읽기 기준: 0(영)·3(삼)·6(육)은 '으로', 나머지(ㄹ 받침 1·7·8 포함)는 '로'
+  if (lastChar >= "0" && lastChar <= "9") {
+    return lastChar === "0" || lastChar === "3" || lastChar === "6" ? "으로" : "로";
+  }
+  return "으로";
+}
+
+function formatWon(value: string): string {
+  const num = Number(value);
+  return Number.isFinite(num) ? formatMoney(num) : `${value}원`;
+}
+
 /** LLM 미기동·타임아웃·오류 시의 결정적 폴백 문장 (M3-6 결정사항). */
 export function buildTemplateNarration(summary: NarrationRuleSummary): string {
   const head = summary.is_deficit
-    ? `${summary.year}년 ${summary.month}월은 실소비 기준 ${summary.deficit}원 적자입니다.`
+    ? `${summary.year}년 ${summary.month}월은 실소비 기준 ${formatWon(summary.deficit)} 적자입니다.`
     : `${summary.year}년 ${summary.month}월은 실소비 기준 적자가 아닙니다.`;
   const overrun = summary.budget_overruns[0];
   const overrunText = overrun
-    ? ` 예산 초과 항목은 ${overrun.category_key} 1건(${overrun.overrun}원 초과, 사용률 ${overrun.usage_rate_percent}%)입니다.`
+    ? ` 예산 초과 항목은 ${overrun.category_key} 1건(${formatWon(overrun.overrun)} 초과, 사용률 ${overrun.usage_rate_percent}%)입니다.`
     : " 예산을 초과한 항목이 없습니다.";
   const increase = summary.top_increases[0];
   const increaseText = increase
-    ? ` 직전 3개월 평균 대비 증가가 가장 큰 카테고리는 ${increase.category_key}(${increase.delta}원 증가)입니다.`
+    ? ` 직전 3개월 평균 대비 증가가 가장 큰 카테고리는 ${increase.category_key}(${formatWon(increase.delta)} 증가)입니다.`
     : "";
   const fixedText =
     summary.fixed_ratio_percent != null ? ` 고정비 비중은 ${summary.fixed_ratio_percent}%입니다.` : "";
+  const lastSubscription = summary.subscription_names[summary.subscription_names.length - 1];
   const subscriptionText =
-    summary.subscription_names.length > 0
-      ? ` 구독은 ${summary.subscription_names.join("·")}으로 월 합계 ${summary.subscription_monthly_total}원입니다.`
+    summary.subscription_names.length > 0 && lastSubscription
+      ? ` 구독은 ${summary.subscription_names.join("·")}${selectEuroParticle(lastSubscription)} 월 합계 ${formatWon(summary.subscription_monthly_total)}입니다.`
       : "";
   return `${head}${overrunText}${increaseText}${fixedText}${subscriptionText}`;
 }

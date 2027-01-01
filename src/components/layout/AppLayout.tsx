@@ -89,8 +89,11 @@ function getActiveNavHref(pathname: string): string | null {
 
 export default function AppLayout({ children, initializing }: { children: ReactNode; initializing: boolean }) {
   const pathname = usePathname();
-  const [netWorth, setNetWorth] = useState<string>('—');
+  // 초기 로딩 중 '—'가 formatMoney()를 거쳐 NaN원으로 보이지 않도록 null로 둔다.
+  const [netWorth, setNetWorth] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const netWorthLabel = netWorth === null ? '—' : formatMoney(netWorth);
 
   const loadNetWorth = () => {
     api.getDashboardOverview().then((d) => setNetWorth(d.net_worth.net_worth)).catch(() => {});
@@ -150,14 +153,14 @@ export default function AppLayout({ children, initializing }: { children: ReactN
         </nav>
         <div className="mt-4 border-t border-gray-200 pt-4">
           <div className="text-xs text-gray-500">순자산</div>
-          <div className="mt-1 text-lg font-bold">{formatMoney(netWorth)}</div>
+          <div className="mt-1 text-lg font-bold">{netWorthLabel}</div>
         </div>
       </aside>
 
       <nav className="mobile-nav lg:hidden">
         <div className="mobile-net-worth">
           <span className="mobile-net-worth-label">순자산</span>
-          <span className="mobile-net-worth-value">{formatMoney(netWorth)}</span>
+          <span className="mobile-net-worth-value">{netWorthLabel}</span>
         </div>
         <div className="mobile-nav-items">
           {MOBILE_NAV_ITEMS.map((item) => {

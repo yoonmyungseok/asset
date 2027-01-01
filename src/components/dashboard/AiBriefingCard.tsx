@@ -69,32 +69,35 @@ export function AiBriefingCard({ query }: Props) {
 
   return (
     <Card className={styles.card}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="section-title !mb-0">AI 월간 자산 브리핑</h3>
-          {badge && (
-            <span
-              className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}
-            >
-              {badge.label}
-              {data?.model ? ` · ${data.model}` : ''}
-            </span>
-          )}
-          {data?.cached && hasReport && (
-            <span className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
-              캐시
-            </span>
-          )}
-        </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+        <h3 className="section-title !mb-0 order-1">AI 월간 자산 브리핑</h3>
 
         <button
           type="button"
           onClick={handleGenerate}
           disabled={generating}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50"
+          className="order-2 shrink-0 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 sm:order-3"
         >
           {generating ? '분석 중...' : hasReport ? '새로 분석' : 'AI 브리핑 생성'}
         </button>
+
+        {(badge || (data?.cached && hasReport)) && (
+          <div className="order-3 flex w-full flex-wrap items-center gap-1.5 sm:order-2 sm:mr-auto sm:w-auto">
+            {badge && (
+              <span
+                className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}
+              >
+                {badge.label}
+                {data?.model ? ` · ${data.model}` : ''}
+              </span>
+            )}
+            {data?.cached && hasReport && (
+              <span className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                캐시
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {generateError && (
