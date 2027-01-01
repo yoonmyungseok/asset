@@ -2,11 +2,10 @@
 
 - 대상: 가계부 정산(`reimbursement_in` · `reimbursement_out`)과 실소비·카테고리·예산 집계 개선
 - 기준: [API_V1.md](API_V1.md), [DATABASE.md](DATABASE.md), M3-2(실소비 vs 카드사용액 분리) 반영 상태
-- 상태: **S1~S4 구현 및 격리 테스트 DB 검증 완료 (S5 운영 DB 마이그레이션·배포 대기)**
+- 상태: **S1~S6 구현·운영 DB 마이그레이션·배포 완료**
 
 > [!NOTE]
-> S1(Prisma 스키마 + 마이그레이션 SQL), S2(순수 집계·`indexLinkedSettlements`·`budgets`/`deficit-response` `basis`), S3(거래 CRUD 검증·삭제 방어·`summary`/`budgets` API 연동), S4(UI 배지·`[정산 받기]`·원거래 연결 드롭다운·토글)가 코드에 반영되었다.
-> 운영 DB(`data/asset.db`) 마이그레이션 적용(S5) 및 재빌드·PM2 재기동(S6)은 아직 수행하지 않았다.
+> S1(Prisma 스키마 + 마이그레이션 SQL), S2(순수 집계·`indexLinkedSettlements`·`budgets`/`deficit-response` `basis`), S3(거래 CRUD 검증·삭제 방어·`summary`/`budgets` API 연동), S4(UI 배지·`[정산 받기]`·원거래 연결 드롭다운·토글), S5(운영 DB 백업·`migrate deploy`·무결성 확인), S6(문서 현행화·`npm run build`·`pm2 restart asset`·응답 확인)를 모두 완료했다.
 
 ---
 
@@ -288,8 +287,8 @@ model LedgerTransaction {
 | **S2** | `ledger-comparison.ts`·`budgets.ts`·`deficit-response.ts` 순수 계산·`indexLinkedSettlements` 분리 및 단위 테스트 | ✅ 완료 | 단위 테스트 통과 (`linked-net-expense`, `budgets-basis`, `deficit-response-basis`) |
 | **S3** | `ledger-transactions.ts` 검증·삭제 방어 + API 라우트·직렬화·타입 + 통합 테스트 | ✅ 완료 | 통합 테스트 통과 (`linked-settlement`), `tsc --noEmit`·`eslint` 통과 |
 | **S4** | UI (`[정산 받기]`, 원거래 연결 드롭다운, `결제 총액 / 실소비` 토글, 삭제 경고) | ✅ 완료 | 타입·린트·관련 테스트 통과 (운영 DB 반영 후 브라우저 수동 확인 대기) |
-| **S5** | **운영 DB 반영 (별도 승인 필수)**: `data/asset.db` 백업 → `npm run db:migrate` → 행 수/무결성 확인 | 대기 | 반영 전후 `ledger_transactions` 건수 일치, 기존 거래 `linked_transaction_id IS NULL` 확인 |
-| **S6** | 문서 현행화 (`DATABASE.md`, `API_V1.md`, `DECISIONS.md`) 및 빌드·재기동 (`npm run build && pm2 restart asset` — 별도 승인) | 문서 완료 / 배포 대기 | 배포 후 주요 가계부 화면 정상 응답 |
+| **S5** | **운영 DB 반영 (별도 승인 필수)**: `data/asset.db` 백업 → `migrate deploy` → 행 수/무결성 확인 | ✅ 완료 | 백업 `data/asset.dutch-pay-backup-20270101.db` 생성, `20261227140000_add_account_target_allocations` 이력 resolve 후 `20270101120000_add_ledger_linked_transaction` 적용, `ledger_transactions` 492건 일치·전량 `NULL`·FK 오류 0건 |
+| **S6** | 문서 현행화 (`DATABASE.md`, `API_V1.md`, `DECISIONS.md`) 및 빌드·재기동 (`npm run build && pm2 restart asset` — 별도 승인) | ✅ 완료 | 문서 동기화, `npm run build` 성공, `pm2 restart asset` `online`, 주요 API·페이지 `200 OK` |
 
 **롤백 계획**:
 - 코드 롤백: `git revert` (API 신규 파라미터/필드는 추가형이므로 기존 호출과 충돌하지 않음).
