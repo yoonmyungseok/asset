@@ -697,7 +697,7 @@ function TransactionForm({
                   setToAccountId('');
                   setTransferMode('external');
                 }}
-                className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
               >
                 <option value="">결제 수단 선택</option>
                 {paymentMethods.map((m) => (
@@ -706,9 +706,6 @@ function TransactionForm({
                   </option>
                 ))}
               </select>
-              <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                ▼
-              </div>
             </div>
           </div>
         )}
@@ -732,7 +729,7 @@ function TransactionForm({
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(Number(e.target.value) || '')}
-                className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
               >
                 <option value="">카테고리 선택</option>
                 {filteredCategories.map((parent) => (
@@ -745,9 +742,6 @@ function TransactionForm({
                   </optgroup>
                 ))}
               </select>
-              <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                ▼
-              </div>
             </div>
           </div>
         )}
@@ -920,14 +914,11 @@ function TransactionForm({
                     setToAccountId('');
                     if (mode === 'internal') setCategoryId('');
                   }}
-                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="external">외부 계좌 (지출)</option>
                   <option value="internal">내 계좌 간 이체</option>
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                  ▼
-                </div>
               </div>
             </div>
 
@@ -942,7 +933,7 @@ function TransactionForm({
                   <select
                     value={fromAccountId}
                     onChange={(e) => setFromAccountId(Number(e.target.value) || '')}
-                    className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                    className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                   >
                     <option value="">출금 계좌 선택</option>
                     {accounts.map((account) => (
@@ -952,9 +943,6 @@ function TransactionForm({
                       </option>
                     ))}
                   </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                    ▼
-                  </div>
                 </div>
               )}
             </div>
@@ -966,7 +954,7 @@ function TransactionForm({
                   <select
                     value={toAccountId}
                     onChange={(e) => setToAccountId(Number(e.target.value) || '')}
-                    className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                    className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                   >
                     <option value="">입금 계좌 선택</option>
                     {accounts
@@ -978,9 +966,6 @@ function TransactionForm({
                         </option>
                       ))}
                   </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                    ▼
-                  </div>
                 </div>
               </div>
             )}
@@ -1000,7 +985,7 @@ function TransactionForm({
                 <select
                   value={fromAccountId}
                   onChange={(e) => setFromAccountId(Number(e.target.value) || '')}
-                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="">출금 계좌 선택</option>
                   {accounts.map((account) => (
@@ -1010,9 +995,6 @@ function TransactionForm({
                     </option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                  ▼
-                </div>
               </div>
             )}
           </div>
@@ -1029,7 +1011,7 @@ function TransactionForm({
                 id="linked-tx-select"
                 value={linkedTransactionId}
                 onChange={(e) => setLinkedTransactionId(Number(e.target.value) || '')}
-                className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-sm text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
               >
                 <option value="">연결 안 함 (미연결 정산)</option>
                 {transaction?.linked_transaction_summary &&
@@ -1053,9 +1035,6 @@ function TransactionForm({
                   );
                 })}
               </select>
-              <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                ▼
-              </div>
             </div>
             {maxSettleableAmount != null && (
               <p
@@ -1084,7 +1063,7 @@ function TransactionForm({
                 <select
                   value={fromAccountId}
                   onChange={(e) => setFromAccountId(Number(e.target.value) || '')}
-                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="">입금 계좌 선택</option>
                   {accounts.map((account) => (
@@ -1094,9 +1073,6 @@ function TransactionForm({
                     </option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                  ▼
-                </div>
               </div>
             )}
           </div>
@@ -1115,7 +1091,7 @@ function TransactionForm({
                 <select
                   value={cardId}
                   onChange={(e) => setCardId(Number(e.target.value) || '')}
-                  className="flex h-12 w-full appearance-none items-center rounded-xl border border-gray-200 bg-white px-3.5 pr-9 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
+                  className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="">카드 선택</option>
                   {cards.map((card) => (
@@ -1124,9 +1100,6 @@ function TransactionForm({
                     </option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-gray-500">
-                  ▼
-                </div>
               </div>
             )}
           </div>

@@ -47,7 +47,21 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
       if (hasCardBill) {
         throw new ServiceError(400, "카드대금 납부에 연결된 부채는 삭제할 수 없습니다.");
       }
+      const hasTx = await tx.liabilityTransaction.findFirst({
+        where: { liability_id: liabilityId },
+      });
+      const hasLinkedCard = await tx.card.findFirst({
+        where: { linked_liability_id: liabilityId },
+      });
+      if (hasTx || hasLinkedCard) {
+        throw new ServiceError(
+          400,
+          "연관 데이터가 있어 삭제할 수 없습니다. 연결된 카드나 거래 내역을 먼저 정리하세요.",
+        );
+      }
 
+      // 스냅샷 고아 행이 남지 않도록 부채 삭제 전에 스냅샷을 함께 정리한다.
+      await tx.liabilitySnapshot.deleteMany({ where: { liability_id: liabilityId } });
       await tx.liability.delete({ where: { id: liabilityId } });
     });
     return new Response(null, { status: 204 });

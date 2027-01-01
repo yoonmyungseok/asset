@@ -106,10 +106,18 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
       const hasCardBill = await tx.ledgerTransaction.findFirst({
         where: { account_id: accountId, type: "card_bill_payment" },
       });
-      if (hasHolding || hasTx || hasCardBill) {
+      const hasYearlyLimit = await tx.accountYearlyLimit.findFirst({
+        where: { account_id: accountId },
+      });
+      const hasTargetAllocation = await tx.accountTargetAllocation.findFirst({
+        where: { account_id: accountId },
+      });
+      if (hasHolding || hasTx || hasCardBill || hasYearlyLimit || hasTargetAllocation) {
         throw new ServiceError(400, "연관 데이터가 있어 삭제할 수 없습니다. 비활성화를 사용하세요.");
       }
 
+      // 스냅샷 고아 행이 남지 않도록 계좌 삭제 전에 스냅샷을 함께 정리한다.
+      await tx.accountSnapshot.deleteMany({ where: { account_id: accountId } });
       await tx.account.delete({ where: { id: accountId } });
     });
     return new NextResponse(null, { status: 204 });

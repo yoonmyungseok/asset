@@ -850,8 +850,8 @@ export default function LedgerPage() {
           </div>
         )}
 
-        {/* 모바일 하단 플로팅 거래 추가 버튼 (FAB) */}
-        <div className="fixed bottom-[calc(4.5rem+max(10px,env(safe-area-inset-bottom,0px)))] right-4 z-40 lg:hidden">
+        {/* 모바일 하단 플로팅 거래 추가 버튼 (FAB): .mobile-nav(약 5.25rem) 위로 여백 확보 */}
+        <div className="fixed bottom-[calc(6rem+max(10px,env(safe-area-inset-bottom,0px)))] right-4 z-40 lg:hidden">
           <button
             type="button"
             onClick={() => openCreateForm(view === 'calendar' && selectedDate ? selectedDate : undefined)}
