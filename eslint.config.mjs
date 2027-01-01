@@ -26,6 +26,7 @@ const eslintConfig = defineConfig([
     "logs/**",
     "next-env.d.ts",
     "node_modules/**",
+    "src/generated/prisma/**",
   ]),
 ]);
 

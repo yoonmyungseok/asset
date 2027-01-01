@@ -4,7 +4,7 @@ import {
   type ActivityLevel,
   type Gender,
 } from "@/lib/care/calculations/nutrition-goals";
-import type { UserSettings } from "@prisma/client";
+import type { UserSettings } from "@/generated/prisma/client";
 
 const DEFAULT_SETTINGS = {
   targetWeight: 70.0,

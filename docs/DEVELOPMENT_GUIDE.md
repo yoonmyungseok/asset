@@ -2,7 +2,8 @@
 
 ## 요구사항
 
-- Node.js 20+, npm 10+
+- Node.js 22+ (Prisma 7 최소 20.19+, `better-sqlite3` v13 기준 22+), npm 10+
+- 모듈 시스템: ESM (`package.json` `"type": "module"`)
 
 ## 초기 설정
 
@@ -31,13 +32,13 @@ http://localhost:4000
 | Script | 설명 |
 |--------|------|
 | `dev` / `start` | 포트 4000 |
-| `build` | `prisma generate` + `next build` |
+| `build` | `prisma generate` (`src/generated/prisma` 생성) + `next build` |
 | `test` / `test:watch` | Vitest |
-| `lint` | ESLint |
-| `postinstall` | `prisma generate` |
-| `db:migrate` | migrate dev |
-| `db:push` | db push |
-| `db:seed` | 시드 |
+| `lint` | ESLint (`src/generated/prisma/**` 제외) |
+| `postinstall` | `prisma generate` (`src/generated/prisma` 생성) |
+| `db:migrate` | `migrate dev` (Prisma 7부터 시드 미자동실행 → 필요 시 `db:seed` 별도 실행) |
+| `db:push` | `db push` |
+| `db:seed` | `prisma.config.ts` `migrations.seed` 실행 |
 | `db:studio` | Prisma Studio |
 | `db:import` | 레거시 자산 DB |
 | `db:migrate-care` | self-care → 통합 DB |

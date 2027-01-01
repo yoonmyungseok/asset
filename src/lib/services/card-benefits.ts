@@ -1,4 +1,4 @@
-import type { CardBenefit, PrismaClient } from "@prisma/client";
+import type { CardBenefit, PrismaClient } from "@/generated/prisma/client";
 
 import { findCardBenefitPreset } from "@/lib/data/card-benefits-presets";
 import { ServiceError } from "@/lib/service-error";

@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 
 let testDbPath: string | null = null;
 

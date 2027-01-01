@@ -1,4 +1,4 @@
-import type { RunningRecord, RunningSplit } from "@prisma/client";
+import type { RunningRecord, RunningSplit } from "@/generated/prisma/client";
 import { formatPaceColon } from "@/lib/care/calculations/running";
 import { getRunningTypeLabel } from "@/lib/care/constants";
 

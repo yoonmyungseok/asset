@@ -1,10 +1,11 @@
 import { copyFileSync, existsSync, mkdirSync } from "fs";
 import path from "path";
 
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "../src/generated/prisma/client";
 import Database from "better-sqlite3";
 
 import { resolveDatabaseFilePath } from "../src/lib/database-path";
+import { createPrismaClient } from "../src/lib/db";
 
 const TABLES = [
   "account_types",
@@ -528,7 +529,7 @@ async function main() {
   const targetPath = resolveDatabaseFilePath();
   backupTargetDb(targetPath);
 
-  const prisma = new PrismaClient();
+  const prisma = createPrismaClient();
   try {
     await importData(sourcePath, prisma);
     const targetCounts = await countPrismaTables(prisma);

@@ -30,7 +30,8 @@
                           │                    │
                           └────────┬───────────┘
                                    ▼
-                          lib/db.ts → Prisma
+                          lib/db.ts → Prisma 7 (src/generated/prisma)
+                                    + @prisma/adapter-better-sqlite3 (unixepoch-ms)
                                    ▼
                           data/asset.db (SQLite)
 ```

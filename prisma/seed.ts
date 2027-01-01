@@ -1,10 +1,15 @@
-import { PrismaClient } from "@prisma/client";
-
+import type { PrismaClient } from "../src/generated/prisma/client";
 import { runCareSeed } from "../src/lib/care/seed";
 import { TAX_CARD_2027_DRAFT } from "../src/lib/data/tax-card-rules-2027";
+import { createPrismaClient } from "../src/lib/db";
 import { PREPAID_PAYMENT_METHODS } from "../src/lib/utils/tax-deduction-tags";
 
-const prisma = new PrismaClient();
+let defaultPrisma: PrismaClient | undefined;
+
+function getDefaultPrisma(): PrismaClient {
+  defaultPrisma ??= createPrismaClient();
+  return defaultPrisma;
+}
 
 const ACCOUNT_TYPE_SEEDS = [
   { code: "ISA", name: "ISA", category: "investment", supports_holdings: true, supports_contribution_limit: true, sort_order: 1 },
@@ -36,7 +41,7 @@ const CATEGORY_SEEDS = [
   { type: "income", name: "기타수입", children: ["이자", "배당", "기타"] },
 ] as const;
 
-export async function runTaxCardSeed(client: PrismaClient = prisma) {
+export async function runTaxCardSeed(client: PrismaClient = getDefaultPrisma()) {
   // 2027년 카드공제 기준표 시드. 수치는 TAX_CARD_2027_DRAFT 확정값을 그대로 옮긴다.
   // 기준이 바뀌면 드래프트 파일만 고치고 이 함수는 그대로 재실행한다.
   const draft = TAX_CARD_2027_DRAFT;
@@ -232,7 +237,7 @@ async function upsertTaxMapping(
   });
 }
 
-export async function runSeed(client: PrismaClient = prisma) {
+export async function runSeed(client: PrismaClient = getDefaultPrisma()) {
   for (const seed of ACCOUNT_TYPE_SEEDS) {
     await client.accountType.upsert({
       where: { code: seed.code },
@@ -310,7 +315,8 @@ export async function runSeed(client: PrismaClient = prisma) {
 }
 
 async function main() {
-  await runSeed();
+  const prisma = getDefaultPrisma();
+  await runSeed(prisma);
   await runCareSeed(prisma);
   await runTaxCardSeed(prisma);
 
@@ -339,6 +345,8 @@ if (invokedAsScript) {
       process.exit(1);
     })
     .finally(async () => {
-      await prisma.$disconnect();
+      if (defaultPrisma) {
+        await defaultPrisma.$disconnect();
+      }
     });
 }

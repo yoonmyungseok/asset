@@ -7,8 +7,9 @@ asset/
 ├── .cursor/rules/              # Agent 규칙 (자산·건강 분리)
 ├── data/                       # SQLite (기본 asset.db)
 ├── docs/                       # 설계 문서 (본 디렉터리)
+├── prisma.config.ts            # Prisma 7 CLI 설정 (schema, migrations/seed, datasource URL)
 ├── prisma/
-│   ├── schema.prisma           # 자산 + 건강 모델
+│   ├── schema.prisma           # 자산 + 건강 모델 (provider = "prisma-client")
 │   ├── migrations/
 │   └── seed.ts                 # 자산 시드 + runCareSeed()
 ├── scripts/
@@ -38,8 +39,10 @@ asset/
 │   │       ├── charts/
 │   │       ├── CareDashboardSection.tsx
 │   │       └── HealthSettingsPanel.tsx
+│   ├── generated/
+│   │   └── prisma/             # Prisma 7 생성 클라이언트 (Git·ESLint 제외, prisma generate로 재생성)
 │   ├── lib/
-│   │   ├── db.ts
+│   │   ├── db.ts               # createPrismaClient() (PrismaBetterSqlite3, unixepoch-ms) + 싱글톤
 │   │   ├── database-path.ts
 │   │   ├── decimal.ts, api-error.ts, service-error.ts
 │   │   ├── api/                # client.ts, route-utils, serializers
@@ -72,7 +75,7 @@ asset/
 ## 무시·로컬 only
 
 - `.env`, `data/*.db`, Google 서비스 계정 JSON — 커밋 금지
-- `.next/`, `node_modules/`
+- `.next/`, `node_modules/`, `src/generated/prisma/`
 
 ## 레거시 저장소
 

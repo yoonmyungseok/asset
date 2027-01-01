@@ -1,4 +1,4 @@
-import type { Card, Category, LedgerTransaction, PaymentMethod, Prisma } from "@prisma/client";
+import type { Card, Category, LedgerTransaction, PaymentMethod, Prisma } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 
 import { prisma } from "@/lib/db";

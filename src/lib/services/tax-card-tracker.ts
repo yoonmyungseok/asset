@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
 import { toDecimal } from "@/lib/decimal";
 import { ServiceError } from "@/lib/service-error";
@@ -13,9 +13,6 @@ import {
 } from "@/lib/utils/tax-deduction-tags";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
-
-// NOTE: Prisma 네임스페이스 타입만 쓰므로 값 import는 PrismaClient 하나다.
-import type { Prisma } from "@prisma/client";
 
 export interface TaxCodeBreakdown {
   code: string;

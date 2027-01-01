@@ -1,4 +1,4 @@
-import type { Account, AccountType, Holding, InvestmentTransaction, Prisma } from "@prisma/client";
+import type { Account, AccountType, Holding, InvestmentTransaction, Prisma } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 import type { z } from "zod";
 

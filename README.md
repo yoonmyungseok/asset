@@ -10,11 +10,11 @@
 
 ## 기술 스택
 
-Next.js 16(App Router), React 19, TypeScript, Tailwind CSS 4, Prisma 6, SQLite, Zod, Recharts, Vitest를 사용합니다. 자산 금액 연산에는 decimal.js와 Prisma Decimal을 사용합니다.
+Next.js 16(App Router), React 19, TypeScript, Tailwind CSS 4, Prisma 7(`@prisma/adapter-better-sqlite3`), SQLite, Zod, Recharts, Vitest를 사용합니다. 자산 금액 연산에는 decimal.js와 Prisma Decimal을 사용합니다.
 
 ## 시작하기
 
-Node.js 20.9 이상과 npm이 필요합니다. 개발 가이드는 npm 10 이상을 안내합니다.
+Node.js 22 이상(`better-sqlite3` v13 기준; Prisma 7 최소 20.19+)과 npm 10 이상이 필요합니다.
 
 ```bash
 npm install
@@ -24,7 +24,7 @@ npm run db:seed
 npm run dev
 ```
 
-브라우저에서 [http://localhost:4000](http://localhost:4000)에 접속합니다. `npm install`의 postinstall 과정에서 Prisma 클라이언트가 생성됩니다.
+브라우저에서 [http://localhost:4000](http://localhost:4000)에 접속합니다. `npm install`의 `postinstall` 과정에서 `src/generated/prisma`에 Prisma 클라이언트가 생성되며, Prisma 7부터 `db:migrate` 이후 시드는 자동 실행되지 않으므로 필요할 때 `npm run db:seed`를 직접 실행합니다.
 
 **기존 데이터가 있다면** `.env`의 데이터베이스 경로를 확인하고 백업한 뒤 마이그레이션이나 시드를 실행하세요. 시드는 기본 설정뿐 아니라 건강 예시 기록도 추가할 수 있습니다. 기존 데이터를 가져오는 작업은 [데이터베이스 문서](docs/DATABASE.md)와 [개발 가이드](docs/DEVELOPMENT_GUIDE.md)를 먼저 확인하세요.
 
@@ -48,8 +48,8 @@ npm run dev
 | `npm test` | Vitest 테스트 1회 실행 |
 | `npm run test:watch` | 테스트 감시 모드 실행 |
 | `npm run lint` | ESLint 검사 |
-| `npm run db:migrate` | Prisma 개발 마이그레이션 실행 |
-| `npm run db:seed` | 기본 데이터와 건강 시드 입력 |
+| `npm run db:migrate` | Prisma 개발 마이그레이션 실행 (시드는 별도 실행) |
+| `npm run db:seed` | `prisma.config.ts` 기준 기본 데이터와 건강 시드 입력 |
 | `npm run db:studio` | Prisma Studio 실행 |
 | `npm run report:pension` | 월간 연금·ISA 리포트 생성 (`logs/pension-report-YYYY-MM.md`, `--month YYYY-MM`·`--dry-run` 지원) |
 
@@ -92,6 +92,8 @@ pm2 delete asset  # PM2 목록에서 제거
 | `src/components/` | 공통 UI 및 건강·대시보드 컴포넌트 |
 | `src/lib/services/`, `src/lib/api/` | 자산 서비스와 API 클라이언트 |
 | `src/lib/care/` | 건강 서비스, 계산 및 Google Sheets 연동 |
+| `src/generated/prisma/` | Prisma 7 생성 클라이언트 (Git·ESLint 제외, `prisma generate`로 재생성) |
+| `prisma.config.ts` | Prisma 7 CLI 설정 (스키마, 마이그레이션·시드, `DATABASE_URL`) |
 | `prisma/` | 공유 스키마, 마이그레이션과 시드 |
 | `scripts/` | Prisma 실행과 데이터 이관 등 보조 스크립트 |
 | `tests/`, `src/**/*.test.ts` | Vitest 테스트 |

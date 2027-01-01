@@ -4,7 +4,7 @@ import type {
   Holding,
   Prisma,
   PrismaClient,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 import { prisma } from "@/lib/db";
 import { applySqliteDateRange } from "@/lib/sqlite-date-filter";

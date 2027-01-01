@@ -1,4 +1,4 @@
-import type { Card, Prisma } from "@prisma/client";
+import type { Card, Prisma } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 
 import { toDecimal } from "@/lib/decimal";

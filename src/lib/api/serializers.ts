@@ -12,7 +12,7 @@ import type {
   LiabilityTransaction,
   PaymentMethod,
   RecurringItem,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 
 import { formatDateOnly } from "@/lib/api/route-utils";

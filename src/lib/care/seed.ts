@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { format, subDays } from "date-fns";
 
 export async function runCareSeed(client: PrismaClient) {

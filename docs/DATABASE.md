@@ -8,15 +8,19 @@
 |------|-----|
 | Provider | SQLite |
 | 기본 URL | `file:./data/asset.db` (`.env.example`) |
-| 경로 해석 | `src/lib/database-path.ts` |
-| CLI | `npm run db:*` → `scripts/run-prisma.ts`가 `DATABASE_URL` 설정 |
-| Client | `src/lib/db.ts` (싱글톤) |
+| 경로 해석 | `src/lib/database-path.ts` (`resolveDatabaseUrl()`) |
+| Prisma 설정 | `prisma.config.ts` (Prisma 7, `dotenv/config` 로드 및 `migrations.seed` 정의) |
+| 생성 클라이언트 | `src/generated/prisma` (`provider = "prisma-client"`, Git·ESLint 제외) |
+| 드라이버 어댑터 | `@prisma/adapter-better-sqlite3` (`PrismaBetterSqlite3`, `timestampFormat: "unixepoch-ms"`) |
+| CLI | `npm run db:*` → `scripts/run-prisma.ts`가 `DATABASE_URL` 정규화 후 Prisma CLI 호출 |
+| Client | `src/lib/db.ts` (`createPrismaClient()` 팩토리 + 개발 환경 싱글톤, `prisma/seed.ts`·`scripts/migrate-db.ts` 공용) |
 
 ### CLI 실행 규칙
 
 - **DB에 닿는 Prisma 명령은 `npx prisma`로 직접 실행하지 않는다.** 대신 `npm run db:*`(`db:migrate`, `db:push`, `db:seed`, `db:studio` 등)를 사용한다.
-- `npx prisma`를 직접 실행하면 상대경로 `DATABASE_URL`이 스키마(`prisma/schema.prisma`) 위치 기준으로 해석돼 `prisma/data/asset.db` 같은 분리본이 생길 수 있다. 정본은 프로젝트 루트 기준 `data/asset.db`다.
-- `scripts/run-prisma.ts`는 `src/lib/database-path.ts`로 `DATABASE_URL`을 cwd 기준 절대경로로 정규화한 뒤 Prisma CLI에 전달한다. 스크립트에서 직접 경로를 해석할 때도 자체 구현을 만들지 말고 같은 공용 함수를 사용한다.
+- `prisma.config.ts`와 `scripts/run-prisma.ts` 모두 `src/lib/database-path.ts`의 `resolveDatabaseUrl()`을 사용해 `DATABASE_URL`을 프로젝트 루트(cwd) 기준 절대경로로 정규화한다. 정본은 프로젝트 루트 기준 `data/asset.db`다.
+- Prisma 7부터 `prisma migrate dev` / `reset` 시 자동 시드가 실행되지 않으므로, 시드가 필요할 때는 `npm run db:seed`를 명시 실행한다.
+- 스크립트에서 직접 DB 클라이언트를 생성하거나 경로를 해석할 때도 자체 구현을 만들지 말고 `createPrismaClient()`와 `resolveDatabaseUrl()`을 사용한다.
 
 ## 스키마
 
@@ -102,7 +106,8 @@ npm run db:migrate
 npm run db:seed
 ```
 
-- 자산: `prisma/seed.ts` — 계좌 유형, 카테고리, 결제 수단 등
+- 시드 명령은 `prisma.config.ts`의 `migrations.seed` (`tsx prisma/seed.ts`)에 정의되어 있으며, Prisma 7에서는 마이그레이션 후 자동 실행되지 않으므로 필요 시 직접 실행한다.
+- 자산: `prisma/seed.ts` — 계좌 유형, 카테고리, 결제 수단, 카드공제 기준표 등 (`createPrismaClient()` 사용)
 - 건강: `src/lib/care/seed.ts` (`runCareSeed()`)
 
 ## 레거시 이관

@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import Decimal from "decimal.js";
 
 import { roundAvgCostPrice } from "@/lib/decimal";
