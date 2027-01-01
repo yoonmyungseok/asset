@@ -171,6 +171,7 @@ export const TAX_CARD_2027_DRAFT: TaxCardYearDraft = {
     { source: "Card.card_type = credit", deductionCode: "CREDIT", reason: "기본 매핑" },
     { source: "Card.card_type = debit", deductionCode: "DEBIT_CASH", reason: "기본 매핑" },
     { source: "현금·계좌이체 + 태그 현금영수증 (cash_receipt = issued)", deductionCode: "DEBIT_CASH", reason: "현금영수증 발급분만 공제 집계" },
+    { source: "카드 외 지출 + 태그 미발급확정 (cash_receipt = unissued)", deductionCode: "EXCLUDED", reason: "현금영수증 미발급·공제 제외 확정" },
     { source: "Category = 문화 + 태그 도서공연", deductionCode: "BOOK_PERF", reason: "수동 태그 필요" },
     { source: "태그 전통시장", deductionCode: "MARKET", reason: "수동 태그 필요" },
     { source: "Category = 주거/월세·관리비·공과금, 생활/보험·카드대금·로또·김포페이충전, 반환예정, 기타/지방세·세금, 투자/코인, type = transfer", deductionCode: "EXCLUDED", reason: "지출이 아닌 이동 또는 제외 항목" },

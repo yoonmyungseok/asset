@@ -8,6 +8,7 @@ import { applySqliteDateRange } from "@/lib/sqlite-date-filter";
 import { TAX_CARD_2027_DRAFT } from "@/lib/data/tax-card-rules-2027";
 import {
   CASH_RECEIPT_TAG,
+  CASH_RECEIPT_UNISSUED_TAG,
   isCashReceiptEligiblePayment,
 } from "@/lib/utils/tax-deduction-tags";
 
@@ -112,8 +113,14 @@ export function resolveTransactionDeductionCode(
   // 카드가 없는 현금·계좌이체 거래에 #현금영수증 태그가 붙은 경우에만 파생 키를 부여한다.
   // 카드 결제에 태그가 잘못 붙더라도 카드 공제 유형(CREDIT/DEBIT_CASH)을 덮어쓰지 않는다.
   const hasCashReceiptTag = tx.tags.some((tag) => tag.tag.name === CASH_RECEIPT_TAG);
+  const hasCashReceiptUnissuedTag = tx.tags.some(
+    (tag) => tag.tag.name === CASH_RECEIPT_UNISSUED_TAG,
+  );
   if (!tx.card && isCashReceiptEligiblePayment(tx.payment_method?.name) && hasCashReceiptTag) {
     keys.push(["cash_receipt", "issued"]);
+  }
+  if (!tx.card && hasCashReceiptUnissuedTag) {
+    keys.push(["cash_receipt", "unissued"]);
   }
   for (const tag of tx.tags) {
     keys.push(["tag", tag.tag.name]);
@@ -129,6 +136,10 @@ export function resolveTransactionDeductionCode(
     .sort((a, b) => b.priority - a.priority);
 
   if (matched.some((mapping) => mapping.deduction_code === "EXCLUDED")) {
+    return "EXCLUDED";
+  }
+  // 시드 재실행 전 DB에서도 카드 외 지출의 #미발급확정 태그를 안전하게 제외 처리한다.
+  if (!tx.card && hasCashReceiptUnissuedTag) {
     return "EXCLUDED";
   }
   return matched[0]?.deduction_code ?? null;

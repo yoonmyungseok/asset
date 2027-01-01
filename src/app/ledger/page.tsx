@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api/client';
 import LedgerCalendar from '@/components/ledger/LedgerCalendar';
@@ -9,6 +10,14 @@ import { useLedgerMonth } from '@/hooks/useLedgerMonth';
 import type { LedgerSummary, LedgerTransaction } from '@/types/api';
 import { formatMoney, monthDateRange, todayISO } from '@/lib/utils/format';
 import { aggregateDailyTotals } from '@/lib/utils/ledger';
+import {
+  CASH_RECEIPT_TAG,
+  CASH_RECEIPT_UNISSUED_TAG,
+  TAX_DEDUCTION_TAGS,
+  applyQuickTaxDeductionTag,
+  isCashReceiptEligiblePayment,
+  type TaxDeductionTagName,
+} from '@/lib/utils/tax-deduction-tags';
 
 function renderTransactionTagBadges(tags: string[]) {
   if (!tags || tags.length === 0) return null;
@@ -20,7 +29,9 @@ function renderTransactionTagBadges(tags: string[]) {
           ? 'border-violet-300 bg-violet-50 text-violet-700'
           : tag === '현금영수증'
             ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-            : 'border-gray-200 bg-gray-100 text-gray-600';
+            : tag === CASH_RECEIPT_UNISSUED_TAG
+              ? 'border-slate-300 bg-slate-100 text-slate-600'
+              : 'border-gray-200 bg-gray-100 text-gray-600';
     return (
       <span
         key={tag}
@@ -72,7 +83,7 @@ function canReceiveSettlement(tx: LedgerTransaction): boolean {
 }
 
 type LedgerView = 'list' | 'calendar';
-type FilterType = 'all' | 'expense' | 'income' | 'transfer' | 'card_bill_payment';
+type FilterType = 'all' | 'expense' | 'income' | 'transfer' | 'card_bill_payment' | 'tax_unmapped';
 
 function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string } {
   const text = `${tx.category.name} ${tx.category.parent_name || ''} ${tx.merchant || ''} ${tx.memo || ''}`.toLowerCase();
@@ -208,12 +219,13 @@ function getTransactionVisual(tx: LedgerTransaction): { icon: string; bg: string
   return { icon: '💳', bg: 'bg-gray-100' };
 }
 
-function formatGroupDateHeader(dateStr: string): string {
+function formatGroupDateHeader(dateStr: string, includeMonth = false): string {
   const today = todayISO();
   const [y, m, d] = dateStr.split('-').map(Number);
+  const dayPrefix = includeMonth ? `${m}월 ${d}일` : `${d}일`;
 
   if (dateStr === today) {
-    return `${d}일 오늘`;
+    return `${dayPrefix} 오늘`;
   }
 
   const todayDate = new Date();
@@ -222,12 +234,12 @@ function formatGroupDateHeader(dateStr: string): string {
   const yesterdayISO = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
 
   if (dateStr === yesterdayISO) {
-    return `${d}일 어제`;
+    return `${dayPrefix} 어제`;
   }
 
   const dateObj = new Date(y, m - 1, d);
   const weekdays = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
-  return `${d}일 ${weekdays[dateObj.getDay()]}`;
+  return `${dayPrefix} ${weekdays[dateObj.getDay()]}`;
 }
 
 function getComparisonDiffText(currentExpense: number, prevExpense: number | null): string {
@@ -263,6 +275,11 @@ function getDefaultSelectedDate(year: number, month: number): string | null {
 
 export default function LedgerPage() {
   const { year, month, monthQuery, goPrev, goNext } = useLedgerMonth();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const isTaxUnmappedMode = searchParams.get('taxStatus') === 'unmapped';
+
   const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
   const [summary, setSummary] = useState({ income: '0', expense: '0', net: '0' });
   const [comparisonSummary, setComparisonSummary] = useState<LedgerSummary | null>(null);
@@ -272,16 +289,66 @@ export default function LedgerPage() {
   const [formDate, setFormDate] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
   const [showSearch, setShowSearch] = useState(false);
-  const [filterType, setFilterType] = useState<FilterType>('all');
+  const [filterType, setFilterType] = useState<FilterType>(() =>
+    isTaxUnmappedMode ? 'tax_unmapped' : 'all',
+  );
   const [view, setView] = useState<LedgerView>('list');
   const [selectedDate, setSelectedDate] = useState<string | null>(() =>
     getDefaultSelectedDate(year, month),
   );
   const [loading, setLoading] = useState(true);
+  const [updatingTxId, setUpdatingTxId] = useState<number | null>(null);
+  const [quickActionNotice, setQuickActionNotice] = useState<string | null>(null);
+
+  const setTaxUnmappedUrl = useCallback(
+    (enabled: boolean, targetYear?: number) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (enabled) {
+        params.set('taxStatus', 'unmapped');
+        params.set('year', String(targetYear ?? year));
+        setView('list');
+      } else {
+        params.delete('taxStatus');
+      }
+      const nextQuery = params.toString();
+      router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname);
+    },
+    [pathname, router, searchParams, year],
+  );
+
+  const activeFilterType: FilterType = isTaxUnmappedMode ? 'tax_unmapped' : filterType;
+
+  const handleFilterChange = (next: FilterType) => {
+    setQuickActionNotice(null);
+    if (next === 'tax_unmapped') {
+      setFilterType('tax_unmapped');
+      setTaxUnmappedUrl(true);
+      return;
+    }
+    setFilterType(next);
+    if (isTaxUnmappedMode) {
+      setTaxUnmappedUrl(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      if (isTaxUnmappedMode) {
+        const params: Record<string, string | number> = {
+          tax_status: 'unmapped',
+          tax_year: year,
+          page_size: 200,
+        };
+        if (search) params.q = search;
+        const txRes = await api.getLedgerTransactions(params);
+        setTransactions(txRes.items);
+        setComparisonSummary(null);
+        const expense = txRes.items.reduce((s, t) => s + Number(t.amount), 0);
+        setSummary({ income: '0', expense: String(expense), net: String(-expense) });
+        return;
+      }
+
       const { from_date, to_date } = monthDateRange(year, month);
       const params: Record<string, string | number> = { from_date, to_date, page_size: 500 };
       if (search) params.q = search;
@@ -305,7 +372,7 @@ export default function LedgerPage() {
     } finally {
       setLoading(false);
     }
-  }, [year, month, search]);
+  }, [isTaxUnmappedMode, year, month, search]);
 
   useEffect(() => {
     // effect 본문에서 동기 setState를 피하기 위해 마이크로태스크로 지연하고,
@@ -328,18 +395,20 @@ export default function LedgerPage() {
   }
 
   const filteredTransactions = useMemo(() => {
-    if (filterType === 'all') return transactions;
-    if (filterType === 'expense') {
+    if (isTaxUnmappedMode || activeFilterType === 'all' || activeFilterType === 'tax_unmapped') {
+      return transactions;
+    }
+    if (activeFilterType === 'expense') {
       return transactions.filter((t) => t.type === 'expense');
     }
-    if (filterType === 'income') {
+    if (activeFilterType === 'income') {
       return transactions.filter((t) => t.type === 'income');
     }
-    if (filterType === 'transfer' || filterType === 'card_bill_payment') {
-      return transactions.filter((t) => t.type === filterType);
+    if (activeFilterType === 'transfer' || activeFilterType === 'card_bill_payment') {
+      return transactions.filter((t) => t.type === activeFilterType);
     }
     return transactions;
-  }, [transactions, filterType]);
+  }, [transactions, activeFilterType, isTaxUnmappedMode]);
 
   const dailyTotals = useMemo(() => aggregateDailyTotals(filteredTransactions), [filteredTransactions]);
   const sortedDates = useMemo(
@@ -356,6 +425,32 @@ export default function LedgerPage() {
   const handleDelete = async (id: number) => {
     await api.deleteLedgerTransaction(id);
     load();
+  };
+
+  const handleQuickTaxTag = async (tx: LedgerTransaction, targetTag: TaxDeductionTagName) => {
+    if (updatingTxId !== null) return;
+    setUpdatingTxId(tx.id);
+    try {
+      const nextTags = applyQuickTaxDeductionTag(
+        tx.tags,
+        targetTag,
+        tx.payment_method?.name,
+      );
+      await api.updateLedgerTransaction(tx.id, { tag_names: nextTags });
+      const label = tx.merchant || tx.memo || tx.category.name;
+      const tagLabel = targetTag === CASH_RECEIPT_UNISSUED_TAG ? '미발급 확정(공제 제외)' : `#${targetTag}`;
+      setQuickActionNotice(`“${label}” 거래를 ${tagLabel} 처리했습니다.`);
+      setTransactions((prev) => {
+        const remaining = prev.filter((item) => item.id !== tx.id);
+        const remainingExpense = remaining.reduce((s, item) => s + Number(item.amount), 0);
+        setSummary({ income: '0', expense: String(remainingExpense), net: String(-remainingExpense) });
+        return remaining;
+      });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '공제 태그 처리에 실패했습니다.');
+    } finally {
+      setUpdatingTxId(null);
+    }
   };
 
   const openCreateForm = (targetDate?: string) => {
@@ -421,108 +516,163 @@ export default function LedgerPage() {
           </div>
         </header>
 
-        {/* 월 네비게이션 & 지출/수입 요약 */}
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={goPrev}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-gray-200 bg-white text-base text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
-              aria-label="이전 달"
-            >
-              ‹
-            </button>
-            <span className="px-1 text-xl font-bold tracking-tight text-gray-900 whitespace-nowrap">{month}월</span>
-            <button
-              type="button"
-              onClick={goNext}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-gray-200 bg-white text-base text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
-              aria-label="다음 달"
-            >
-              ›
-            </button>
-          </div>
-
-          <div className="flex flex-col gap-1 shrink-0 text-right">
-            <div className="flex items-baseline justify-between gap-3.5">
-              <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">지출</span>
-              <span className="text-[19px] font-bold leading-tight tracking-tight text-gray-900 whitespace-nowrap">
-                {formatMoney(summary.expense)}
-              </span>
+        {/* 월 네비게이션 & 지출/수입 요약 (미분류 모드에서는 연도 전체 기준 표시) */}
+        {isTaxUnmappedMode ? (
+          <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setTaxUnmappedUrl(true, year - 1)}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-amber-200 bg-white text-sm text-amber-800 hover:bg-amber-100"
+                  aria-label="이전 연도"
+                >
+                  ‹
+                </button>
+                <span className="px-1 text-base font-bold text-amber-900">
+                  {year}년 연말정산 미분류 지출
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTaxUnmappedUrl(true, year + 1)}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-amber-200 bg-white text-sm text-amber-800 hover:bg-amber-100"
+                  aria-label="다음 연도"
+                >
+                  ›
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/ledger/tax-card"
+                  className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                >
+                  트래커로 돌아가기
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => handleFilterChange('all')}
+                  className="rounded-lg bg-amber-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700"
+                >
+                  필터 해제
+                </button>
+              </div>
             </div>
-            <div className="flex items-baseline justify-between gap-3.5">
-              <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">수입</span>
-              <span className="text-[16px] font-bold leading-tight tracking-tight text-green-600 whitespace-nowrap">
-                {formatMoney(summary.income)}
-              </span>
-            </div>
+            <p className="mt-2 text-xs text-amber-900/90">
+              미분류 <strong>{transactions.length}건</strong> ({formatMoney(summary.expense)}) — 각 거래 아래 버튼으로
+              공제 태그 또는 <strong>미발급 확정</strong>을 원클릭 처리할 수 있습니다.
+            </p>
+            {quickActionNotice && (
+              <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
+                {quickActionNotice}
+              </div>
+            )}
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-gray-200 bg-white text-base text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
+                  aria-label="이전 달"
+                >
+                  ‹
+                </button>
+                <span className="px-1 text-xl font-bold tracking-tight text-gray-900 whitespace-nowrap">{month}월</span>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-gray-200 bg-white text-base text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
+                  aria-label="다음 달"
+                >
+                  ›
+                </button>
+              </div>
 
-        {/* 스마트 인사이트 카드 */}
-        <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-          {/* 전월 대비 분석 row */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="shrink-0 text-xl" role="img" aria-label="insight">
-                🐱
-              </span>
-              <span className="truncate text-[13px] font-medium text-gray-700">{comparisonText}</span>
+              <div className="flex flex-col gap-1 shrink-0 text-right">
+                <div className="flex items-baseline justify-between gap-3.5">
+                  <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">지출</span>
+                  <span className="text-[19px] font-bold leading-tight tracking-tight text-gray-900 whitespace-nowrap">
+                    {formatMoney(summary.expense)}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3.5">
+                  <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">수입</span>
+                  <span className="text-[16px] font-bold leading-tight tracking-tight text-green-600 whitespace-nowrap">
+                    {formatMoney(summary.income)}
+                  </span>
+                </div>
+              </div>
             </div>
-            <Link
-              href={`/ledger/analysis${monthQuery}`}
-              className="shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
-            >
-              가계부 분석
-            </Link>
-          </div>
 
-        </div>
+            {/* 스마트 인사이트 카드 */}
+            <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              {/* 전월 대비 분석 row */}
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="shrink-0 text-xl" role="img" aria-label="insight">
+                    🐱
+                  </span>
+                  <span className="truncate text-[13px] font-medium text-gray-700">{comparisonText}</span>
+                </div>
+                <Link
+                  href={`/ledger/analysis${monthQuery}`}
+                  className="shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                >
+                  가계부 분석
+                </Link>
+              </div>
+            </div>
+          </>
+        )}
 
         {/* 툴바: 뷰 전환 (목록 / 달력), 필터, 검색, 추가 */}
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            {/* 세그먼트 버튼 (목록 / 달력) */}
-            <div className="flex items-center rounded-xl border border-gray-200 bg-gray-100 p-1">
-              <button
-                type="button"
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                  view === 'list' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                }`}
-                onClick={() => setView('list')}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="8" y1="6" x2="21" y2="6" />
-                  <line x1="8" y1="12" x2="21" y2="12" />
-                  <line x1="8" y1="18" x2="21" y2="18" />
-                  <line x1="3" y1="6" x2="3.01" y2="6" />
-                  <line x1="3" y1="12" x2="3.01" y2="12" />
-                  <line x1="3" y1="18" x2="3.01" y2="18" />
-                </svg>
-                목록
-              </button>
-              <button
-                type="button"
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                  view === 'calendar' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                }`}
-                onClick={() => setView('calendar')}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-                달력
-              </button>
-            </div>
+            {/* 세그먼트 버튼 (목록 / 달력 — 미분류 연도 전체 모드에서는 목록 고정) */}
+            {!isTaxUnmappedMode && (
+              <div className="flex items-center rounded-xl border border-gray-200 bg-gray-100 p-1">
+                <button
+                  type="button"
+                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
+                    view === 'list' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                  }`}
+                  onClick={() => setView('list')}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="8" y1="6" x2="21" y2="6" />
+                    <line x1="8" y1="12" x2="21" y2="12" />
+                    <line x1="8" y1="18" x2="21" y2="18" />
+                    <line x1="3" y1="6" x2="3.01" y2="6" />
+                    <line x1="3" y1="12" x2="3.01" y2="12" />
+                    <line x1="3" y1="18" x2="3.01" y2="18" />
+                  </svg>
+                  목록
+                </button>
+                <button
+                  type="button"
+                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
+                    view === 'calendar' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                  }`}
+                  onClick={() => setView('calendar')}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                  달력
+                </button>
+              </div>
+            )}
 
             {/* 필터 셀렉트 */}
             <div className="relative">
               <select
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value as FilterType)}
+                value={activeFilterType}
+                onChange={(e) => handleFilterChange(e.target.value as FilterType)}
                 className="cursor-pointer appearance-none rounded-xl border border-gray-200 bg-white px-3 py-1.5 pr-6 text-base sm:text-xs font-semibold text-gray-700 transition-colors focus:border-blue-500 focus:outline-none min-h-[36px]"
               >
                 <option value="all">필터 ∨</option>
@@ -530,6 +680,7 @@ export default function LedgerPage() {
                 <option value="income">수입만</option>
                 <option value="transfer">이체만</option>
                 <option value="card_bill_payment">카드대금 납부만</option>
+                <option value="tax_unmapped">연말정산 미분류만</option>
               </select>
             </div>
           </div>
@@ -597,7 +748,7 @@ export default function LedgerPage() {
         {/* 컨텐츠 뷰 */}
         {loading ? (
           <div className="py-20 text-center text-sm text-gray-500">로딩 중...</div>
-        ) : view === 'calendar' ? (
+        ) : !isTaxUnmappedMode && view === 'calendar' ? (
           <div className="space-y-4">
             <LedgerCalendar
               year={year}
@@ -726,18 +877,45 @@ export default function LedgerPage() {
             )}
           </div>
         ) : filteredTransactions.length === 0 ? (
-          <div className="my-10 rounded-2xl border border-gray-200 bg-white p-8 text-center">
-            <div className="mb-2 text-3xl">📝</div>
-            <div className="text-base font-semibold text-gray-900">거래 내역이 없습니다</div>
-            <p className="mt-1 text-xs text-gray-500">첫 수입/지출을 기록해보세요.</p>
-            <button
-              type="button"
-              onClick={() => openCreateForm()}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-md shadow-blue-600/30 transition-all hover:bg-blue-500 active:scale-95 touch-manipulation"
-            >
-              + 거래 추가
-            </button>
-          </div>
+          isTaxUnmappedMode ? (
+            <div className="my-10 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-8 text-center">
+              <div className="mb-2 text-3xl">🎉</div>
+              <div className="text-base font-semibold text-emerald-900">
+                {year}년 연말정산 미분류 지출이 0건입니다
+              </div>
+              <p className="mt-1 text-xs text-emerald-800/80">
+                모든 지출이 공제 유형 또는 제외 항목으로 정리되었습니다.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Link
+                  href="/ledger/tax-card"
+                  className="inline-flex h-10 items-center justify-center rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-500"
+                >
+                  연말정산 트래커로 돌아가기
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => handleFilterChange('all')}
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  일반 가계부 보기
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="my-10 rounded-2xl border border-gray-200 bg-white p-8 text-center">
+              <div className="mb-2 text-3xl">📝</div>
+              <div className="text-base font-semibold text-gray-900">거래 내역이 없습니다</div>
+              <p className="mt-1 text-xs text-gray-500">첫 수입/지출을 기록해보세요.</p>
+              <button
+                type="button"
+                onClick={() => openCreateForm()}
+                className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-md shadow-blue-600/30 transition-all hover:bg-blue-500 active:scale-95 touch-manipulation"
+              >
+                + 거래 추가
+              </button>
+            </div>
+          )
         ) : (
           <div className="space-y-5">
             {sortedDates.map((date) => {
@@ -758,7 +936,7 @@ export default function LedgerPage() {
                   {/* 날짜 헤더 & 일별 수입/지출 */}
                   <div className="flex items-center justify-between pb-1.5 pt-1">
                     <span className="text-[13px] font-semibold text-gray-500">
-                      {formatGroupDateHeader(date)}
+                      {formatGroupDateHeader(date, isTaxUnmappedMode)}
                     </span>
                     <div className="flex items-center gap-2.5 text-xs sm:text-[13px] font-semibold">
                       {dayIncome > 0 && (
@@ -788,58 +966,115 @@ export default function LedgerPage() {
                         (tx.category.parent_name
                           ? `${tx.category.parent_name} › ${tx.category.name}`
                           : tx.category.name);
-                      const secondaryLabel = [tx.category.name, tx.type === 'card_bill_payment' ? tx.card?.name : null, tx.account_name]
-                        .filter(Boolean).join(' | ');
+                      const secondaryLabel = [
+                        tx.category.name,
+                        tx.payment_method?.name,
+                        tx.type === 'card_bill_payment' ? tx.card?.name : null,
+                        tx.account_name,
+                      ]
+                        .filter(Boolean)
+                        .join(' | ');
+                      const canQuickCashReceipt =
+                        !tx.card && isCashReceiptEligiblePayment(tx.payment_method?.name);
+                      const isRowUpdating = updatingTxId === tx.id;
 
                       return (
                         <div
                           key={tx.id}
                           onClick={() => openEditForm(tx)}
-                          className="flex cursor-pointer items-center justify-between rounded-xl px-1.5 py-2.5 transition-colors hover:bg-gray-50 active:bg-gray-100"
+                          className={`cursor-pointer rounded-xl px-1.5 py-2.5 transition-colors hover:bg-gray-50 active:bg-gray-100 ${
+                            isTaxUnmappedMode ? 'border border-gray-100 bg-white px-3 mb-2 shadow-xs' : ''
+                          }`}
                         >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <div
-                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg ${visual.bg}`}
-                            >
-                              {visual.icon}
+                          <div className="flex items-center justify-between">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <div
+                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg ${visual.bg}`}
+                              >
+                                {visual.icon}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="truncate text-[15px] font-medium tracking-tight text-gray-900">
+                                  {primaryLabel}
+                                </div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+                                  <span className="truncate">{secondaryLabel}</span>
+                                  {renderSettlementMeta(tx)}
+                                  {renderTransactionTagBadges(tx.tags)}
+                                </div>
+                              </div>
                             </div>
-                            <div className="min-w-0">
-                              <div className="truncate text-[15px] font-medium tracking-tight text-gray-900">
-                                {primaryLabel}
+
+                            <div className="flex shrink-0 flex-col items-end gap-1 pl-3 text-right">
+                              <div
+                                className={`text-[15px] font-bold tracking-tight ${
+                                  isIncome
+                                    ? 'text-green-600'
+                                    : isTransfer || tx.type === 'card_bill_payment'
+                                      ? 'text-gray-600'
+                                      : 'text-gray-900'
+                                }`}
+                              >
+                                {isIncome ? `+${formatMoney(tx.amount)}` : isTransfer ? `↔${formatMoney(tx.amount)}` : `-${formatMoney(tx.amount)}`}
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-                                <span className="truncate">{secondaryLabel}</span>
-                                {renderSettlementMeta(tx)}
-                                {renderTransactionTagBadges(tx.tags)}
-                              </div>
+                              {!isTaxUnmappedMode && canReceiveSettlement(tx) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openSettlementForm(tx);
+                                  }}
+                                  className="rounded-md border border-cyan-300 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-700 transition-colors hover:bg-cyan-100"
+                                >
+                                  정산 받기
+                                </button>
+                              )}
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 flex-col items-end gap-1 pl-3 text-right">
+                          {isTaxUnmappedMode && (
                             <div
-                              className={`text-[15px] font-bold tracking-tight ${
-                                isIncome
-                                  ? 'text-green-600'
-                                  : isTransfer || tx.type === 'card_bill_payment'
-                                    ? 'text-gray-600'
-                                    : 'text-gray-900'
-                              }`}
+                              className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-2"
+                              onClick={(e) => e.stopPropagation()}
                             >
-                              {isIncome ? `+${formatMoney(tx.amount)}` : isTransfer ? `↔${formatMoney(tx.amount)}` : `-${formatMoney(tx.amount)}`}
-                            </div>
-                            {canReceiveSettlement(tx) && (
+                              {canQuickCashReceipt && (
+                                <button
+                                  type="button"
+                                  disabled={isRowUpdating}
+                                  onClick={() => handleQuickTaxTag(tx, CASH_RECEIPT_TAG)}
+                                  className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                                >
+                                  🧾 현금영수증 30%
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openSettlementForm(tx);
-                                }}
-                                className="rounded-md border border-cyan-300 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-700 transition-colors hover:bg-cyan-100"
+                                disabled={isRowUpdating}
+                                onClick={() => handleQuickTaxTag(tx, CASH_RECEIPT_UNISSUED_TAG)}
+                                className="rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-50"
                               >
-                                정산 받기
+                                🚫 {canQuickCashReceipt ? '미발급 확정' : '공제 제외 확정'}
                               </button>
-                            )}
-                          </div>
+                              {TAX_DEDUCTION_TAGS.map((meta) => (
+                                <button
+                                  key={meta.tag}
+                                  type="button"
+                                  disabled={isRowUpdating}
+                                  onClick={() => handleQuickTaxTag(tx, meta.tag)}
+                                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                                    meta.tag === '전통시장'
+                                      ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                      : 'border-violet-300 bg-violet-50 text-violet-800 hover:bg-violet-100'
+                                  }`}
+                                >
+                                  {meta.icon} {meta.label} {meta.ratePercent}%
+                                </button>
+                              ))}
+                              {isRowUpdating && (
+                                <span className="ml-auto text-[11px] text-gray-400">처리 중...</span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })}

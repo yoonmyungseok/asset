@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   CASH_RECEIPT_TAG,
   CASH_RECEIPT_TAG_META,
+  CASH_RECEIPT_UNISSUED_TAG,
+  CASH_RECEIPT_UNISSUED_TAG_META,
   TAX_DEDUCTION_TAGS,
+  applyQuickTaxDeductionTag,
   extractTaxDeductionTags,
   getHighlightedTaxDeductionTag,
+  getTaxCategoryHint,
   isCashReceiptEligiblePayment,
   mergeTaxDeductionTags,
   sanitizeTaxDeductionTagsForPayment,
@@ -103,5 +107,66 @@ describe('현금영수증 태그 유틸', () => {
       CASH_RECEIPT_TAG,
       '전통시장',
     ]);
+  });
+});
+
+describe('미발급 확정 태그 및 원클릭 적용 유틸', () => {
+  it('미발급확정 태그는 현금영수증·특별 공제 태그와 상호 배타적으로 토글된다', () => {
+    expect(CASH_RECEIPT_UNISSUED_TAG_META.code).toBe('EXCLUDED');
+    expect(toggleTaxDeductionTag([CASH_RECEIPT_TAG, '전통시장'], CASH_RECEIPT_UNISSUED_TAG)).toEqual([
+      CASH_RECEIPT_UNISSUED_TAG,
+    ]);
+    expect(toggleTaxDeductionTag([CASH_RECEIPT_UNISSUED_TAG], CASH_RECEIPT_TAG)).toEqual([
+      CASH_RECEIPT_TAG,
+    ]);
+    expect(toggleTaxDeductionTag([CASH_RECEIPT_UNISSUED_TAG], '도서공연')).toEqual(['도서공연']);
+    expect(toggleTaxDeductionTag([CASH_RECEIPT_UNISSUED_TAG], CASH_RECEIPT_UNISSUED_TAG)).toEqual([]);
+  });
+
+  it('카드 결제 전환 시 미발급확정 태그를 제거하지만 미지정 결제수단에서는 유지한다', () => {
+    expect(sanitizeTaxDeductionTagsForPayment([CASH_RECEIPT_UNISSUED_TAG], '카드')).toEqual([]);
+    expect(sanitizeTaxDeductionTagsForPayment([CASH_RECEIPT_UNISSUED_TAG], '현금')).toEqual([
+      CASH_RECEIPT_UNISSUED_TAG,
+    ]);
+    expect(sanitizeTaxDeductionTagsForPayment([CASH_RECEIPT_UNISSUED_TAG], null)).toEqual([
+      CASH_RECEIPT_UNISSUED_TAG,
+    ]);
+  });
+
+  it('원클릭 태그 적용 시 일반 태그는 보존하고 공제 태그만 상호 배타 규칙으로 반영한다', () => {
+    expect(applyQuickTaxDeductionTag(['가족', '저녁'], CASH_RECEIPT_TAG, '현금')).toEqual([
+      '가족',
+      '저녁',
+      CASH_RECEIPT_TAG,
+    ]);
+    expect(
+      applyQuickTaxDeductionTag(['가족', CASH_RECEIPT_TAG], CASH_RECEIPT_UNISSUED_TAG, '계좌이체'),
+    ).toEqual(['가족', CASH_RECEIPT_UNISSUED_TAG]);
+    expect(
+      applyQuickTaxDeductionTag(['가족', CASH_RECEIPT_UNISSUED_TAG], '전통시장', '현금'),
+    ).toEqual(['가족', '전통시장']);
+  });
+});
+
+describe('getTaxCategoryHint', () => {
+  it('김포페이충전·월세·보험 등 카드공제 제외 카테고리에 excluded 힌트를 반환한다', () => {
+    expect(getTaxCategoryHint('생활', '김포페이충전')?.tone).toBe('excluded');
+    expect(getTaxCategoryHint('주거', '월세')?.tone).toBe('excluded');
+    expect(getTaxCategoryHint('생활', '보험')?.tone).toBe('excluded');
+    expect(getTaxCategoryHint('기타', '지방세')?.tone).toBe('excluded');
+    expect(getTaxCategoryHint('투자', '코인')?.tone).toBe('excluded');
+  });
+
+  it('의료·통신비·문화/구독·대중교통 등 유의 카테고리에 info 힌트를 반환한다', () => {
+    expect(getTaxCategoryHint('생활', '의료')?.tone).toBe('info');
+    expect(getTaxCategoryHint('생활', '통신비')?.tone).toBe('info');
+    expect(getTaxCategoryHint('문화', '구독')?.tone).toBe('info');
+    expect(getTaxCategoryHint('교통', '대중교통')?.tone).toBe('info');
+  });
+
+  it('부모 이름이 없거나 일반 카테고리이면 null을 반환한다', () => {
+    expect(getTaxCategoryHint(null, '월세')).toBeNull();
+    expect(getTaxCategoryHint('식비', '외식')).toBeNull();
+    expect(getTaxCategoryHint('데이트', '월세')).toBeNull();
   });
 });

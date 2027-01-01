@@ -143,6 +143,7 @@ export async function runTaxCardSeed(client: PrismaClient = prisma) {
     { source_kind: "card_type", source_value: "credit", deduction_code: "CREDIT", priority: 10, reason: "기본 매핑" },
     { source_kind: "card_type", source_value: "debit", deduction_code: "DEBIT_CASH", priority: 10, reason: "기본 매핑" },
     { source_kind: "cash_receipt", source_value: "issued", deduction_code: "DEBIT_CASH", priority: 25, reason: "현금·계좌이체 현금영수증 발급분" },
+    { source_kind: "cash_receipt", source_value: "unissued", deduction_code: "EXCLUDED", priority: 100, reason: "현금영수증 미발급·공제 제외 확정" },
     { source_kind: "tag", source_value: "도서공연", deduction_code: "BOOK_PERF", priority: 30, reason: "수동 태그 필요" },
     { source_kind: "tag", source_value: "전통시장", deduction_code: "MARKET", priority: 30, reason: "수동 태그 필요" },
     { source_kind: "category", source_value: "관리비", deduction_code: "EXCLUDED", priority: 100, reason: "공제 제외" },

@@ -1,9 +1,13 @@
 import { TAX_CARD_2027_DRAFT, type TaxDeductionCode } from '@/lib/data/tax-card-rules-2027';
 
 export const CASH_RECEIPT_TAG = '현금영수증' as const;
+export const CASH_RECEIPT_UNISSUED_TAG = '미발급확정' as const;
 
 export type TaxSpecialDeductionTagName = '전통시장' | '도서공연';
-export type TaxDeductionTagName = TaxSpecialDeductionTagName | typeof CASH_RECEIPT_TAG;
+export type TaxDeductionTagName =
+  | TaxSpecialDeductionTagName
+  | typeof CASH_RECEIPT_TAG
+  | typeof CASH_RECEIPT_UNISSUED_TAG;
 
 export interface TaxDeductionTagMeta {
   code: Extract<TaxDeductionCode, 'MARKET' | 'BOOK_PERF'>;
@@ -23,6 +27,14 @@ export interface CashReceiptTagMeta {
   label: string;
   icon: string;
   ratePercent: number;
+  guide: string;
+}
+
+export interface CashReceiptUnissuedTagMeta {
+  code: 'EXCLUDED';
+  tag: typeof CASH_RECEIPT_UNISSUED_TAG;
+  label: string;
+  icon: string;
   guide: string;
 }
 
@@ -74,9 +86,19 @@ export const CASH_RECEIPT_TAG_META: CashReceiptTagMeta = {
   guide: '현금·계좌이체 지출 중 현금영수증을 발급받은 건만 선택',
 };
 
+/** 현금영수증 미발급·공제 제외 확정 표시용 태그 메타데이터. */
+export const CASH_RECEIPT_UNISSUED_TAG_META: CashReceiptUnissuedTagMeta = {
+  code: 'EXCLUDED',
+  tag: CASH_RECEIPT_UNISSUED_TAG,
+  label: '미발급 확정',
+  icon: '🚫',
+  guide: '현금영수증 미발급·공제 제외로 확정 (미분류 목록에서 제외)',
+};
+
 const TAX_DEDUCTION_TAG_SET = new Set<string>([
   ...TAX_DEDUCTION_TAGS.map((item) => item.tag),
   CASH_RECEIPT_TAG,
+  CASH_RECEIPT_UNISSUED_TAG,
 ]);
 
 /** 지정한 태그 이름이 연말정산 수동 공제 태그인지 판별한다. */
@@ -89,15 +111,20 @@ export function isCashReceiptEligiblePayment(paymentMethodName?: string | null):
   return paymentMethodName === '현금' || paymentMethodName === '계좌이체';
 }
 
-/** 결제수단 변경 시 카드 결제에 현금영수증 태그가 남지 않도록 정리한다. */
+/** 결제수단 변경 시 카드 결제에 현금영수증·미발급확정 태그가 남지 않도록 정리한다. */
 export function sanitizeTaxDeductionTagsForPayment(
   selectedTags: ReadonlyArray<TaxDeductionTagName>,
   paymentMethodName?: string | null,
 ): TaxDeductionTagName[] {
-  if (isCashReceiptEligiblePayment(paymentMethodName)) {
-    return [...selectedTags];
-  }
-  return selectedTags.filter((tag) => tag !== CASH_RECEIPT_TAG);
+  return selectedTags.filter((tag) => {
+    if (tag === CASH_RECEIPT_TAG) {
+      return isCashReceiptEligiblePayment(paymentMethodName);
+    }
+    if (tag === CASH_RECEIPT_UNISSUED_TAG) {
+      return paymentMethodName !== '카드';
+    }
+    return true;
+  });
 }
 
 /** 거래의 전체 태그 목록에서 연말정산 공제 태그만 중복 없이 추출한다. */
@@ -132,14 +159,39 @@ export function mergeTaxDeductionTags(
   return preserved;
 }
 
-/** 공제 태그 칩을 1탭 토글한 다음 선택 배열을 반환한다. */
+/**
+ * 공제 태그 칩을 1탭 토글한 다음 선택 배열을 반환한다.
+ * - `미발급확정`을 켜면 다른 공제 태그(`현금영수증`, `전통시장`, `도서공연`)를 모두 해제한다.
+ * - 다른 공제 태그를 켜면 `미발급확정`을 자동으로 해제한다.
+ */
 export function toggleTaxDeductionTag(
   selected: ReadonlyArray<TaxDeductionTagName>,
   target: TaxDeductionTagName,
 ): TaxDeductionTagName[] {
-  return selected.includes(target)
-    ? selected.filter((tag) => tag !== target)
-    : [...selected, target];
+  if (selected.includes(target)) {
+    return selected.filter((tag) => tag !== target);
+  }
+  if (target === CASH_RECEIPT_UNISSUED_TAG) {
+    return [CASH_RECEIPT_UNISSUED_TAG];
+  }
+  return [...selected.filter((tag) => tag !== CASH_RECEIPT_UNISSUED_TAG), target];
+}
+
+/**
+ * 가계부 목록의 원클릭 처리용 헬퍼.
+ * 기존 일반 태그는 보존하면서 대상 공제 태그를 상호 배타 규칙에 맞게 적용한 최종 태그 배열을 반환한다.
+ */
+export function applyQuickTaxDeductionTag(
+  existingTags: ReadonlyArray<string>,
+  target: TaxDeductionTagName,
+  paymentMethodName?: string | null,
+): string[] {
+  const currentTaxTags = extractTaxDeductionTags(existingTags);
+  const nextTaxTags = currentTaxTags.includes(target)
+    ? currentTaxTags
+    : toggleTaxDeductionTag(currentTaxTags, target);
+  const sanitized = sanitizeTaxDeductionTagsForPayment(nextTaxTags, paymentMethodName);
+  return mergeTaxDeductionTags(existingTags, sanitized);
 }
 
 /**
@@ -163,6 +215,146 @@ export function getHighlightedTaxDeductionTag(
   return null;
 }
 
+export interface TaxCategoryHint {
+  tone: 'excluded' | 'info';
+  message: string;
+}
+
+const TAX_CATEGORY_HINTS: ReadonlyArray<{
+  parent: string;
+  name: string;
+  hint: TaxCategoryHint;
+}> = [
+  {
+    parent: '생활',
+    name: '김포페이충전',
+    hint: {
+      tone: 'excluded',
+      message: '충전은 카드공제에서 제외됩니다. 실제 사용 시 소비 카테고리로 기록하세요.',
+    },
+  },
+  {
+    parent: '주거',
+    name: '월세',
+    hint: {
+      tone: 'excluded',
+      message: '월세는 카드공제 제외 — 요건 충족 시 별도 월세액 세액공제 대상입니다.',
+    },
+  },
+  {
+    parent: '생활',
+    name: '보험',
+    hint: {
+      tone: 'excluded',
+      message: '보험료는 카드공제 제외 — 보장성 보험료는 별도 세액공제 대상입니다.',
+    },
+  },
+  {
+    parent: '생활',
+    name: '의료',
+    hint: {
+      tone: 'info',
+      message: '카드결제분은 카드공제 유지 — 요건 충족 시 의료비 세액공제도 별도 확인하세요.',
+    },
+  },
+  {
+    parent: '주거',
+    name: '관리비',
+    hint: {
+      tone: 'excluded',
+      message: '관리비·공과금은 카드공제에서 제외됩니다.',
+    },
+  },
+  {
+    parent: '주거',
+    name: '공과금',
+    hint: {
+      tone: 'excluded',
+      message: '관리비·공과금은 카드공제에서 제외됩니다.',
+    },
+  },
+  {
+    parent: '기타',
+    name: '지방세',
+    hint: {
+      tone: 'excluded',
+      message: '세금 납부는 카드공제에서 제외됩니다.',
+    },
+  },
+  {
+    parent: '기타',
+    name: '세금',
+    hint: {
+      tone: 'excluded',
+      message: '세금 납부는 카드공제에서 제외됩니다.',
+    },
+  },
+  {
+    parent: '생활',
+    name: '로또',
+    hint: {
+      tone: 'excluded',
+      message: '복권 구입은 카드공제에서 제외됩니다.',
+    },
+  },
+  {
+    parent: '투자',
+    name: '코인',
+    hint: {
+      tone: 'excluded',
+      message: '자산 매수는 소비 지출이 아니므로 카드공제에서 제외됩니다.',
+    },
+  },
+  {
+    parent: '생활',
+    name: '통신비',
+    hint: {
+      tone: 'info',
+      message: '카드결제는 기본 공제 대상이나, 기기 할부금 등은 제외될 수 있습니다.',
+    },
+  },
+  {
+    parent: '문화',
+    name: '구독',
+    hint: {
+      tone: 'info',
+      message: '일반 OTT·멤버십은 도서·공연(30%)이 아닌 일반 결제수단 공제율이 적용됩니다.',
+    },
+  },
+  {
+    parent: '교통',
+    name: '대중교통',
+    hint: {
+      tone: 'info',
+      message: '2027년부터 대중교통 우대가 삭제되어 결제수단 기본 공제율이 적용됩니다.',
+    },
+  },
+  {
+    parent: '교통',
+    name: '따릉이',
+    hint: {
+      tone: 'info',
+      message: '2027년부터 대중교통 우대가 삭제되어 결제수단 기본 공제율이 적용됩니다.',
+    },
+  },
+];
+
+/**
+ * 선택된 카테고리 경로(부모·자식 이름)에 따라 연말정산 기준상 헷갈리기 쉬운
+ * 안내 한 줄 힌트를 반환한다. 중복 잎 이름 충돌 방지를 위해 부모 이름까지 비교한다.
+ */
+export function getTaxCategoryHint(
+  parentName?: string | null,
+  categoryName?: string | null,
+): TaxCategoryHint | null {
+  if (!parentName || !categoryName) return null;
+  return (
+    TAX_CATEGORY_HINTS.find(
+      (item) => item.parent === parentName && item.name === categoryName,
+    )?.hint ?? null
+  );
+}
+
 /**
  * 공제 태그(전통시장·도서공연)가 켜져 있는데 카드·현금이 아닌 결제수단(예: 계좌이체)에서
  * 현금영수증 태그 없이 선택된 경우 안내 문구 표시 여부를 반환한다.
@@ -172,7 +364,9 @@ export function shouldShowNonEligiblePaymentHint(
   paymentMethodName?: string | null,
 ): boolean {
   if (!paymentMethodName) return false;
-  const hasSpecialTag = selectedTaxTags.some((tag) => tag !== CASH_RECEIPT_TAG);
+  const hasSpecialTag = selectedTaxTags.some(
+    (tag) => tag !== CASH_RECEIPT_TAG && tag !== CASH_RECEIPT_UNISSUED_TAG,
+  );
   if (!hasSpecialTag) return false;
   if (paymentMethodName === '카드' || paymentMethodName === '현금') return false;
   return !selectedTaxTags.includes(CASH_RECEIPT_TAG);

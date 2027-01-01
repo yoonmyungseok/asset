@@ -354,6 +354,21 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
       throw new ServiceError(404, "거래를 찾을 수 없습니다.");
     }
 
+    const { tag_names: tagNames, ...data } = payload;
+
+    // 태그만 단독 변경하는 경우(예: 가계부 원클릭 연말정산 태깅)에는
+    // 잔액·계좌·카드 재계산 없이 태그만 안전하게 동기화한다.
+    const hasNonTagField = Object.values(data).some((value) => value !== undefined);
+    if (!hasNonTagField) {
+      if (tagNames != null) {
+        await syncLedgerTags(tx, transactionId, tagNames);
+      }
+      return tx.ledgerTransaction.findUniqueOrThrow({
+        where: { id: transactionId },
+        include: LEDGER_TX_INCLUDE,
+      });
+    }
+
     const isCardBillPayment = existing.type === "card_bill_payment";
     if (payload.type !== undefined && payload.type !== existing.type &&
         (isCardBillPayment || payload.type === "card_bill_payment")) {
@@ -368,8 +383,6 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
     }
 
     await reverseLedgerBalanceEffects(tx, existing as LedgerTxWithRelations);
-
-    const { tag_names: tagNames, ...data } = payload;
 
     const targetType = data.type !== undefined ? data.type : existing.type;
     const targetDate = data.transaction_date !== undefined ? data.transaction_date : existing.transaction_date;

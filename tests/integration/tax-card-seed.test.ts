@@ -6,7 +6,7 @@ import { TAX_CARD_2027_DRAFT } from "@/lib/data/tax-card-rules-2027";
 import { runTaxCardSeed } from "../../prisma/seed";
 
 describe("tax card seed", () => {
-  it("2027년 기준표 1행·공제율 4행·자녀별 한도 9행·매핑 28행을 멱등하게 시드하고 폐기 매핑·공제율을 제거한다", async () => {
+  it("2027년 기준표 1행·공제율 4행·자녀별 한도 9행·매핑 29행을 멱등하게 시드하고 폐기 매핑·공제율을 제거한다", async () => {
     await runTaxCardSeed(prisma);
     // 과거 시드에서 남아 있던 무조건 현금 매핑이 재실행 시 제거되는지 함께 검증한다.
     const ruleBefore = await prisma.taxCardRuleYear.findUniqueOrThrow({ where: { year: 2027 } });
@@ -54,12 +54,13 @@ describe("tax card seed", () => {
     const mappings = await prisma.taxDeductionMapping.findMany({
       where: { rule_year_id: rule.id },
     });
-    expect(mappings).toHaveLength(28);
+    expect(mappings).toHaveLength(29);
 
     const bySource = new Map(
       mappings.map((mapping) => [`${mapping.source_kind}:${mapping.source_value}`, mapping.deduction_code]),
     );
     expect(bySource.get("cash_receipt:issued")).toBe("DEBIT_CASH");
+    expect(bySource.get("cash_receipt:unissued")).toBe("EXCLUDED");
     expect(bySource.has("payment_method:현금")).toBe(false);
     // 대중교통 매핑 삭제: 대중교통·따릉이는 결제수단 기본 매핑으로 환원된다.
     for (const key of ["category:대중교통", "category:따릉이", "category_path:교통/대중교통", "category_path:교통/따릉이"]) {

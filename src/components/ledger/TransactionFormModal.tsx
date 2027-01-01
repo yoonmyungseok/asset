@@ -7,9 +7,12 @@ import { CARD_TYPES, formatMoney, type LedgerFormType, todayISO } from '@/lib/ut
 import {
   CASH_RECEIPT_TAG,
   CASH_RECEIPT_TAG_META,
+  CASH_RECEIPT_UNISSUED_TAG,
+  CASH_RECEIPT_UNISSUED_TAG_META,
   TAX_DEDUCTION_TAGS,
   extractTaxDeductionTags,
   getHighlightedTaxDeductionTag,
+  getTaxCategoryHint,
   isCashReceiptEligiblePayment,
   mergeTaxDeductionTags,
   sanitizeTaxDeductionTagsForPayment,
@@ -17,6 +20,10 @@ import {
   toggleTaxDeductionTag,
   type TaxDeductionTagName,
 } from '@/lib/utils/tax-deduction-tags';
+import {
+  recommendTaxDeductionTags,
+  type RecommendableTaxTagName,
+} from '@/lib/utils/tax-tag-recommendations';
 import Modal from '@/components/common/Modal';
 
 interface Props {
@@ -142,6 +149,7 @@ function TransactionForm({
   const [memo, setMemo] = useState('');
   const [initialTags, setInitialTags] = useState<string[]>([]);
   const [selectedTaxTags, setSelectedTaxTags] = useState<TaxDeductionTagName[]>([]);
+  const [dismissedTaxTags, setDismissedTaxTags] = useState<RecommendableTaxTagName[]>([]);
   const [categories, setCategories] = useState<CategoryTree[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
@@ -214,6 +222,7 @@ function TransactionForm({
         const existingTags = transaction.tags ?? [];
         setInitialTags(existingTags);
         setSelectedTaxTags(extractTaxDeductionTags(existingTags));
+        setDismissedTaxTags([]);
         setPaymentMethodId(transaction.payment_method?.id ?? '');
         setCardId(transaction.card?.id ?? '');
         setFromAccountId(transaction.account_id ?? '');
@@ -251,6 +260,7 @@ function TransactionForm({
         }
       } else {
         resetForm(setters, presetDate || todayISO());
+        setDismissedTaxTags([]);
         if (presetSettlementTarget) {
           setType('reimbursement_in');
           setLinkedTransactionId(presetSettlementTarget.id);
@@ -297,7 +307,7 @@ function TransactionForm({
   const showCashReceiptToggle =
     isTaxTagEligibleForm && isCashReceiptEligiblePayment(selectedPaymentMethod?.name);
   const selectedSpecialTaxTagCount = selectedTaxTags.filter(
-    (tag) => tag !== CASH_RECEIPT_TAG,
+    (tag) => tag !== CASH_RECEIPT_TAG && tag !== CASH_RECEIPT_UNISSUED_TAG,
   ).length;
   const billCards = cards.filter((card) =>
     card.is_active && card.card_type === 'credit' && card.linked_liability_id != null &&
@@ -334,6 +344,19 @@ function TransactionForm({
   const showPaymentHint =
     isTaxTagEligibleForm &&
     shouldShowNonEligiblePaymentHint(selectedTaxTags, selectedPaymentMethod?.name);
+  const taxCategoryHint = isTaxTagEligibleForm
+    ? getTaxCategoryHint(selectedCategoryParentName, selectedCategoryName)
+    : null;
+  const taxTagRecommendations = isTaxTagEligibleForm
+    ? recommendTaxDeductionTags({
+        merchant,
+        memo,
+        paymentMethodName: selectedPaymentMethod?.name,
+        selectedTags: selectedTaxTags,
+        dismissedTags: dismissedTaxTags,
+        recentTransactions: linkableTransactions,
+      })
+    : [];
 
   const switchType = (nextType: LedgerFormType) => {
     setType(nextType);
@@ -344,6 +367,7 @@ function TransactionForm({
     setPaymentMethodId('');
     setTransferMode('external');
     setSelectedTaxTags([]);
+    setDismissedTaxTags([]);
     if (nextType !== 'reimbursement_in') {
       setLinkedTransactionId('');
     }
@@ -370,6 +394,10 @@ function TransactionForm({
 
   const handleToggleTaxTag = (tag: TaxDeductionTagName) => {
     setSelectedTaxTags((prev) => toggleTaxDeductionTag(prev, tag));
+  };
+
+  const handleDismissTaxRecommendation = (tag: RecommendableTaxTagName) => {
+    setDismissedTaxTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]));
   };
 
   const handleAddQuickAmount = (increment: number) => {
@@ -743,6 +771,19 @@ function TransactionForm({
                 ))}
               </select>
             </div>
+            {taxCategoryHint && (
+              <p
+                role="note"
+                className={`mt-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ${
+                  taxCategoryHint.tone === 'excluded'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : 'border-sky-200 bg-sky-50 text-sky-800'
+                }`}
+              >
+                {taxCategoryHint.tone === 'excluded' ? '⚠️ ' : 'ℹ️ '}
+                {taxCategoryHint.message}
+              </p>
+            )}
           </div>
         )}
 
@@ -787,7 +828,7 @@ function TransactionForm({
                     selectedTaxTags.includes(highlightedTaxMeta.tag)
                       ? highlightedTaxMeta.tag === '전통시장'
                         ? 'border-amber-400/70 bg-amber-100 text-amber-800 shadow-sm'
-                        : 'border-violet-400/70 bg-violet-100 text-violet-100 shadow-sm'
+                        : 'border-violet-400/70 bg-violet-100 text-violet-800 shadow-sm'
                       : 'border-gray-200 bg-white text-gray-700 hover:border-gray-500'
                   }`}
                 >
@@ -814,7 +855,7 @@ function TransactionForm({
                       selectedTaxTags.includes(highlightedTaxMeta.tag)
                         ? highlightedTaxMeta.tag === '전통시장'
                           ? 'border-amber-300 bg-amber-400/25 text-amber-800'
-                          : 'border-violet-300 bg-violet-400/25 text-violet-100'
+                          : 'border-violet-300 bg-violet-400/25 text-violet-800'
                         : 'border-[#363b4a] bg-gray-100 text-gray-500'
                     }`}
                   >
@@ -853,38 +894,68 @@ function TransactionForm({
             )}
 
             {showCashReceiptToggle && (
-              <button
-                type="button"
-                aria-pressed={selectedTaxTags.includes(CASH_RECEIPT_TAG)}
-                onClick={() => handleToggleTaxTag(CASH_RECEIPT_TAG)}
-                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
-                  selectedTaxTags.includes(CASH_RECEIPT_TAG)
-                    ? 'border-emerald-400 bg-emerald-100 text-emerald-800'
-                    : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-500'
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-base shrink-0">{CASH_RECEIPT_TAG_META.icon}</span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-bold">
-                      <span>{CASH_RECEIPT_TAG_META.label}</span>
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                        {CASH_RECEIPT_TAG_META.ratePercent}%
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-gray-500">{CASH_RECEIPT_TAG_META.guide}</p>
-                  </div>
-                </div>
-                <span
-                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  aria-pressed={selectedTaxTags.includes(CASH_RECEIPT_TAG)}
+                  onClick={() => handleToggleTaxTag(CASH_RECEIPT_TAG)}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
                     selectedTaxTags.includes(CASH_RECEIPT_TAG)
-                      ? 'border-emerald-300 bg-emerald-200 text-emerald-800'
-                      : 'border-[#363b4a] bg-gray-100 text-gray-500'
+                      ? 'border-emerald-400 bg-emerald-100 text-emerald-800'
+                      : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-500'
                   }`}
                 >
-                  {selectedTaxTags.includes(CASH_RECEIPT_TAG) ? '발급됨' : '미발급'}
-                </span>
-              </button>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="text-base shrink-0">{CASH_RECEIPT_TAG_META.icon}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1 text-xs font-bold">
+                        <span>{CASH_RECEIPT_TAG_META.label}</span>
+                        <span className="rounded bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-700">
+                          {CASH_RECEIPT_TAG_META.ratePercent}%
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-gray-500">발급받은 건 선택</p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      selectedTaxTags.includes(CASH_RECEIPT_TAG)
+                        ? 'border-emerald-300 bg-emerald-200 text-emerald-800'
+                        : 'border-gray-300 bg-gray-100 text-gray-500'
+                    }`}
+                  >
+                    {selectedTaxTags.includes(CASH_RECEIPT_TAG) ? '발급됨' : '선택'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  aria-pressed={selectedTaxTags.includes(CASH_RECEIPT_UNISSUED_TAG)}
+                  onClick={() => handleToggleTaxTag(CASH_RECEIPT_UNISSUED_TAG)}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
+                    selectedTaxTags.includes(CASH_RECEIPT_UNISSUED_TAG)
+                      ? 'border-slate-400 bg-slate-200/80 text-slate-800'
+                      : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-500'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="text-base shrink-0">{CASH_RECEIPT_UNISSUED_TAG_META.icon}</span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold">{CASH_RECEIPT_UNISSUED_TAG_META.label}</div>
+                      <p className="mt-0.5 truncate text-[11px] text-gray-500">공제 제외 확정</p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      selectedTaxTags.includes(CASH_RECEIPT_UNISSUED_TAG)
+                        ? 'border-slate-400 bg-slate-300/70 text-slate-800'
+                        : 'border-gray-300 bg-gray-100 text-gray-500'
+                    }`}
+                  >
+                    {selectedTaxTags.includes(CASH_RECEIPT_UNISSUED_TAG) ? '확정됨' : '선택'}
+                  </span>
+                </button>
+              </div>
             )}
 
             {showPaymentHint && (
@@ -1136,6 +1207,57 @@ function TransactionForm({
             className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:outline-none transition-colors"
           />
         </div>
+
+        {/* 메모·상호 키워드 및 최근 거래 기반 연말정산 공제 태그 추천 */}
+        {taxTagRecommendations.length > 0 && (
+          <div
+            role="region"
+            aria-label="연말정산 공제 태그 추천"
+            className="rounded-2xl border border-blue-200 bg-blue-50/80 p-3"
+          >
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-blue-900">
+              <span>💡</span>
+              <span>연말정산 공제 태그 추천</span>
+            </div>
+            <div className="space-y-1.5">
+              {taxTagRecommendations.map((rec) => {
+                const chipClass =
+                  rec.tag === '전통시장'
+                    ? 'border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-200/70'
+                    : rec.tag === '도서공연'
+                      ? 'border-violet-300 bg-violet-100 text-violet-800 hover:bg-violet-200/70'
+                      : 'border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200/70';
+                return (
+                  <div
+                    key={rec.tag}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/70 bg-white px-3 py-2"
+                  >
+                    <span className="min-w-0 text-xs text-gray-600">{rec.reason}</span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTaxTag(rec.tag)}
+                        className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all active:scale-95 touch-manipulation ${chipClass}`}
+                      >
+                        <span>+ {rec.icon}</span>
+                        <span>{rec.label}</span>
+                        <span className="text-[10px] opacity-80">{rec.ratePercent}%</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDismissTaxRecommendation(rec.tag)}
+                        aria-label={`${rec.label} 추천 무시`}
+                        className="rounded-full border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+                      >
+                        무시
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
       </div> : (
         <p role="status" className="text-sm text-gray-500">

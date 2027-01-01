@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
+import { GET as getLedgerTransactions } from "@/app/api/v1/ledger-transactions/route";
+import { PATCH as patchLedgerTransaction } from "@/app/api/v1/ledger-transactions/[transactionId]/route";
 import { GET as getSummary } from "@/app/api/v1/ledger-transactions/summary/route";
 import { GET as getTracker } from "@/app/api/v1/tax/card-tracker/route";
 import { PUT as updateProfile } from "@/app/api/v1/tax/profile/route";
@@ -670,5 +672,155 @@ describe("tax card tracker API", () => {
     // 연말정산 공제 대상액은 정산 입금 차감 전 결제 총액(100,000원)을 그대로 유지한다.
     expect(Number(tracker.eligible_total)).toBe(100_000);
     expect(tracker.by_code.find((row) => row.code === "CREDIT")?.amount).toBe("100000");
+  });
+
+  it("tax_status=unmapped 필터가 미분류 지출만 조회하고 원클릭 태그·미발급확정 처리 시 0건이 된다", async () => {
+    await runTaxCardSeed(prisma);
+
+    const food = await findOrCreateCategory("외식");
+    const insurance = await findOrCreateCategory("보험");
+    const cashMethod = await prisma.paymentMethod.upsert({
+      where: { name: "현금" },
+      update: {},
+      create: { name: "현금" },
+    });
+    const transferMethod = await prisma.paymentMethod.upsert({
+      where: { name: "계좌이체" },
+      update: {},
+      create: { name: "계좌이체" },
+    });
+    const cardMethod = await prisma.paymentMethod.upsert({
+      where: { name: "카드" },
+      update: {},
+      create: { name: "카드" },
+    });
+    const credit = await prisma.card.create({
+      data: { name: "테스트신용3", card_type: "credit" },
+    });
+
+    // 1) 미분류 2건: 현금 지출(태그 없음), 계좌이체 지출(태그 없음)
+    const cashTx = await prisma.ledgerTransaction.create({
+      data: {
+        transaction_date: new Date(`${YEAR}-02-10T00:00:00.000Z`),
+        type: "expense",
+        amount: 25_000,
+        category_id: food.id,
+        payment_method_id: cashMethod.id,
+        merchant: "동네식당",
+      },
+    });
+    const transferTx = await prisma.ledgerTransaction.create({
+      data: {
+        transaction_date: new Date(`${YEAR}-04-15T00:00:00.000Z`),
+        type: "expense",
+        amount: 40_000,
+        category_id: food.id,
+        payment_method_id: transferMethod.id,
+        merchant: "모임회비",
+      },
+    });
+    // 2) 미분류 아님: 신용카드 지출, 제외 카테고리(보험) 현금 지출
+    const cardTx = await prisma.ledgerTransaction.create({
+      data: {
+        transaction_date: new Date(`${YEAR}-03-01T00:00:00.000Z`),
+        type: "expense",
+        amount: 100_000,
+        category_id: food.id,
+        payment_method_id: cardMethod.id,
+        card_id: credit.id,
+      },
+    });
+    await prisma.ledgerTransaction.create({
+      data: {
+        transaction_date: new Date(`${YEAR}-03-02T00:00:00.000Z`),
+        type: "expense",
+        amount: 50_000,
+        category_id: insurance.id,
+        payment_method_id: cashMethod.id,
+      },
+    });
+
+    // 미분류 필터 조회: 연도 전체에서 cashTx, transferTx 2건만 나와야 한다.
+    const listBeforeRes = await getLedgerTransactions(
+      new NextRequest(
+        `http://localhost:4000/api/v1/ledger-transactions?tax_status=unmapped&tax_year=${YEAR}`,
+      ),
+    );
+    expect(listBeforeRes.status).toBe(200);
+    const listBefore = (await listBeforeRes.json()) as {
+      total: number;
+      items: Array<{ id: number }>;
+    };
+    expect(listBefore.total).toBe(2);
+    expect(listBefore.items.map((item) => item.id).sort()).toEqual(
+      [cashTx.id, transferTx.id].sort(),
+    );
+
+    // 잘못된 tax_status는 400으로 거부한다.
+    const badRes = await getLedgerTransactions(
+      new NextRequest(
+        `http://localhost:4000/api/v1/ledger-transactions?tax_status=invalid&tax_year=${YEAR}`,
+      ),
+    );
+    expect(badRes.status).toBe(400);
+
+    // cashTx는 #현금영수증, transferTx는 #미발급확정으로 원클릭 처리한다.
+    const patchCashRes = await patchLedgerTransaction(
+      new NextRequest(`http://localhost:4000/api/v1/ledger-transactions/${cashTx.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag_names: ["현금영수증"] }),
+      }),
+      { params: Promise.resolve({ transactionId: String(cashTx.id) }) },
+    );
+    expect(patchCashRes.status).toBe(200);
+
+    const patchTransferRes = await patchLedgerTransaction(
+      new NextRequest(`http://localhost:4000/api/v1/ledger-transactions/${transferTx.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag_names: ["미발급확정"] }),
+      }),
+      { params: Promise.resolve({ transactionId: String(transferTx.id) }) },
+    );
+    expect(patchTransferRes.status).toBe(200);
+
+    // 카드 거래에 실수로 #미발급확정이 들어가도 카드 공제(CREDIT)가 덮어씌워지지 않는다.
+    const patchCardRes = await patchLedgerTransaction(
+      new NextRequest(`http://localhost:4000/api/v1/ledger-transactions/${cardTx.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag_names: ["미발급확정"] }),
+      }),
+      { params: Promise.resolve({ transactionId: String(cardTx.id) }) },
+    );
+    expect(patchCardRes.status).toBe(200);
+
+    // 처리 후 미분류 목록은 0건, 트래커도 unmapped_count=0·DEBIT_CASH=25,000·CREDIT=100,000이어야 한다.
+    const listAfterRes = await getLedgerTransactions(
+      new NextRequest(
+        `http://localhost:4000/api/v1/ledger-transactions?tax_status=unmapped&tax_year=${YEAR}`,
+      ),
+    );
+    expect(listAfterRes.status).toBe(200);
+    const listAfter = (await listAfterRes.json()) as { total: number; items: unknown[] };
+    expect(listAfter.total).toBe(0);
+    expect(listAfter.items).toHaveLength(0);
+
+    const trackerAfterRes = await getTracker(
+      new NextRequest(`http://localhost:4000/api/v1/tax/card-tracker?year=${YEAR}`),
+    );
+    expect(trackerAfterRes.status).toBe(200);
+    const trackerAfter = (await trackerAfterRes.json()) as {
+      unmapped_count: number;
+      unmapped_total: string;
+      eligible_total: string;
+      by_code: Array<{ code: string; amount: string }>;
+    };
+    expect(trackerAfter.unmapped_count).toBe(0);
+    expect(Number(trackerAfter.unmapped_total)).toBe(0);
+    expect(Number(trackerAfter.eligible_total)).toBe(125_000);
+    expect(trackerAfter.by_code.find((row) => row.code === "DEBIT_CASH")?.amount).toBe("25000");
+    expect(trackerAfter.by_code.find((row) => row.code === "CREDIT")?.amount).toBe("100000");
   });
 });
