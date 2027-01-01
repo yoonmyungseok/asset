@@ -74,8 +74,9 @@ function loadFromCredentialsFile(): ServiceAccountCredentials | null {
   const path = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
   if (!path) return null;
 
-  const absolute = resolve(process.cwd(), path);
-  const raw = readFileSync(absolute, "utf8");
+  // 런타임 환경변수 경로는 빌드 타임 NFT 파일 추적 대상이 아니므로 Turbopack 정적 분석에서 제외
+  const absolute = resolve(/* turbopackIgnore: true */ process.cwd(), path);
+  const raw = readFileSync(/* turbopackIgnore: true */ absolute, "utf8");
   return parseServiceAccountJson(raw);
 }
 

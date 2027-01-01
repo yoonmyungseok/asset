@@ -28,7 +28,8 @@ const DEFAULT_CONFIG: AccountSheetsConfig = {
 };
 
 function getConfigPath(): string {
-  return path.join(process.cwd(), "data", "asset-sheets-config.json");
+  // 런타임 설정/상태 파일(.gitignore 대상)이므로 빌드 타임 NFT 파일 추적에서 제외
+  return path.join(/* turbopackIgnore: true */ process.cwd(), "data", "asset-sheets-config.json");
 }
 
 export function getKstDateString(date: Date = new Date()): string {
