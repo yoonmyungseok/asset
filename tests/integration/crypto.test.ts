@@ -80,7 +80,11 @@ describe("암호화폐 거래소 자산", () => {
     const holding = await prisma.holding.create({ data: { account_id: account.id, asset_class: "crypto", symbol: "BTC", name: "비트코인", quantity: "0.01", avg_cost_price: 100, last_market_price: 200 } });
     // 외부 장애를 재현하고 마지막 정상 시세가 유지되는지 확인한다.
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("연결 실패")));
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
     const result = await refreshPrices([holding.id]);
+    const logLine = infoSpy.mock.calls.map((call) => String(call[0])).find((line) => line.startsWith("[refreshPrices]"));
+    infoSpy.mockRestore();
+    expect(logLine ? JSON.parse(logLine.slice("[refreshPrices] ".length)) : null).toMatchObject({ total: 1, cryptoFailures: 1, yahooFailures: 0 });
     expect(result.failed).toHaveLength(1);
     expect(Number((await prisma.holding.findUniqueOrThrow({ where: { id: holding.id } })).last_market_price)).toBe(200);
     const updated = await updateHolding(holding.id, { manual_price: 150 });
@@ -118,4 +122,16 @@ describe("암호화폐 거래소 자산", () => {
     expect(result.failed).toHaveLength(holdings.length);
     expect(result.failed[result.failed.length - 1]?.reason).toBe("시세 조회 시간 초과");
   }, 15000);
+
+  it("주식 시세 실패는 Yahoo 실패로 로그에 남는다", async () => {
+    const account = await prisma.account.create({ data: { account_type_id: await getAccountTypeId("ISA"), name: "주식 로그", cash_balance: 0 } });
+    const holding = await prisma.holding.create({ data: { account_id: account.id, asset_class: "stock", symbol: "005930.KS", name: "삼성전자", quantity: "1", avg_cost_price: 70000 } });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("연결 실패")));
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    const result = await refreshPrices([holding.id]);
+    const logLine = infoSpy.mock.calls.map((call) => String(call[0])).find((line) => line.startsWith("[refreshPrices]"));
+    infoSpy.mockRestore();
+    expect(result.failed).toHaveLength(1);
+    expect(logLine ? JSON.parse(logLine.slice("[refreshPrices] ".length)) : null).toMatchObject({ total: 1, yahooFailures: 1, cryptoFailures: 0 });
+  });
 });

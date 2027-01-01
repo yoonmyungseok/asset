@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { api } from '@/lib/api/client';
-import type { AiBriefingResponse, AiBriefingSource } from '@/types/api';
+import type { AiBriefingReportType, AiBriefingResponse, AiBriefingSource } from '@/types/api';
 import { DashboardPlaceholder, DashboardQueryError } from './DashboardLoadState';
 import type { DashboardQuery } from './useDashboardQuery';
 import styles from '@/app/dashboard.module.css';
@@ -27,6 +27,20 @@ const SOURCE_BADGE: Record<AiBriefingSource, { label: string; className: string 
   },
 };
 
+const REPORT_TABS: Array<{ value: AiBriefingReportType; label: string }> = [
+  { value: 'monthly', label: '월간' },
+  { value: 'weekly', label: '주간' },
+  { value: 'portfolio', label: '포트폴리오' },
+  { value: 'tax', label: '세금' },
+];
+
+const REPORT_EMPTY_HINT: Record<AiBriefingReportType, string> = {
+  monthly: '월간 요약과 실행 체크리스트를 생성합니다.',
+  weekly: '주간 요약과 실행 체크리스트를 생성합니다.',
+  portfolio: '포트폴리오 진단과 실행 체크리스트를 생성합니다.',
+  tax: '세금 전략과 실행 체크리스트를 생성합니다.',
+};
+
 const DOMAIN_LABEL: Record<string, string> = {
   cashflow: '현금흐름',
   portfolio: '포트폴리오',
@@ -42,22 +56,89 @@ const STATUS_STYLE: Record<string, { label: string; className: string }> = {
 };
 
 export function AiBriefingCard({ query }: Props) {
-  const [generated, setGenerated] = useState<AiBriefingResponse | null>(null);
+  const [activeType, setActiveType] = useState<AiBriefingReportType>('monthly');
+  const [reportsByType, setReportsByType] = useState<
+    Partial<Record<AiBriefingReportType, AiBriefingResponse>>
+  >({});
+  const [loadingType, setLoadingType] = useState<AiBriefingReportType | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
 
-  const data = generated ?? query.data;
+  // 월간 외 탭은 선택 시 캐시 조회 API로 지연 불러온다.
+  // 로딩 표시는 탭 클릭 핸들러에서 미리 켜고, effect는 예약된 조회만 수행한다.
+  // 월간 초기값은 대시보드 query.data를 그대로 폴백으로 쓰므로 별도 동기화 effect가 필요 없다.
+  useEffect(() => {
+    if (loadingType === null || loadingType !== activeType) return;
+    if (reportsByType[loadingType]) return;
+    let cancelled = false;
+    const current = requestVersion.current;
+    void Promise.resolve().then(async () => {
+      if (cancelled || requestVersion.current !== current) return;
+      try {
+        const result = await api.getAiBriefing({ type: loadingType });
+        if (cancelled || requestVersion.current !== current) return;
+        setReportsByType((previous) => ({ ...previous, [loadingType]: result }));
+      } catch {
+        if (cancelled || requestVersion.current !== current) return;
+        setLoadError('AI 브리핑 상태를 불러오지 못했습니다.');
+      } finally {
+        if (cancelled || requestVersion.current !== current) return;
+        setLoadingType(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadingType, activeType, reportsByType]);
+
+  const queryBacked = activeType === query.data?.report_type ? query.data : null;
+  const data = reportsByType[activeType] ?? queryBacked ?? null;
   const hasReport = Boolean(data?.report);
+  const activeLabel = REPORT_TABS.find((tab) => tab.value === activeType)?.label ?? '월간';
+  const isLoading =
+    activeType === 'monthly'
+      ? query.status === 'loading' && !data
+      : loadingType === activeType && !data;
+  const isQueryError =
+    activeType === 'monthly' ? query.status === 'error' && !data : Boolean(loadError) && !data;
+
+  const handleSelectType = (type: AiBriefingReportType) => {
+    if (type === activeType || generating || loadingType) return;
+    requestVersion.current += 1;
+    setGenerateError(null);
+    setLoadError(null);
+    const hasLocal =
+      Boolean(reportsByType[type]) || (type === query.data?.report_type && Boolean(query.data));
+    setLoadingType(hasLocal || (type === 'monthly' && query.status === 'loading') ? null : type);
+    setActiveType(type);
+  };
+
+  const handleRetryLoad = () => {
+    if (activeType === 'monthly') {
+      void query.reload();
+      return;
+    }
+    requestVersion.current += 1;
+    setReportsByType((previous) => {
+      const next = { ...previous };
+      delete next[activeType];
+      return next;
+    });
+    setLoadError(null);
+    setLoadingType(activeType);
+  };
 
   const handleGenerate = async () => {
     setGenerating(true);
     setGenerateError(null);
     try {
       const result = await api.generateAiBriefing({
-        type: 'monthly',
+        type: activeType,
         force: hasReport,
       });
-      setGenerated(result);
+      setReportsByType((previous) => ({ ...previous, [activeType]: result }));
     } catch (e) {
       setGenerateError(e instanceof Error ? e.message : 'AI 자산 브리핑 생성에 실패했습니다.');
     } finally {
@@ -70,12 +151,12 @@ export function AiBriefingCard({ query }: Props) {
   return (
     <Card className={styles.card}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-        <h3 className="section-title !mb-0 order-1">AI 월간 자산 브리핑</h3>
+        <h3 className="section-title !mb-0 order-1">AI {activeLabel} 자산 브리핑</h3>
 
         <button
           type="button"
           onClick={handleGenerate}
-          disabled={generating}
+          disabled={generating || loadingType === activeType}
           className="order-2 shrink-0 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 sm:order-3"
         >
           {generating ? '분석 중...' : hasReport ? '새로 분석' : 'AI 브리핑 생성'}
@@ -100,6 +181,29 @@ export function AiBriefingCard({ query }: Props) {
         )}
       </div>
 
+      <div role="tablist" aria-label="AI 브리핑 유형" className="mb-3 flex flex-wrap gap-1.5">
+        {REPORT_TABS.map((tab) => {
+          const selected = tab.value === activeType;
+          return (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => handleSelectType(tab.value)}
+              disabled={generating || loadingType !== null}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                selected
+                  ? 'border-gray-900 bg-gray-900 text-white'
+                  : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {generateError && (
         <p
           role="alert"
@@ -109,20 +213,20 @@ export function AiBriefingCard({ query }: Props) {
         </p>
       )}
 
-      {query.status === 'loading' && !data ? (
+      {isLoading ? (
         <div role="status" aria-label="AI 브리핑 캐시 조회 중">
           <DashboardPlaceholder className="h-16" />
         </div>
-      ) : query.status === 'error' && !data ? (
+      ) : isQueryError ? (
         <DashboardQueryError
-          message="AI 브리핑 상태를 불러오지 못했습니다."
-          onRetry={query.reload}
+          message={activeType === 'monthly' ? 'AI 브리핑 상태를 불러오지 못했습니다.' : loadError ?? 'AI 브리핑 상태를 불러오지 못했습니다.'}
+          onRetry={handleRetryLoad}
         />
       ) : !data?.report ? (
         <p className="text-muted text-sm leading-relaxed">
-          아직 생성된 {data?.period_key ?? '이번 달'} 브리핑이 없습니다. 상단의{' '}
-          <strong>AI 브리핑 생성</strong> 버튼을 누르면 비식별 집계 데이터로 월간 요약과 실행
-          체크리스트를 생성합니다.
+          아직 생성된 {data?.period_key ?? '이번 기간'} 브리핑이 없습니다. 상단의{' '}
+          <strong>AI 브리핑 생성</strong> 버튼을 누르면 비식별 집계 데이터로{' '}
+          {REPORT_EMPTY_HINT[activeType]}
         </p>
       ) : (
         <div className="space-y-4">

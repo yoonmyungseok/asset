@@ -90,6 +90,75 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     });
   });
 
+  it("switches report type tabs and loads weekly cache on demand", async () => {
+    const weekly = buildBriefing({
+      cached: false,
+      report_type: "weekly",
+      period_key: "2027-01-01",
+      source: null,
+      model: null,
+      report: null,
+    });
+    const getSpy = vi.spyOn(api, "getAiBriefing").mockResolvedValue(weekly);
+
+    render(
+      React.createElement(AiBriefingCard, {
+        query: {
+          status: "success",
+          data: buildBriefing(),
+          reload: vi.fn(),
+        },
+      }),
+    );
+
+    for (const label of ["월간", "주간", "포트폴리오", "세금"]) {
+      expect(screen.getByRole("tab", { name: label })).toBeTruthy();
+    }
+
+    fireEvent.click(screen.getByRole("tab", { name: "주간" }));
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith({ type: "weekly" });
+      expect(screen.getByText("AI 주간 자산 브리핑")).toBeTruthy();
+    });
+  });
+
+  it("generates briefing with the active report type", async () => {
+    const weeklyEmpty = buildBriefing({
+      cached: false,
+      report_type: "weekly",
+      period_key: "2027-01-01",
+      source: null,
+      model: null,
+      report: null,
+    });
+    vi.spyOn(api, "getAiBriefing").mockResolvedValue(weeklyEmpty);
+    const generateSpy = vi
+      .spyOn(api, "generateAiBriefing")
+      .mockResolvedValue(buildBriefing({ report_type: "weekly", period_key: "2027-01-01" }));
+
+    render(
+      React.createElement(AiBriefingCard, {
+        query: {
+          status: "success",
+          data: buildBriefing(),
+          reload: vi.fn(),
+        },
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "주간" }));
+    await waitFor(() => {
+      expect(screen.getByText("AI 주간 자산 브리핑")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "AI 브리핑 생성" }));
+
+    await waitFor(() => {
+      expect(generateSpy).toHaveBeenCalledWith({ type: "weekly", force: false });
+    });
+  });
+
   it("groups badges below title+button row on mobile and keeps button single-line", () => {
     render(
       React.createElement(AiBriefingCard, {

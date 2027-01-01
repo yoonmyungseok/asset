@@ -79,6 +79,7 @@ export async function refreshPrices(
   holdingIds?: number[] | null,
   options: { totalBudgetMs?: number } = {},
 ) {
+  const startedAt = Date.now();
   const holdings = await prisma.holding.findMany({
     where: {
       quantity: { gt: 0 },
@@ -90,6 +91,10 @@ export async function refreshPrices(
 
   let updated = 0;
   const failed: Array<{ holding_id: number; symbol: string; reason: string }> = [];
+  let yahooFailureCount = 0;
+  let cryptoFailureCount = 0;
+  let budgetExceededCount = 0;
+  let rateLimited = false;
   const totalBudgetMs = options.totalBudgetMs ?? REFRESH_PRICES_TOTAL_BUDGET_MS;
   const deadlineMs = Date.now() + totalBudgetMs;
   const perSymbolBudgetMs =
@@ -99,6 +104,7 @@ export async function refreshPrices(
     const holding = holdings[index]!;
     const remainingMs = deadlineMs - Date.now();
     if (remainingMs <= 0) {
+      budgetExceededCount += holdings.length - index;
       for (const rest of holdings.slice(index)) {
         failed.push({ holding_id: rest.id, symbol: rest.symbol, reason: "시세 조회 시간 초과" });
       }
@@ -126,6 +132,8 @@ export async function refreshPrices(
       updated += 1;
     } catch (error) {
       if (error instanceof RateLimitError) {
+        yahooFailureCount += 1;
+        rateLimited = true;
         failed.push({
           holding_id: holding.id,
           symbol: holding.symbol,
@@ -133,12 +141,30 @@ export async function refreshPrices(
         });
         break;
       }
+      if (holding.asset_class === "crypto") cryptoFailureCount += 1;
+      else yahooFailureCount += 1;
       failed.push({
         holding_id: holding.id,
         symbol: holding.symbol,
         reason: "시세 조회 실패",
       });
     }
+  }
+
+  if (holdings.length > 0) {
+    // Yahoo 실패 누적 추적용 한 줄 로그. 반복 실패가 쌓이면 웜업 재검토 트리거가 된다.
+    console.info(
+      `[refreshPrices] ${JSON.stringify({
+        total: holdings.length,
+        updated,
+        failed: failed.length,
+        yahooFailures: yahooFailureCount,
+        cryptoFailures: cryptoFailureCount,
+        rateLimited,
+        budgetExceeded: budgetExceededCount,
+        elapsedMs: Date.now() - startedAt,
+      })}`,
+    );
   }
 
   return { updated, failed };

@@ -68,6 +68,56 @@ npm run build && pm2 restart asset
 - **이중 실행 방지**: PM2(`asset`)와 `scripts/start.sh`가 동시에 포트 `4000`을 점유하면 `EADDRINUSE`로 PM2가 `errored` 상태가 된다. 상시 운영 환경에서는 **PM2 또는 `scripts/start.sh` 중 하나만** 사용한다.
 - **재기동 후 확인**: `pm2 status`에서 `asset`이 `online`인지 확인하고, 화면이 깨지면 브라우저에서 강력 새로고침(`Cmd + Shift + R`)으로 기존 캐시를 비운다.
 
+## 해외 주식 추가 시 Yahoo 노출도·실패율 측정
+
+한국 코드가 아닌 심볼(예: `AAPL`)을 보유 종목에 추가한 뒤, 배포된 빌드에서 첫 갱신으로 Yahoo 경로 노출도와 실패율을 확인한다.
+
+- 시세 경로: 한국 6자리 코드(`.KS`/`.KQ` 포함)는 Naver를 먼저 조회하고, 응답이 없으면 Yahoo 차트로 폴백한다. 한국 코드가 아닌 심볼은 처음부터 Yahoo 차트를 직접 조회한다 ([quoteFallback](../src/lib/external/market-data.ts) 참조).
+- 로그의 성공 건은 Naver 성공인지 Yahoo 성공인지 구분하지 않는다. 따라서 Yahoo 실패율은 `yahooFailures ÷ Yahoo 시도 수`로 계산하되, 시도 수는 비한국 종목 수를 하한으로 본다. 한국 종목의 Naver 미스로 폴백한 분이 있으면 실제 분모가 더 커져 실패율은 더 낮아지므로, 이 값은 상한이다.
+
+### 절차
+
+1. **배포 확인**: 위의 재빌드·재기동 절차로 빌드와 PM2 재기동을 끝낸다. 로그는 `~/.pm2/logs/asset-out.log`에 쌓인다.
+2. **노출도 분류** (읽기 전용):
+
+```bash
+python3 -c "
+import sqlite3, re
+con = sqlite3.connect('file:data/asset.db?mode=ro', uri=True)
+rows = con.execute(\"SELECT asset_class, symbol FROM holdings WHERE CAST(quantity AS REAL) > 0 AND asset_class != 'deposit'\").fetchall()
+non_crypto = [(a, s) for a, s in rows if a != 'crypto']
+korean = sum(1 for _, s in non_crypto if re.fullmatch(r'[A-Z0-9]{6}(\.(KS|KQ))?', s.strip().upper()))
+print(f'total={len(rows)} non_crypto={len(non_crypto)} korean={korean} yahoo_exposed={len(non_crypto) - korean}')
+"
+```
+
+3. **실서버 갱신 1회 실행과 로그 수집**:
+
+```bash
+curl -s -X POST http://localhost:4000/api/v1/holdings/refresh-prices -H 'Content-Type: application/json' -d '{}'
+grep '\[refreshPrices\]' ~/.pm2/logs/asset-out.log | tail -n 5
+```
+
+   재기동 직후 첫 실행 줄을 기준 표본으로 쓴다. 같은 프로세스에서 반복 실행하면 6시간 캐시(차트·Naver)가 걸려 경과 시간이 급격히 줄어든다.
+
+4. **집계와 판정**:
+   - Yahoo 실패율 상한 = `yahooFailures 합계 ÷ (실행 횟수 × yahoo_exposed)`. `yahoo_exposed`가 0이면 Yahoo 노출이 없는 것으로 기록하고 종료한다.
+   - `cryptoFailures`는 별도 지표로 분리해 기록한다. 거래소 웜업은 기동 시 이미 적용돼 있어 Yahoo 판정에 섞지 않는다.
+   - **웜업 재검토 트리거**: `yahooFailures > 0`인 실행이 반복되거나, `rateLimited: true`가 반복되거나, `budgetExceeded > 0`이 나타나는 경우. 하나라도 해당하면 Yahoo 기동 웜업을 재검토한다. 이전 측정에서 Yahoo 콜드는 중앙값 약 329ms·최댓값 1024ms로 2000ms 타임아웃 안에 있었으므로, 실제 실패가 쌓이기 전까지는 적용하지 않는다.
+
+5. **기록**: 측정일, `.next/BUILD_ID`, 위 분류 결과, `[refreshPrices]` 로그 줄 원문, 판정을 남긴다.
+
+```text
+[refreshPrices] {"total":6,"updated":6,"failed":0,"yahooFailures":0,"cryptoFailures":0,"rateLimited":false,"budgetExceeded":0,"elapsedMs":929}
+```
+
+### 측정 기록 (2027-01-01)
+
+- 빌드: `fZUGsKPaXh9qwfZdWl4Ui` (`.next/BUILD_ID`)
+- 분류: `total=6 non_crypto=5 korean=5 yahoo_exposed=0`
+- 로그 (이번 측정): `[refreshPrices] {"total":6,"updated":6,"failed":0,"yahooFailures":0,"cryptoFailures":0,"rateLimited":false,"budgetExceeded":0,"elapsedMs":73}`
+- 판정: Yahoo 노출 종목이 없어 실패율 산출 대상이 아니며, 웜업 재검토 트리거에 해당하지 않는다. 누적 로그 3줄 모두 `yahooFailures` 0건이다.
+
 ## 레거시 self-care DB
 
 ```bash
