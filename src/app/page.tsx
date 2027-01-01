@@ -9,7 +9,6 @@ import { CashflowCard, formatAsOf } from '@/components/dashboard/CashflowCard';
 import { InsightCards } from '@/components/dashboard/InsightCards';
 import { TAX_TRACKER_YEAR, TaxCardSummary } from '@/components/dashboard/TaxCardSummary';
 import { YearEndChecklistCard } from '@/components/dashboard/YearEndChecklistCard';
-import { AiBriefingCard } from '@/components/dashboard/AiBriefingCard';
 import { InvestmentSnapshot } from '@/components/dashboard/InvestmentSnapshot';
 import { DashboardAlerts } from '@/components/dashboard/DashboardAlerts';
 import { NetWorthTrendChart } from '@/components/dashboard/NetWorthTrendChart';
@@ -22,7 +21,6 @@ const requestCashflow = () => api.getCashflowTrend(6);
 const requestTaxTracker = () => api.getTaxCardTracker(TAX_TRACKER_YEAR);
 const requestYearEndChecklist = () =>
   api.getYearEndChecklist(TAX_TRACKER_YEAR, new Date().getMonth() + 1);
-const requestAiBriefing = () => api.getAiBriefing({ type: 'monthly' });
 
 export default function DashboardPage() {
   const summary = useDashboardQuery(api.getDashboardOverview);
@@ -31,7 +29,6 @@ export default function DashboardPage() {
   const taxTracker = useDashboardQuery(requestTaxTracker);
   const performance = useDashboardQuery(api.getAccountPerformance);
   const yearEndChecklist = useDashboardQuery(requestYearEndChecklist);
-  const aiBriefing = useDashboardQuery(requestAiBriefing);
   const overview = summary.data;
 
   // 요약만 화면 전체에 필요하며 나머지 조회 결과는 각 카드에서 처리한다.
@@ -39,7 +36,7 @@ export default function DashboardPage() {
   if (summary.status === 'error' || !overview) {
     return (
       <div className={styles.dashboard}>
-        <PageHeader title="대시보드" />
+        <PageHeader title="대시보드" actions={<Link href="/ai-briefing" className="btn btn-secondary">AI 브리핑</Link>} />
         <div className="card">
           <DashboardQueryError message="대시보드 요약을 불러오지 못했습니다." onRetry={summary.reload} />
         </div>
@@ -49,7 +46,7 @@ export default function DashboardPage() {
 
   return (
     <div className={styles.dashboard}>
-      <PageHeader title="대시보드" />
+      <PageHeader title="대시보드" actions={<Link href="/ai-briefing" className="btn btn-secondary">AI 브리핑</Link>} />
       <DashboardAlerts overview={overview} />
       <p className="text-muted mb-4 text-[13px]">기준: {formatAsOf(overview.as_of)}</p>
 
@@ -131,8 +128,6 @@ export default function DashboardPage() {
         <TaxCardSummary query={taxTracker} />
 
         <YearEndChecklistCard query={yearEndChecklist} />
-
-        <AiBriefingCard query={aiBriefing} />
 
         <InsightCards overview={overview} />
       </div>

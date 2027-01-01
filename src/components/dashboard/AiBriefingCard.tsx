@@ -68,7 +68,7 @@ export function AiBriefingCard({ query }: Props) {
 
   // 월간 외 탭은 선택 시 캐시 조회 API로 지연 불러온다.
   // 로딩 표시는 탭 클릭 핸들러에서 미리 켜고, effect는 예약된 조회만 수행한다.
-  // 월간 초기값은 대시보드 query.data를 그대로 폴백으로 쓰므로 별도 동기화 effect가 필요 없다.
+  // 월간 초기값은 페이지의 query.data를 그대로 폴백으로 쓰므로 별도 동기화 effect가 필요 없다.
   useEffect(() => {
     if (loadingType === null || loadingType !== activeType) return;
     if (reportsByType[loadingType]) return;
