@@ -982,18 +982,18 @@ function TransactionForm({
                   type="button"
                   aria-pressed={selectedTaxTags.includes(CASH_RECEIPT_TAG)}
                   onClick={() => handleToggleTaxTag(CASH_RECEIPT_TAG)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
+                  className={`flex w-full items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all active:scale-[0.99] touch-manipulation ${
                     selectedTaxTags.includes(CASH_RECEIPT_TAG)
                       ? 'border-emerald-400 bg-emerald-100 text-emerald-800'
                       : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-500'
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <span className="text-base shrink-0">{CASH_RECEIPT_TAG_META.icon}</span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1 text-xs font-bold">
+                      <div className="flex items-center gap-1 whitespace-nowrap text-xs font-bold">
                         <span>{CASH_RECEIPT_TAG_META.label}</span>
-                        <span className="rounded bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-700">
+                        <span className="shrink-0 rounded bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-700">
                           {CASH_RECEIPT_TAG_META.ratePercent}%
                         </span>
                       </div>
@@ -1001,7 +1001,7 @@ function TransactionForm({
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                    className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${
                       selectedTaxTags.includes(CASH_RECEIPT_TAG)
                         ? 'border-emerald-300 bg-emerald-200 text-emerald-800'
                         : 'border-gray-300 bg-gray-100 text-gray-500'
@@ -1015,21 +1015,21 @@ function TransactionForm({
                   type="button"
                   aria-pressed={selectedTaxTags.includes(CASH_RECEIPT_UNISSUED_TAG)}
                   onClick={() => handleToggleTaxTag(CASH_RECEIPT_UNISSUED_TAG)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all active:scale-[0.99] touch-manipulation ${
+                  className={`flex w-full items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all active:scale-[0.99] touch-manipulation ${
                     selectedTaxTags.includes(CASH_RECEIPT_UNISSUED_TAG)
                       ? 'border-slate-400 bg-slate-200/80 text-slate-800'
                       : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-500'
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <span className="text-base shrink-0">{CASH_RECEIPT_UNISSUED_TAG_META.icon}</span>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold">{CASH_RECEIPT_UNISSUED_TAG_META.label}</div>
+                      <div className="whitespace-nowrap text-xs font-bold">{CASH_RECEIPT_UNISSUED_TAG_META.label}</div>
                       <p className="mt-0.5 truncate text-[11px] text-gray-500">공제 제외 확정</p>
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                    className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${
                       selectedTaxTags.includes(CASH_RECEIPT_UNISSUED_TAG)
                         ? 'border-slate-400 bg-slate-300/70 text-slate-800'
                         : 'border-gray-300 bg-gray-100 text-gray-500'
