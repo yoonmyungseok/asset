@@ -1,8 +1,32 @@
 #!/bin/bash
-PID=$(lsof -ti :4000 || true)
-if [ -n "$PID" ]; then
-    kill -9 $PID
-    echo "Stopped server on port 4000 (PID: $PID)"
+
+# 환경 변수 및 PATH 설정
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+# LSOF_BIN은 도구 위치 지정용(테스트 격리용)이며 기본값은 PATH 탐색이다.
+PORT="${ASSET_PORT:-4000}"
+LSOF_BIN="${LSOF_BIN:-lsof}"
+PID=$("$LSOF_BIN" -ti :"$PORT" || true)
+
+if [ -z "$PID" ]; then
+    echo "No process running on port ${PORT}"
+    exit 0
+fi
+
+# 먼저 우아하게 종료(SIGTERM)하고 최대 10초 대기한 뒤,
+# 그래도 남아 있으면 SIGKILL한다. PID가 여러 개일 수 있어 unquoted로 둔다.
+kill $PID || true
+for _ in $(seq 1 10); do
+    sleep 1
+    if [ -z "$("$LSOF_BIN" -ti :"$PORT" || true)" ]; then
+        break
+    fi
+done
+
+REMAINING=$("$LSOF_BIN" -ti :"$PORT" || true)
+if [ -n "$REMAINING" ]; then
+    kill -9 $REMAINING || true
+    echo "Stopped server on port ${PORT} (SIGKILL: $REMAINING)"
 else
-    echo "No process running on port 4000"
+    echo "Stopped server on port ${PORT} (PID: $PID)"
 fi

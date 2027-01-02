@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 4000",
-    "build": "prisma generate && next build",
+    "build": "bash scripts/build.sh",
     "db:push": "tsx scripts/run-prisma.ts db push",
     "db:migrate-care": "tsx scripts/migrate-self-care-db.ts",
     "start": "next start -p 4000",

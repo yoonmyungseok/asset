@@ -33,6 +33,7 @@ export function useRefresh() {
 const NAV_ITEMS = [
   { href: '/', label: '대시보드', exact: true },
   { href: '/ai-briefing', label: 'AI 브리핑' },
+  { href: '/asset-coach', label: '목표 코치' },
   { href: '/ledger', label: '가계부' },
   { href: '/investment', label: '자산' },
   { href: '/cards', label: '카드 혜택' },
@@ -51,7 +52,7 @@ interface MobileNavItem {
 }
 
 const MOBILE_NAV_ITEMS: MobileNavItem[] = [
-  { href: '/', label: '홈', matchPrefixes: ['/', '/ai-briefing'], icon: HomeIcon },
+  { href: '/', label: '홈', matchPrefixes: ['/', '/ai-briefing', '/asset-coach'], icon: HomeIcon },
   { href: '/investment', label: '자산', matchPrefixes: ['/investment', '/cards'], icon: InvestmentIcon },
   { href: '/ledger', label: '가계부', icon: LedgerIcon },
   {

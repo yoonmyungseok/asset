@@ -36,7 +36,7 @@ asset/
 │   │   ├── diet/, food-settings/
 │   │   └── settings/[[...slug]]/
 │   ├── components/
-│   │   ├── dashboard/          # AiBriefingCard, YearEndChecklistCard 등
+│   │   ├── dashboard/          # AiBriefingCard, SavingsGoalCard, YearEndChecklistCard 등
 │   │   ├── layout/             # AppLayout, AppInitializer
 │   │   └── care/               # 건강 UI
 │   │       ├── ui/             # Button, Modal, Toast, …
