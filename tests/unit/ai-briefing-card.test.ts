@@ -78,6 +78,21 @@ describe("AiBriefingCard (Phase G4-3)", () => {
     await waitFor(() => expect(api.getAiBriefing).toHaveBeenCalledWith({ type: "weekly" }));
   });
 
+  it.each([
+    ["weekly", "주간", "2027-01-01", /주간 기준일 2027-01-01 · 생성/],
+    ["portfolio", "포트폴리오", "2027-01", /포트폴리오 기준 월 2027-01 · 생성/],
+    ["tax", "세금", "2027-01", /세금 기준 월 2027-01 · 생성/],
+  ] as const)("비월간 탭(%s)에도 기준 기간과 생성 시각을 표시한다", async (type, label, periodKey, pattern) => {
+    const base = buildBriefing();
+    const target = buildBriefing({ report_type: type, period_key: periodKey, report: { ...base.report!, headline: `${label} 결과` } });
+    vi.spyOn(api, "getAiBriefing").mockResolvedValue(target);
+    render(React.createElement(AiBriefingCard, { query: { status: "success", data: base, reload: vi.fn() } }));
+    fireEvent.click(screen.getByRole("tab", { name: label }));
+    await screen.findByText(`${label} 결과`);
+    expect(screen.getByText(pattern)).toBeTruthy();
+    expect(screen.queryByText(/가계부 집계 월/)).toBeNull();
+  });
+
   it("월간 조회 중이나 오류일 때 생성을 막고 조회 재시도를 제공한다", () => {
     const generate = vi.spyOn(api, "generateAiBriefing");
     const reload = vi.fn();

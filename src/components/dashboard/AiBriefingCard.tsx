@@ -301,14 +301,18 @@ export function AiBriefingCard({ query }: Props) {
         </p>
       ) : (
         <div className="space-y-4">
-          {activeType === 'monthly' && (
-            <p className="text-xs text-gray-500">
-              가계부 집계 월 {data.period_key} 전체
-              {data.created_at && !Number.isNaN(Date.parse(data.created_at)) && (
-                <> · 생성 {new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.created_at))}</>
-              )}
-            </p>
-          )}
+          <p className="text-xs text-gray-500">
+            {activeType === 'monthly'
+              ? `가계부 집계 월 ${data.period_key} 전체`
+              : activeType === 'weekly'
+                ? `주간 기준일 ${data.period_key}`
+                : activeType === 'portfolio'
+                  ? `포트폴리오 기준 월 ${data.period_key}`
+                  : `세금 기준 월 ${data.period_key}`}
+            {data.created_at && !Number.isNaN(Date.parse(data.created_at)) && (
+              <> · 생성 {new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.created_at))}</>
+            )}
+          </p>
           {comparison && (
             <section>
               <h4 className="mb-1.5 text-xs font-semibold text-gray-700">핵심 변화</h4>
