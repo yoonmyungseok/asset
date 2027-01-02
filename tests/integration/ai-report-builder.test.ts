@@ -235,6 +235,9 @@ describe("buildSanitizedAssetReport (Phase G1 integration)", () => {
     ).toBe(true);
     expect(result.payload.cashflow?.subscription_monthly_total).toBe("17000");
     expect(result.payload.cashflow?.subscription_count).toBe(1);
+    // 일반 카드대금: 신용카드 연결 부채 1건, 잔액 합계만 포함 (이름·기관명 없음은 위 금지 목록으로 검증)
+    expect(result.payload.cashflow?.surplus_allocation.card_balance_count).toBe(1);
+    expect(result.payload.cashflow?.surplus_allocation.card_balance_total).toBe("600000");
     if (rule2027) {
       expect(result.payload.tax?.total_salary).toBe(68_000_000);
     }

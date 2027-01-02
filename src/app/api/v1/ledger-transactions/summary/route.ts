@@ -255,6 +255,7 @@ export async function GET(request: NextRequest) {
             annual_rate_percent: item.annualRatePercent,
             allocated: item.allocated,
             skipped_reason: item.skippedReason,
+            is_card_balance: item.isCardBalance,
           })),
         },
         pension: {

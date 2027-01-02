@@ -54,7 +54,10 @@ import {
   loadSettlementTransactionsForRange,
   prevCalendarMonth,
 } from "@/lib/services/ledger-comparison";
-import { getMonthlySurplusAllocation } from "@/lib/services/surplus-allocation";
+import {
+  getMonthlySurplusAllocation,
+  summarizeCardBalances,
+} from "@/lib/services/surplus-allocation";
 import { getTargetAllocationSummary } from "@/lib/services/target-allocations";
 import { getTaxCardTracker } from "@/lib/services/tax-card-tracker";
 import { getTaxSavingSimulation } from "@/lib/services/tax-saving-simulator";
@@ -368,6 +371,8 @@ export async function buildSanitizedAssetReport(
       reportType === "monthly" ? buildMonthlyComparison(db, year, month, todayKst) : null,
     ]);
 
+    const cardBalances = summarizeCardBalances(surplus.debts.items);
+
     if (reportType === "monthly") payload.monthly_comparison = monthlyComparison;
     const comparisonRate = (current: string, previous: string) => {
       const base = new Decimal(previous);
@@ -411,6 +416,8 @@ export async function buildSanitizedAssetReport(
       surplus_allocation: {
         emergency_allocated: roundWon(surplus.emergency.allocated),
         debts_allocated: roundWon(surplus.debts.allocated),
+        card_balance_total: roundWon(cardBalances.total),
+        card_balance_count: cardBalances.count,
         pension_allocated: roundWon(surplus.pension.allocated),
         isa_allocated: roundWon(surplus.isa.allocated),
         general_allocated: roundWon(surplus.general.allocated),

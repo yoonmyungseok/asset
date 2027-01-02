@@ -85,6 +85,8 @@ function buildSamplePayload(
       surplus_allocation: {
         emergency_allocated: "0",
         debts_allocated: "0",
+        card_balance_total: "2583522",
+        card_balance_count: 2,
         pension_allocated: "1000000",
         isa_allocated: "1000000",
         general_allocated: "1000000",

@@ -42,6 +42,8 @@ function buildSummary(overrides?: Partial<NarrationRuleSummary>): NarrationRuleS
     subscription_names: ["테스트구독"],
     emergency_allocated: "0",
     debts_allocated: "0",
+    card_balance_total: "0",
+    card_balance_count: 0,
     pension_allocated: "0",
     isa_allocated: "0",
     ...overrides,
@@ -86,6 +88,8 @@ describe("toNarrationRuleSummary", () => {
         "subscription_names",
         "emergency_allocated",
         "debts_allocated",
+        "card_balance_total",
+        "card_balance_count",
         "pension_allocated",
         "isa_allocated",
       ].sort(),
@@ -134,6 +138,19 @@ describe("buildTemplateNarration", () => {
       }),
     );
     expect(text).toContain("쿠팡와우·아이클라우드로 월 합계 28,990원입니다.");
+  });
+
+  it("한 줄로 CARD_BALANCE 집계를 포함하고 카드대금이 없으면 생략한다", () => {
+    const withCards = buildTemplateNarration(
+      buildSummary({ card_balance_count: 2, card_balance_total: "2583522" }),
+    );
+    expect(withCards).toContain(
+      "일반 카드대금 2건 2,583,522원은 다음 결제일에 납부 예정이라 고금리 상환 대상에서 제외됩니다.",
+    );
+    expect(withCards.match(/일반 카드대금/g)).toHaveLength(1);
+
+    const withoutCards = buildTemplateNarration(buildSummary());
+    expect(withoutCards).not.toContain("일반 카드대금");
   });
 
   it("states balanced months without overruns", () => {

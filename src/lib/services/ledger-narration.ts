@@ -15,7 +15,10 @@ import {
 } from "@/lib/ai/sanitize";
 import { ServiceError } from "@/lib/service-error";
 import type { DeficitResponse } from "@/lib/services/deficit-response";
-import type { MonthlySurplusAllocationResult } from "@/lib/services/surplus-allocation";
+import {
+  summarizeCardBalances,
+  type MonthlySurplusAllocationResult,
+} from "@/lib/services/surplus-allocation";
 import { formatMoney } from "@/lib/utils/format";
 
 export const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
@@ -61,6 +64,9 @@ export type NarrationRuleSummary = {
   subscription_names: string[];
   emergency_allocated: string;
   debts_allocated: string;
+  /** 일반 카드대금(CARD_BALANCE) 잔액 합계 — 카드 이름·식별자는 포함하지 않는다 */
+  card_balance_total: string;
+  card_balance_count: number;
   pension_allocated: string;
   isa_allocated: string;
 };
@@ -95,6 +101,7 @@ export function toNarrationRuleSummary(
   surplus: MonthlySurplusAllocationResult,
   deficit: DeficitResponse,
 ): NarrationRuleSummary {
+  const cardBalances = summarizeCardBalances(surplus.debts.items);
   return {
     year,
     month,
@@ -121,6 +128,8 @@ export function toNarrationRuleSummary(
     subscription_names: deficit.subscriptions.items.map((item) => item.name),
     emergency_allocated: decimalText(surplus.emergency.allocated),
     debts_allocated: decimalText(surplus.debts.allocated),
+    card_balance_total: decimalText(cardBalances.total),
+    card_balance_count: cardBalances.count,
     pension_allocated: decimalText(surplus.pension.allocated),
     isa_allocated: decimalText(surplus.isa.allocated),
   };
@@ -189,7 +198,11 @@ export function buildTemplateNarration(summary: NarrationRuleSummary): string {
     summary.subscription_names.length > 0 && lastSubscription
       ? ` 구독은 ${summary.subscription_names.join("·")}${selectEuroParticle(lastSubscription)} 월 합계 ${formatWon(summary.subscription_monthly_total)}입니다.`
       : "";
-  return `${head}${overrunText}${increaseText}${fixedText}${subscriptionText}`;
+  const cardBalanceText =
+    summary.card_balance_count > 0
+      ? ` 일반 카드대금 ${summary.card_balance_count}건 ${formatWon(summary.card_balance_total)}은 다음 결제일에 납부 예정이라 고금리 상환 대상에서 제외됩니다.`
+      : "";
+  return `${head}${overrunText}${increaseText}${fixedText}${subscriptionText}${cardBalanceText}`;
 }
 
 export type NarrationResult = {

@@ -218,6 +218,7 @@ export interface LedgerSummarySurplusAllocation {
       annual_rate_percent: string | null;
       allocated: string;
       skipped_reason: string | null;
+      is_card_balance: boolean;
     }[];
   };
   pension: {

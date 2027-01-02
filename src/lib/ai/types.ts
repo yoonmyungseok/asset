@@ -113,6 +113,9 @@ export type SanitizedCashflowSection = {
   surplus_allocation: {
     emergency_allocated: string;
     debts_allocated: string;
+    /** 일반 카드대금(CARD_BALANCE) 잔액 합계 — 카드 이름·식별자 없이 건수·합계만 포함 */
+    card_balance_total: string;
+    card_balance_count: number;
     pension_allocated: string;
     isa_allocated: string;
     general_allocated: string;

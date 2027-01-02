@@ -162,6 +162,7 @@ export const ledgerSummarySurplusDebtItemSchema = z.object({
   annual_rate_percent: decimalSchema.nullable(),
   allocated: decimalSchema,
   skipped_reason: z.string().nullable(),
+  is_card_balance: z.boolean().optional().default(false),
 });
 
 export const ledgerSummarySurplusAllocationSchema = z.object({

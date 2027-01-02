@@ -264,6 +264,25 @@ export function computeSurplusAllocation(
   };
 }
 
+/**
+ * 일반 카드대금(CARD_BALANCE) 항목의 건수·잔액 합계를 집계한다.
+ * 카드 이름·식별자는 포함하지 않으므로 서술·AI 브리핑 등 비식별 집계에 그대로 쓸 수 있다.
+ */
+export function summarizeCardBalances(
+  items: Pick<SurplusDebtAllocation, "balance" | "skippedReason" | "isCardBalance">[],
+): { total: Decimal; count: number } {
+  const cardBalances = items.filter(
+    (item) => item.isCardBalance === true || item.skippedReason === "CARD_BALANCE",
+  );
+  return {
+    total: cardBalances.reduce(
+      (sum, item) => sum.plus(item.balance),
+      new Decimal(0),
+    ),
+    count: cardBalances.length,
+  };
+}
+
 export type MonthlySurplusAllocationResult = SurplusAllocation & {
   emergency_target_months: number;
   high_interest_rate_threshold: Decimal;

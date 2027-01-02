@@ -82,6 +82,48 @@ describe("ledger narration API (M3-6)", () => {
     expect(data.text.length).toBeGreaterThan(0);
   });
 
+  it("template narration aggregates CARD_BALANCE card balances in one line", async () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+
+    // 일반 카드대금 2건(합계 200,000원) + 고금리 대출 1건(카드 집계에 포함되면 안 됨)
+    for (const [type, name, balance, interest] of [
+      ["credit_card", "카드대금 A", 123000, null],
+      ["credit_card", "카드대금 B", 77000, null],
+      ["loan", "고금리 대출", 500000, 12],
+    ] as const) {
+      const res = await apiClient.post("/api/v1/liabilities", {
+        json: {
+          type,
+          name,
+          original_amount: balance,
+          current_balance: balance,
+          interest_rate: interest,
+        },
+      });
+      expect(res.status).toBe(201);
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("connect refused");
+      }),
+    );
+
+    const res = await apiClient.post("/api/v1/ledger-narration", { json: { year, month } });
+    expect(res.status).toBe(200);
+    const data = await res.json<{ text: string; source: string }>();
+    expect(data.source).toBe("template");
+    expect(data.text).toContain(
+      "일반 카드대금 2건 200,000원은 다음 결제일에 납부 예정이라 고금리 상환 대상에서 제외됩니다.",
+    );
+    // 카드 이름은 집계 요약에 포함되지 않는다
+    expect(data.text).not.toContain("카드대금 A");
+    expect(data.text).not.toContain("카드대금 B");
+  });
+
   it("rejects out-of-range months", async () => {
     const res = await apiClient.post("/api/v1/ledger-narration", {
       json: { year: 2027, month: 13 },

@@ -17,6 +17,7 @@ const SKIPPED_REASON_LABELS: Record<string, string> = {
   NO_RATE: '금리 미입력',
   BELOW_THRESHOLD: '기준 미만',
   NO_BALANCE: '잔액 없음',
+  CARD_BALANCE: '카드대금',
 };
 
 function formatSkippedReason(reason: string | null): string | null {
@@ -53,6 +54,11 @@ export default function SurplusRecommendationCard({ allocation, year }: Props) {
   const highInterestThreshold = allocation.high_interest_rate_threshold;
   const emergencyMonths = allocation.emergency_target_months;
 
+  const isCardBalanceItem = (debt: (typeof allocation.debts.items)[number]) =>
+    debt.is_card_balance === true || debt.skipped_reason === 'CARD_BALANCE';
+  const interestDebts = allocation.debts.items.filter((debt) => !isCardBalanceItem(debt));
+  const cardBalances = allocation.debts.items.filter((debt) => isCardBalanceItem(debt));
+
   return (
     <section
       aria-label="잉여 자금 배분 추천"
@@ -72,6 +78,7 @@ export default function SurplusRecommendationCard({ allocation, year }: Props) {
           <p className="mt-1 text-xs leading-relaxed text-gray-500">
             실소비 기준(수입 − 실소비) 잉여금을 비상금 → 고금리 부채(연 {highInterestThreshold}% 이상)
             {' '}→ 연금 세액공제 → ISA → 일반 투자 순으로 배분합니다.
+            일반 카드대금은 결제 예정액이라 고금리 상환 대상에서 제외됩니다.
           </p>
         </div>
         <div className="shrink-0 sm:text-right">
@@ -145,17 +152,19 @@ export default function SurplusRecommendationCard({ allocation, year }: Props) {
                 <span className="text-sm font-semibold text-gray-900">
                   고금리 부채 상환 (연 {highInterestThreshold}% 이상)
                 </span>
-                {allocation.debts.items.length === 0 && (
+                {interestDebts.length === 0 && (
                   <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500">
                     대상 없음
                   </span>
                 )}
               </div>
-              {allocation.debts.items.length === 0 ? (
-                <p className="mt-1 text-xs text-gray-500">등록된 활성 부채가 없습니다.</p>
+              {interestDebts.length === 0 ? (
+                <p className="mt-1 text-xs text-gray-500">
+                  금리가 필요한 활성 부채가 없습니다. 일반 카드대금은 아래에 따로 표시됩니다.
+                </p>
               ) : (
                 <ul className="mt-2 flex flex-col gap-1.5 border-t border-gray-200 pt-2">
-                  {allocation.debts.items.map((debt, idx) => {
+                  {interestDebts.map((debt, idx) => {
                     const debtAlloc = Number(debt.allocated);
                     return (
                       <li
@@ -174,7 +183,7 @@ export default function SurplusRecommendationCard({ allocation, year }: Props) {
                               ? `연 ${debt.annual_rate_percent}%`
                               : '금리 미입력'}
                           </span>
-                          {debt.skipped_reason && (
+                          {debt.skipped_reason && debt.skipped_reason !== 'NO_RATE' && (
                             <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500">
                               {formatSkippedReason(debt.skipped_reason)}
                             </span>
@@ -191,6 +200,35 @@ export default function SurplusRecommendationCard({ allocation, year }: Props) {
                     );
                   })}
                 </ul>
+              )}
+              {cardBalances.length > 0 && (
+                <div className="mt-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+                  <p className="text-xs font-semibold text-gray-700">
+                    일반 카드대금 (금리 대상 아님 · {cardBalances.length}건)
+                  </p>
+                  <ul className="mt-1.5 flex flex-col gap-1.5">
+                    {cardBalances.map((debt, idx) => (
+                      <li
+                        key={`card-${debt.key}-${idx}`}
+                        className="flex flex-col gap-0.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0 flex flex-wrap items-center gap-1.5 text-gray-600">
+                          <span className="font-medium text-gray-700">{debt.key}</span>
+                          <span className="text-gray-500">·</span>
+                          <span className="tabular-nums text-gray-500">
+                            잔액 {formatMoney(debt.balance)}
+                          </span>
+                        </div>
+                        <span className="shrink-0 whitespace-nowrap tabular-nums text-gray-500">
+                          결제 예정
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-gray-500">
+                    다음 결제일에 납부 예정이라 고금리 상환 대상에서 제외됩니다.
+                  </p>
+                </div>
               )}
             </div>
             <div className="shrink-0 sm:self-start sm:text-right">

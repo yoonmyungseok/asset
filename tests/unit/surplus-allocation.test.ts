@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   computeSurplusAllocation,
+  summarizeCardBalances,
   type SurplusAllocationInput,
 } from "@/lib/services/surplus-allocation";
 
@@ -233,5 +234,76 @@ describe("computeSurplusAllocation", () => {
     expect(result.pension.allocated.toFixed(2)).toBe("100000.25");
     expect(result.isa.allocated.toFixed(2)).toBe("200000.35");
     expect(result.general.allocated.toFixed(2)).toBe("699999.10");
+  });
+
+  it("일반 카드대금은 금리와 무관하게 CARD_BALANCE로 분리하고 배분하지 않는다", () => {
+    const result = computeSurplusAllocation(
+      baseInput({
+        debts: [
+          {
+            key: "신용카드 결제액",
+            balance: new Decimal(500_000),
+            annualRatePercent: null,
+            isCardBalance: true,
+          },
+          {
+            key: "고금리 대출",
+            balance: new Decimal(300_000),
+            annualRatePercent: new Decimal(12),
+          },
+        ],
+      }),
+    );
+
+    const byKey = new Map(result.debts.items.map((item) => [item.key, item]));
+    expect(byKey.get("신용카드 결제액")?.skippedReason).toBe("CARD_BALANCE");
+    expect(byKey.get("신용카드 결제액")?.isCardBalance).toBe(true);
+    expect(byKey.get("신용카드 결제액")?.allocated.toFixed()).toBe("0");
+    expect(byKey.get("고금리 대출")?.skippedReason).toBeNull();
+    expect(byKey.get("고금리 대출")?.allocated.toFixed()).toBe("300000");
+    // 카드대금은 고금리 부채 집계에서 제외된다
+    expect(result.debts.allocated.toFixed()).toBe("300000");
+  });
+
+  it("카드대금은 금리순 정렬에서 뒤로 밀리고 이자부채가 먼저 소진된다", () => {
+    const result = computeSurplusAllocation(
+      baseInput({
+        income: new Decimal(4_000_000),
+        netExpense: new Decimal(3_000_000),
+        debts: [
+          {
+            key: "카드대금",
+            balance: new Decimal(900_000),
+            annualRatePercent: new Decimal(15),
+            isCardBalance: true,
+          },
+          {
+            key: "대출",
+            balance: new Decimal(500_000),
+            annualRatePercent: new Decimal(8),
+          },
+        ],
+        pensionRemaining: new Decimal(0),
+        isaRemaining: new Decimal(0),
+      }),
+    );
+
+    expect(result.debts.items[0].key).toBe("대출");
+    expect(result.debts.items[1].key).toBe("카드대금");
+    expect(result.debts.items[1].skippedReason).toBe("CARD_BALANCE");
+  });
+
+  it("summarizeCardBalances는 카드대금만 건수·합계로 집계한다", () => {
+    const summary = summarizeCardBalances([
+      { balance: new Decimal(1854212), skippedReason: "CARD_BALANCE", isCardBalance: true },
+      { balance: new Decimal(729310), skippedReason: "CARD_BALANCE", isCardBalance: true },
+      { balance: new Decimal(500000), skippedReason: null, isCardBalance: false },
+      { balance: new Decimal(300000), skippedReason: "NO_RATE", isCardBalance: false },
+    ]);
+
+    expect(summary.count).toBe(2);
+    expect(summary.total.toFixed()).toBe("2583522");
+    expect(summarizeCardBalances([]).count).toBe(0);
+    expect(summarizeCardBalances([]).total.toFixed()).toBe("0");
   });
 });
