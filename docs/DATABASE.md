@@ -33,6 +33,8 @@
 | `AccountType` | 계좌 유형 마스터 |
 | `Account` | 계좌·현금 잔액 |
 | `AccountTargetAllocation` | 계좌별 목표 비중·허용 밴드 (M4-2, 계좌당 1행) |
+| `SavingsGoal` | 모으기 목표 금액·목표월·포함 계좌 ID (단일 행) |
+| `SavingsCoachReview` | 행동 대상 월·계좌 구성 버전·기준월 순이체·제안 근거 보관 |
 | `Holding` | 보유 종목·예금 등 |
 | `InvestmentTransaction` | 매수·매도·입출금 등 |
 | `AccountYearlyLimit` | 연간 납입 한도 |
@@ -97,6 +99,8 @@ npm run db:migrate
 | `20261228000000_add_budgets` | `Budget` 테이블 (M3-1: 최상위 지출 카테고리·월 단위 예산) |
 | `20261227140000_add_account_target_allocations` | `AccountTargetAllocation` 테이블 (M4-2: 계좌별 목표 비중·허용 밴드) |
 | `20270101120000_add_ledger_linked_transaction` | `LedgerTransaction.linked_transaction_id` 컬럼·self-FK(`ON DELETE SET NULL`)·인덱스 (더치페이 원거래 연결, S1) |
+| `20270102100000_add_savings_goal` | `SavingsGoal` 테이블 추가 |
+| `20270102110000_savings_coach_reviews` | 계좌 구성 버전과 월간 행동 기록 추가 |
 
 개발 중 스키마만 맞출 때: `npm run db:push` (팀 정책에 따름).
 

@@ -197,6 +197,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ year, month, ...(provider ? { provider } : {}) }),
     }),
+  getSavingsGoal: () => request<import('@/types/api').SavingsGoalResponse>('/savings-goal'),
+  getSavingsCoach: () => request<import('@/types/api').SavingsCoachResponse>('/savings-goal/coach'),
+  createSavingsCoach: () => request<void>('/savings-goal/coach', { method: 'POST' }),
+  saveSavingsGoal: (settings: import('@/types/api').SavingsGoalSettings) =>
+    request<void>('/savings-goal', { method: 'PUT', body: JSON.stringify(settings) }),
   getAiBriefing: (options?: {
     type?: import('@/types/api').AiBriefingReportType;
     year?: number;

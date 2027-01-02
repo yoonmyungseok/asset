@@ -120,6 +120,29 @@ model AccountTargetAllocation {
   @@map("account_target_allocations")
 }
 
+model SavingsGoal {
+  id            Int     @id
+  target_amount Decimal
+  target_month  String
+  account_ids   Json
+  account_revision Int @default(0)
+
+  @@map("savings_goals")
+}
+
+model SavingsCoachReview {
+  id Int @id @default(autoincrement())
+  action_month String
+  account_revision Int
+  account_ids Json
+  baseline_month String
+  baseline_amount String?
+  actions Json
+
+  @@unique([action_month, account_revision])
+  @@map("savings_coach_reviews")
+}
+
 model Category {
   id         Int     @id @default(autoincrement())
   parent_id  Int?

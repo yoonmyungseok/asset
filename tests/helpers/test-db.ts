@@ -6,6 +6,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 let testDbPath: string | null = null;
 
 const USER_TABLES = [
+  "savings_coach_reviews",
+  "savings_goals",
   "ledger_transaction_tags",
   "ledger_transactions",
   "tags",

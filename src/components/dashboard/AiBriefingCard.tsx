@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import Link from 'next/link';
 import { api } from '@/lib/api/client';
@@ -11,6 +11,8 @@ import styles from '@/app/dashboard.module.css';
 
 type Props = {
   query: DashboardQuery<AiBriefingResponse>;
+  monthlyContent?: ReactNode;
+  onMonthlyRefresh?: () => Promise<void>;
 };
 
 const SOURCE_BADGE: Record<AiBriefingSource, { label: string; className: string }> = {
@@ -56,7 +58,7 @@ const STATUS_STYLE: Record<string, { label: string; className: string }> = {
   action: { label: '조치 필요', className: 'border-rose-200 bg-rose-50 text-rose-700' },
 };
 
-export function AiBriefingCard({ query }: Props) {
+export function AiBriefingCard({ query, monthlyContent, onMonthlyRefresh }: Props) {
   const [activeType, setActiveType] = useState<AiBriefingReportType>('monthly');
   const [reportsByType, setReportsByType] = useState<
     Partial<Record<AiBriefingReportType, AiBriefingResponse>>
@@ -163,7 +165,10 @@ export function AiBriefingCard({ query }: Props) {
     setRefreshing(true);
     setRefreshError(null);
     try {
-      const result = await api.getAiBriefing({ type: activeType });
+      const [result] = await Promise.all([
+        api.getAiBriefing({ type: activeType }),
+        activeType === 'monthly' ? onMonthlyRefresh?.() : undefined,
+      ]);
       setReportsByType((previous) => ({ ...previous, [activeType]: result }));
       setLoadError(null);
     } catch {
@@ -274,6 +279,7 @@ export function AiBriefingCard({ query }: Props) {
       </div>
 
       <div id="briefing-panel" role="tabpanel" aria-labelledby={`briefing-tab-${activeType}`}>
+      {monthlyContent && <div hidden={activeType !== 'monthly'}>{monthlyContent}</div>}
       {generateError && (
         <p
           role="alert"

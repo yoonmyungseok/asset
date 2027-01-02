@@ -389,6 +389,38 @@ export interface LedgerNarration {
   model?: string;
 }
 
+export type SavingsGoalSettings = {
+  target_amount: string;
+  target_month: string;
+  account_ids: number[];
+};
+
+export type SavingsCoachAction = { category: string; spent: string; budget: string; overrun: string };
+export type SavingsCoachResponse = {
+  proposal: { action_month: string; baseline_month: string; baseline_amount: string | null; actions: SavingsCoachAction[] } | null;
+  current_proposal: { action_month: string; baseline_month: string; baseline_amount: string | null; actions: SavingsCoachAction[] } | null;
+  comparison: { month: string; baseline_month?: string; actions: SavingsCoachAction[]; baseline: string | null; actual: string | null; difference: string | null; status: 'compared' | 'insufficient_data' | 'accounts_changed' } | null;
+};
+
+export type SavingsGoalForecast =
+  | "estimated" | "reached" | "insufficient_history" | "non_positive_pace" | "out_of_range";
+
+export type SavingsGoalResponse = {
+  as_of_date: string;
+  goal: SavingsGoalSettings | null;
+  accounts: Array<{ id: number; name: string; type_name: string }>;
+  unavailable_account_ids: number[];
+  progress: {
+    current_amount: string;
+    remaining_amount: string;
+    progress_percent: number;
+    required_monthly_amount: string | null;
+    monthly_pace: string | null;
+    estimated_month: string | null;
+    forecast: SavingsGoalForecast;
+  } | null;
+};
+
 export type AiBriefingReportType = "monthly" | "weekly" | "portfolio" | "tax";
 export type AiBriefingSource = "gemini" | "ollama" | "template";
 
