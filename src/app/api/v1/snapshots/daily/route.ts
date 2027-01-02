@@ -2,10 +2,8 @@ import type { NextRequest } from "next/server";
 
 import { handleRouteError, jsonOk } from "@/lib/api/route-utils";
 import { prisma } from "@/lib/db";
-import {
-  applySqliteDateRange,
-  parseQueryDateBound,
-} from "@/lib/sqlite-date-filter";
+import { parseQueryDateBound } from "@/lib/sqlite-date-filter";
+import { listDailySnapshots } from "@/lib/services/snapshot-history";
 import { toDecimal } from "@/lib/decimal";
 import { saveDailySnapshot } from "@/lib/services/core";
 
@@ -34,10 +32,7 @@ export async function GET(request: NextRequest) {
     const fromDate = parseQueryDateBound(request.nextUrl.searchParams.get("from_date"), "start");
     const toDate = parseQueryDateBound(request.nextUrl.searchParams.get("to_date"), "end");
 
-    const snapshots = await prisma.dailySnapshot.findMany({
-      where: await applySqliteDateRange({}, "daily_snapshots", fromDate, toDate),
-      orderBy: { snapshot_date: "asc" },
-    });
+    const snapshots = await listDailySnapshots(prisma, fromDate, toDate);
 
     return jsonOk(
       snapshots.map((row) => ({

@@ -8,6 +8,8 @@ import {
 } from "@/lib/sqlite-date-filter";
 import { toDecimal } from "@/lib/decimal";
 import { saveDailySnapshot } from "@/lib/services/core";
+import { includesSnapshotDay } from "@/lib/services/snapshot-history";
+import { getKstDayKey } from "@/lib/utils/kst-date";
 import { normalizeChartDate } from "@/lib/utils/format";
 
 type RouteContext = { params: Promise<{ accountId: string }> };
@@ -27,7 +29,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
       return jsonOk([]);
     }
 
-    await saveDailySnapshot(prisma);
+    const asOf = new Date();
+    if (includesSnapshotDay(getKstDayKey(asOf), fromDate, toDate)) {
+      await saveDailySnapshot(prisma, asOf);
+    }
 
     const rows = await prisma.accountSnapshot.findMany({
       where: {

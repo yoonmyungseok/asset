@@ -18,7 +18,7 @@ import type { AiReportType } from "@/lib/ai/types";
 import { handleRouteError, jsonOk, parseJsonBody } from "@/lib/api/route-utils";
 import { prisma } from "@/lib/db";
 import { ServiceError } from "@/lib/service-error";
-import { getKstDateString } from "@/lib/services/account-sheets-config";
+import { getKstDateString } from "@/lib/utils/kst-date";
 
 const reportTypeSchema = z.enum(["monthly", "weekly", "portfolio", "tax"]);
 

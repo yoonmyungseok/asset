@@ -24,6 +24,8 @@
 | GET | `/api/v1/dashboard/cashflow-trend` |
 | GET | `/api/v1/dashboard/account-performance` |
 
+`GET /api/v1/dashboard/net-worth-trend`의 날짜 범위(`from_date`, `to_date`)는 `YYYY-MM-DD`로 지정할 수 있으며, 날짜만 지정하면 KST 일자 라벨을 포함 범위로 사용한다. 종료일 기본값은 오늘(KST)이다. `range=all`은 시작일 기본 제한을 해제한다. 조회 범위에 오늘이 포함된 경우에만 오늘 스냅샷을 갱신한다. `overview`와 AI 브리핑은 오늘(KST)보다 이전인 최신 스냅샷을 순자산 변동의 비교 기준으로 사용한다.
+
 ## Accounts & limits
 
 | Method | Path |
@@ -152,6 +154,8 @@
 | GET, POST | `/api/v1/snapshots/daily` |
 | GET | `/api/v1/snapshots/accounts/[accountId]` |
 | GET | `/api/v1/institutions` |
+
+신규 순자산·계좌·부채 스냅샷의 일자는 KST로 결정하며, 저장 시 날짜 라벨을 같은 날짜의 UTC 자정으로 인코딩한다. 기존 스냅샷의 일자와 값은 일괄 변환하지 않는다. `POST /api/v1/snapshots/daily`와 대시보드 새로고침은 오늘 스냅샷을 갱신한다. `GET /api/v1/snapshots/daily`는 읽기 전용이며, 계좌 스냅샷 조회는 요청 범위에 오늘이 포함된 경우에만 오늘 스냅샷을 갱신한다.
 
 `institutions`는 DB가 아니라 `src/lib/data/institutions.ts` 정적 목록을 반환한다.
 

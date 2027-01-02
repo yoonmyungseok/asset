@@ -20,7 +20,7 @@ import {
   parseMetadata,
 } from "@/lib/utils";
 import { ACCOUNT_TYPE_SEEDS } from "@/lib/constants/account-types";
-import { normalizeChartDate } from "@/lib/utils/format";
+import { getKstDayKey } from "@/lib/utils/kst-date";
 import { PREPAID_PAYMENT_METHODS } from "@/lib/utils/tax-deduction-tags";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -305,61 +305,11 @@ export async function aggregateAssets(db: DbClient = prisma): Promise<AssetAggre
   };
 }
 
-export async function cleanupLegacyAccountSnapshots(db: DbClient = prisma): Promise<void> {
-  const rows = await db.accountSnapshot.findMany({
-    select: { id: true, snapshot_date: true },
-  });
-
-  const nonNormalizedIds = rows
-    .filter((row) => row.snapshot_date.getTime() !== normalizeChartDate(row.snapshot_date).getTime())
-    .map((row) => row.id);
-
-  if (nonNormalizedIds.length > 0) {
-    await db.accountSnapshot.deleteMany({
-      where: { id: { in: nonNormalizedIds } },
-    });
-  }
-
-  const accounts = await db.account.findMany({
-    where: { is_active: true },
-    include: { account_type: true },
-  });
-
-  for (const account of accounts) {
-    if (!account.account_type.supports_holdings) {
-      continue;
-    }
-
-    const totalValue = await getAccountTotalValue(db, account);
-    const cashBalance = toDecimal(account.cash_balance);
-    if (!totalValue.gt(cashBalance.plus(10000))) {
-      continue;
-    }
-
-    const snapshots = await db.accountSnapshot.findMany({
-      where: { account_id: account.id },
-      select: { id: true, balance_value: true },
-    });
-
-    const underestimatedIds = snapshots
-      .filter((snapshot) => toDecimal(snapshot.balance_value).lte(cashBalance))
-      .map((snapshot) => snapshot.id);
-
-    if (underestimatedIds.length > 0) {
-      await db.accountSnapshot.deleteMany({
-        where: { id: { in: underestimatedIds } },
-      });
-    }
-  }
-}
-
 export async function saveDailySnapshot(
   db: DbClient = prisma,
-  snapshotDate?: Date,
+  asOf: Date = new Date(),
 ): Promise<DailySnapshot> {
-  await cleanupLegacyAccountSnapshots(db);
-
-  const dateValue = normalizeChartDate(snapshotDate ?? new Date());
+  const dateValue = getKstDayKey(asOf);
   const totals = await aggregateAssets(db);
 
   const snapshot = await db.dailySnapshot.upsert({

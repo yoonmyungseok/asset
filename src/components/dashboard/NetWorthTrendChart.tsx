@@ -11,6 +11,7 @@ import { api } from '@/lib/api/client';
 import { DashboardPlaceholder, DashboardQueryError } from './DashboardLoadState';
 import { useDashboardQuery } from './useDashboardQuery';
 import type { DashboardOverview } from '@/types/api';
+import { getKstDayKey } from '@/lib/utils/kst-date';
 import { dedupeByChartDate, formatMoney, formatPercent } from '@/lib/utils/format';
 import {
   CHART_MARGIN,
@@ -49,21 +50,14 @@ const SERIES = [
 
 type SeriesKey = (typeof SERIES)[number]['key'];
 
-function toDateOnly(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 function rangeToQuery(range: NetWorthTrendRange): { from?: string; to?: string; range?: 'all' } {
   if (range === 'all') {
     return { range: 'all' };
   }
-  const to = new Date();
-  const from = new Date();
-  from.setDate(from.getDate() - RANGE_DAYS[range]);
-  return { from: toDateOnly(from), to: toDateOnly(to) };
+  const todayKey = getKstDayKey(new Date());
+  const from = new Date(todayKey);
+  from.setUTCDate(from.getUTCDate() - RANGE_DAYS[range]);
+  return { from: from.toISOString().slice(0, 10), to: todayKey.toISOString().slice(0, 10) };
 }
 
 function NetWorthDelta({ delta }: { delta: NonNullable<DashboardOverview['net_worth_delta']> }) {

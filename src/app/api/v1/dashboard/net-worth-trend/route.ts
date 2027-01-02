@@ -2,52 +2,30 @@ import type { NextRequest } from "next/server";
 
 import { handleRouteError, jsonOk, formatDateOnly } from "@/lib/api/route-utils";
 import { prisma } from "@/lib/db";
-import {
-  applySqliteDateRange,
-  parseQueryDateBound,
-} from "@/lib/sqlite-date-filter";
+import { parseQueryDateBound } from "@/lib/sqlite-date-filter";
 import { toDecimal } from "@/lib/decimal";
 import { saveDailySnapshot } from "@/lib/services/core";
+import { includesSnapshotDay, listDailySnapshots } from "@/lib/services/snapshot-history";
+import { getKstDayKey } from "@/lib/utils/kst-date";
 
 export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
-    const toDateParam = params.get("to_date");
-    const toDate = toDateParam ? new Date(toDateParam) : new Date();
-    const fromDateParam = params.get("from_date");
-    const rangeAll = params.get("range") === "all";
-    let fromBound;
-    if (fromDateParam) {
-      fromBound = parseQueryDateBound(fromDateParam, "start");
-    } else if (rangeAll) {
-      const earliest = await prisma.dailySnapshot.findFirst({
-        orderBy: { snapshot_date: "asc" },
-        select: { snapshot_date: true },
-      });
-      fromBound = earliest
-        ? parseQueryDateBound(
-            formatDateOnly(
-              earliest.snapshot_date instanceof Date
-                ? earliest.snapshot_date
-                : new Date(earliest.snapshot_date),
-            ),
-            "start",
-          )
-        : parseQueryDateBound(formatDateOnly(toDate), "start");
-    } else {
-      fromBound = parseQueryDateBound(
-        formatDateOnly(new Date(toDate.getTime() - 30 * 24 * 60 * 60 * 1000)),
-        "start",
-      );
+    const asOf = new Date();
+    const todayKey = getKstDayKey(asOf);
+    const toBound = parseQueryDateBound(params.get("to_date")?.trim() || formatDateOnly(todayKey), "end");
+    let fromBound = parseQueryDateBound(params.get("from_date"), "start");
+    if (!fromBound && params.get("range") !== "all") {
+      const start = toBound ? new Date(toBound) : new Date(todayKey);
+      start.setUTCDate(start.getUTCDate() - 30);
+      fromBound = parseQueryDateBound(formatDateOnly(start), "start");
     }
-    const toBound = parseQueryDateBound(toDateParam ?? formatDateOnly(toDate), "end");
 
-    await saveDailySnapshot(prisma, toDate);
-
-    const rows = await prisma.dailySnapshot.findMany({
-      where: await applySqliteDateRange({}, "daily_snapshots", fromBound, toBound),
-      orderBy: { snapshot_date: "asc" },
-    });
+    // 조회 종료일은 저장 일자가 아니다. 조회 범위 안에 있을 때만 오늘 값을 갱신한다.
+    if (includesSnapshotDay(todayKey, fromBound, toBound)) {
+      await saveDailySnapshot(prisma, asOf);
+    }
+    const rows = await listDailySnapshots(prisma, fromBound, toBound);
 
     return jsonOk({
       data: rows.map((row) => ({

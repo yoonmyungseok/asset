@@ -38,7 +38,7 @@ import type {
 import { toDecimal } from "@/lib/decimal";
 import { BUDGET_EXCLUDED_CATEGORY_NAMES } from "@/lib/utils/ledger";
 import { ServiceError } from "@/lib/service-error";
-import { getKstDateString } from "@/lib/services/account-sheets-config";
+import { getKstDateString } from "@/lib/utils/kst-date";
 import { getMonthlyBudgetPerformanceByBasis } from "@/lib/services/budgets";
 import { aggregateAssets, getAccountTotalValue } from "@/lib/services/core";
 import { getDashboardInsights } from "@/lib/services/dashboard-insights";

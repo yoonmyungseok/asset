@@ -3,7 +3,8 @@ import Decimal from "decimal.js";
 
 import { toDecimal } from "@/lib/decimal";
 import { getCashflowMonthComparison } from "@/lib/services/ledger-comparison";
-import { normalizeChartDate } from "@/lib/utils/format";
+import { listDailySnapshots } from "@/lib/services/snapshot-history";
+import { getKstDayKey } from "@/lib/utils/kst-date";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -58,16 +59,8 @@ export async function getNetWorthDelta(
   currentNetWorth: Decimal,
   asOf: Date = new Date(),
 ): Promise<NetWorthDelta | null> {
-  const snapshotCount = await db.dailySnapshot.count();
-  if (snapshotCount <= 1) {
-    return null;
-  }
-
-  const today = normalizeChartDate(asOf);
-  const previous = await db.dailySnapshot.findFirst({
-    where: { snapshot_date: { lt: today } },
-    orderBy: { snapshot_date: "desc" },
-  });
+  const previousDayEnd = new Date(getKstDayKey(asOf).getTime() - 1).toISOString();
+  const previous = (await listDailySnapshots(db, undefined, previousDayEnd)).at(-1);
 
   if (!previous) {
     return null;

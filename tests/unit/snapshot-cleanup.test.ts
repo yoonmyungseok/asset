@@ -4,11 +4,11 @@
 import { describe, expect, it } from "vitest";
 
 import { prisma } from "@/lib/db";
-import { cleanupLegacyAccountSnapshots, getAccountTotalValue, saveDailySnapshot } from "@/lib/services/core";
+import { getAccountTotalValue, saveDailySnapshot } from "@/lib/services/core";
 import { apiClient } from "../helpers/api-client";
 import { getAccountTypeId } from "../helpers/seed-ids";
 
-describe("account snapshot cleanup", () => {
+describe("account snapshot valuation", () => {
   it("stores holdings value for ISA accounts instead of cash only", async () => {
     const isaTypeId = await getAccountTypeId("ISA");
 
@@ -35,7 +35,6 @@ describe("account snapshot cleanup", () => {
     });
     const totalValue = await getAccountTotalValue(prisma, account);
 
-    await cleanupLegacyAccountSnapshots();
     await saveDailySnapshot();
 
     const latest = await prisma.accountSnapshot.findFirst({

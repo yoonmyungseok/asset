@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { prisma } from "@/lib/db";
+import { getKstDateString } from "@/lib/utils/kst-date";
+
+export { getKstDateString };
 
 export type AccountSheetsConfig = {
   enabled: boolean;
@@ -30,15 +33,6 @@ const DEFAULT_CONFIG: AccountSheetsConfig = {
 function getConfigPath(): string {
   // 런타임 설정/상태 파일(.gitignore 대상)이므로 빌드 타임 NFT 파일 추적에서 제외
   return path.join(/* turbopackIgnore: true */ process.cwd(), "data", "asset-sheets-config.json");
-}
-
-export function getKstDateString(date: Date = new Date()): string {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
 }
 
 export function getKstTimeString(date: Date = new Date()): string {

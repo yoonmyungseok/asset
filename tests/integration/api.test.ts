@@ -1,8 +1,8 @@
 /**
  * @vitest-environment node
  */
-import { format, subDays } from "date-fns";
-import { describe, expect, it } from "vitest";
+import { format } from "date-fns";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ACCOUNT_TYPE_SEEDS } from "@/lib/constants/account-types";
 import { prisma } from "@/lib/db";
@@ -19,6 +19,7 @@ const year = todayDate.getFullYear();
 const month = todayDate.getMonth() + 1;
 
 describe("API integration", () => {
+  afterEach(() => vi.useRealTimers());
   it("test_health", async () => {
     const r = await apiClient.get("/api/v1/health");
     expect(r.status).toBe(200);
@@ -892,6 +893,8 @@ describe("API integration", () => {
   });
 
   it("test_liability_and_dashboard", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-01T15:00:01.000Z"));
     await apiClient.post("/api/v1/liabilities", {
       json: { type: "loan", name: "테스트 대출", current_balance: 100000000 },
     });
@@ -914,9 +917,11 @@ describe("API integration", () => {
     expect(data.accounts_summary).toBeTruthy();
     expect(data.cashflow_comparison).toBeTruthy();
 
-    const yesterday = format(subDays(new Date(), 1), "yyyy-MM-dd");
-    await apiClient.get(`/api/v1/dashboard/net-worth-trend?to_date=${yesterday}`);
-    await apiClient.get(`/api/v1/dashboard/net-worth-trend?to_date=${today}`);
+    await prisma.dailySnapshot.create({
+      data: { snapshot_date: new Date("2027-01-01T00:00:00.000Z"), net_worth: -100000000 },
+    });
+    const currentSnapshot = await apiClient.post("/api/v1/snapshots/daily");
+    expect(currentSnapshot.status).toBe(201);
 
     const overviewWithDelta = await (
       await apiClient.get("/api/v1/dashboard/overview")
@@ -924,6 +929,28 @@ describe("API integration", () => {
     expect(overviewWithDelta.net_worth_delta).not.toBeNull();
     expect(overviewWithDelta.net_worth_delta!.change_amount).toBeTruthy();
     expect(overviewWithDelta.net_worth_delta!.change_rate).toBeTruthy();
+  });
+
+  it.each([
+    ["KST 자정 직전", "2027-01-01T14:59:59.000Z", "2026-12-31", "2027-01-01"],
+    ["KST 자정 직후", "2027-01-01T15:00:01.000Z", "2027-01-01", "2027-01-02"],
+    ["UTC 자정 직전", "2027-01-01T23:59:59.000Z", "2027-01-01", "2027-01-02"],
+    ["UTC 자정 직후", "2027-01-02T00:00:01.000Z", "2027-01-01", "2027-01-02"],
+  ])("%s에 KST 일자로 저장하고 이전 일자의 스냅샷과 비교한다", async (_label, instant, previousDate, currentDate) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(instant));
+    await prisma.dailySnapshot.create({
+      data: { snapshot_date: new Date(`${previousDate}T00:00:00.000Z`), net_worth: 1000 },
+    });
+    const snapshot = await apiClient.post("/api/v1/snapshots/daily");
+    expect(snapshot.status).toBe(201);
+    expect(await snapshot.json()).toMatchObject({ snapshot_date: `${currentDate}T00:00:00.000Z` });
+
+    const response = await apiClient.get("/api/v1/dashboard/overview");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      net_worth_delta: { previous_date: previousDate, change_amount: "-1000", change_rate: "-100" },
+    });
   });
 
   it("test_account_limit", async () => {
