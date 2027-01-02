@@ -151,6 +151,7 @@ export interface Card {
   id: number;
   name: string;
   card_type: 'debit' | 'credit';
+  is_group_card?: boolean;
   institution: string | null;
   last_four: string | null;
   linked_account_id: number | null;
@@ -186,7 +187,7 @@ export interface LedgerTransaction {
   to_account_id: number | null;
   account_name: string | null;
   to_account_name: string | null;
-  card: { id: number; name: string; card_type: string; institution: string | null; last_four: string | null } | null;
+  card: { id: number; name: string; card_type: string; is_group_card?: boolean; institution: string | null; last_four: string | null } | null;
   linked_transaction_id?: number | null;
   linked_transaction_summary?: LinkedTransactionSummary | null;
   settled_amount?: string;
@@ -195,6 +196,7 @@ export interface LedgerTransaction {
   merchant: string | null;
   memo: string | null;
   is_fixed: boolean;
+  exclude_from_stats?: boolean;
   tags: string[];
 }
 
@@ -337,7 +339,7 @@ export interface RecurringItem {
   to_account_id: number | null;
   account_name: string | null;
   to_account_name: string | null;
-  card: { id: number; name: string; card_type: string; institution: string | null; last_four: string | null } | null;
+  card: { id: number; name: string; card_type: string; is_group_card?: boolean; institution: string | null; last_four: string | null } | null;
   merchant: string | null;
   memo: string | null;
   frequency: string;
@@ -628,6 +630,8 @@ export interface TaxCardTracker {
   child_count: number;
   threshold: string;
   eligible_total: string;
+  excluded_stats_eligible_total?: string;
+  excluded_stats_eligible_count?: number;
   unmapped_total: string;
   unmapped_count: number;
   over_threshold: string;

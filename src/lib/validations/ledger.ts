@@ -98,6 +98,7 @@ export const ledgerTransactionResponseSchema = z.object({
   merchant: z.string().nullable(),
   memo: z.string().nullable(),
   is_fixed: z.boolean(),
+  exclude_from_stats: z.boolean().default(false),
   tags: z.array(z.string()).default([]),
 });
 
@@ -114,6 +115,7 @@ export const ledgerTransactionCreateSchema = z.object({
   merchant: z.string().nullable().optional(),
   memo: z.string().nullable().optional(),
   is_fixed: z.boolean().default(false),
+  exclude_from_stats: z.boolean().optional(),
   tag_names: z.array(z.string()).default([]),
 });
 
@@ -130,6 +132,7 @@ export const ledgerTransactionUpdateSchema = z.object({
   merchant: z.string().nullable().optional(),
   memo: z.string().nullable().optional(),
   is_fixed: z.boolean().optional(),
+  exclude_from_stats: z.boolean().optional(),
   tag_names: z.array(z.string()).nullable().optional(),
 });
 

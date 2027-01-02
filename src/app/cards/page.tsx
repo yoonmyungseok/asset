@@ -437,10 +437,17 @@ export default function CardsPage() {
                     >
                       {CARD_TYPES[card.card_type] || card.card_type}
                     </span>
+                    {card.is_group_card && (
+                      <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                        모임카드
+                      </span>
+                    )}
                   </div>
                   <div className="mt-1 text-xs text-gray-500">
                     {card.card_type === 'debit'
-                      ? `연결 계좌: ${card.linked_account_name || '-'}`
+                      ? card.is_group_card
+                        ? '연결 계좌: 모임통장 (미연동)'
+                        : `연결 계좌: ${card.linked_account_name || '-'}`
                       : `결제 계좌: ${card.settlement_account_name || '-'}`}
                   </div>
                 </div>

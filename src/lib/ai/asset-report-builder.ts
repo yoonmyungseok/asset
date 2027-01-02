@@ -135,7 +135,12 @@ async function buildRecentCashflowPoints(
       aggregateMonthlyIncome(db, cursor.year, cursor.month),
       linked ? reportTypeBreakdown(db, cursor.year, cursor.month) : aggregateMonthExpenseBreakdown(db, cursor.year, cursor.month),
       db.ledgerTransaction.findMany({
-        where: await applySqliteDateRange({ type: "expense" }, "ledger_transactions", from, to),
+        where: await applySqliteDateRange(
+          { type: "expense", exclude_from_stats: false },
+          "ledger_transactions",
+          from,
+          to,
+        ),
         select: {
           amount: true,
           category: {
@@ -515,7 +520,7 @@ export async function buildSanitizedAssetReport(
     const cardExpenseGroups = await db.ledgerTransaction.groupBy({
       by: ["card_id"],
       where: await applySqliteDateRange(
-        { type: "expense", card_id: { not: null } },
+        { type: "expense", exclude_from_stats: false, card_id: { not: null } },
         "ledger_transactions",
         from,
         to,

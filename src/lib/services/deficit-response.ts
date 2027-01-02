@@ -32,7 +32,7 @@ async function sumExpense(
   const { from, to } = monthSqliteDateBounds(year, month);
   const agg = await db.ledgerTransaction.aggregate({
     where: await applySqliteDateRange(
-      { type: "expense", ...extra },
+      { type: "expense", exclude_from_stats: false, ...extra },
       "ledger_transactions",
       from,
       to,

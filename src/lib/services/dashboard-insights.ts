@@ -72,7 +72,12 @@ export async function sumExpensesForRecentMonths(
   for (let i = 0; i < months; i += 1) {
     const { from, to } = monthSqliteDateBounds(year, month);
     const expenseAgg = await db.ledgerTransaction.aggregate({
-      where: await applySqliteDateRange({ type: "expense" }, "ledger_transactions", from, to),
+      where: await applySqliteDateRange(
+        { type: "expense", exclude_from_stats: false },
+        "ledger_transactions",
+        from,
+        to,
+      ),
       _sum: { amount: true },
     });
     total = total.plus(toDecimal(expenseAgg._sum.amount));

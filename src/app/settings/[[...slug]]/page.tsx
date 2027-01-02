@@ -618,6 +618,7 @@ function CardsPanel() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState({
     card_type: 'debit' as 'debit' | 'credit',
+    is_group_card: false,
     name: '',
     linked_account_id: '',
     settlement_account_id: '',
@@ -633,6 +634,7 @@ function CardsPanel() {
     setEditingId(null);
     setForm({
       card_type: 'debit',
+      is_group_card: false,
       name: '',
       linked_account_id: '',
       settlement_account_id: '',
@@ -648,6 +650,7 @@ function CardsPanel() {
     setEditingId(card.id);
     setForm({
       card_type: card.card_type,
+      is_group_card: Boolean(card.is_group_card),
       name: card.name,
       linked_account_id: card.linked_account_id ? String(card.linked_account_id) : '',
       settlement_account_id: card.settlement_account_id ? String(card.settlement_account_id) : '',
@@ -661,11 +664,16 @@ function CardsPanel() {
       name: form.name.trim(),
     };
     if (form.card_type === 'debit') {
-      if (!form.linked_account_id) {
-        alert('연결 계좌를 선택해 주세요.');
-        return;
+      payload.is_group_card = form.is_group_card;
+      if (form.is_group_card) {
+        payload.linked_account_id = null;
+      } else {
+        if (!form.linked_account_id) {
+          alert('연결 계좌를 선택해 주세요.');
+          return;
+        }
+        payload.linked_account_id = Number(form.linked_account_id);
       }
-      payload.linked_account_id = Number(form.linked_account_id);
     } else {
       if (!form.settlement_account_id) {
         alert('결제 계좌를 선택해 주세요.');
@@ -673,14 +681,18 @@ function CardsPanel() {
       }
       payload.settlement_account_id = Number(form.settlement_account_id);
     }
-    if (editingId) {
-      await api.updateCard(editingId, payload);
-    } else {
-      await api.createCard({ ...payload, card_type: form.card_type });
+    try {
+      if (editingId) {
+        await api.updateCard(editingId, payload);
+      } else {
+        await api.createCard({ ...payload, card_type: form.card_type });
+      }
+      setShowForm(false);
+      resetForm();
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '카드 저장에 실패했습니다.');
     }
-    setShowForm(false);
-    resetForm();
-    load();
   };
 
   const closeForm = () => {
@@ -714,11 +726,20 @@ function CardsPanel() {
             <tbody>
               {items.map((card) => (
                 <tr key={card.id}>
-                  <td>{card.name}</td>
+                  <td>
+                    <span>{card.name}</span>
+                    {card.is_group_card && (
+                      <span className="ml-1.5 inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                        모임카드
+                      </span>
+                    )}
+                  </td>
                   <td>{CARD_TYPES[card.card_type] || card.card_type}</td>
                   <td>
                     {card.card_type === 'debit'
-                      ? card.linked_account_name
+                      ? card.is_group_card
+                        ? '모임통장 (미연동)'
+                        : card.linked_account_name
                       : `${card.settlement_account_name || '-'} → 부채`}
                   </td>
                   <td>
@@ -769,7 +790,14 @@ function CardsPanel() {
           <select
             value={form.card_type}
             disabled={editingId !== null}
-            onChange={(e) => setForm({ ...form, card_type: e.target.value as 'debit' | 'credit' })}
+            onChange={(e) => {
+              const nextType = e.target.value as 'debit' | 'credit';
+              setForm({
+                ...form,
+                card_type: nextType,
+                is_group_card: nextType === 'debit' ? form.is_group_card : false,
+              });
+            }}
           >
             <option value="debit">체크카드</option>
             <option value="credit">신용카드</option>
@@ -780,20 +808,53 @@ function CardsPanel() {
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="KB국민 체크카드" />
         </div>
         {form.card_type === 'debit' ? (
-          <div className="form-group">
-            <label>연결 계좌</label>
-            <select
-              value={form.linked_account_id}
-              onChange={(e) => setForm({ ...form, linked_account_id: e.target.value })}
-            >
-              <option value="">선택</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name} ({account.institution}) — {formatMoney(account.cash_balance)}
-                </option>
-              ))}
-            </select>
-          </div>
+          <>
+            <div className="form-group">
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={form.is_group_card}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setForm({
+                      ...form,
+                      is_group_card: checked,
+                      linked_account_id: checked ? '' : form.linked_account_id,
+                    });
+                  }}
+                />
+                <span>모임통장 공동 체크카드 (계좌 잔액 미연동 · 지출 제외)</span>
+              </label>
+              {form.is_group_card && (
+                <p className="text-muted" style={{ fontSize: 12, marginTop: 6 }}>
+                  모임통장 잔액은 추적하지 않으며, 결제 시 지출에서 제외되고 연말정산 소득공제만 반영됩니다.
+                </p>
+              )}
+            </div>
+            <div className="form-group">
+              <label>연결 계좌</label>
+              <select
+                value={form.linked_account_id}
+                disabled={form.is_group_card}
+                onChange={(e) => setForm({ ...form, linked_account_id: e.target.value })}
+              >
+                <option value="">{form.is_group_card ? '모임통장 (미연동)' : '선택'}</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name} ({account.institution}) — {formatMoney(account.cash_balance)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
         ) : (
           <>
             <div className="form-group">

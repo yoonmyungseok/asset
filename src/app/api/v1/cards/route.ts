@@ -48,6 +48,23 @@ export async function POST(request: NextRequest) {
 
     const card = await prisma.$transaction(async (tx) => {
       if (payload.card_type === "debit") {
+        if (payload.is_group_card) {
+          if (payload.linked_account_id != null) {
+            throw new ServiceError(400, "모임통장 공동 체크카드는 계좌를 연결할 수 없습니다.");
+          }
+          return tx.card.create({
+            data: {
+              name: payload.name,
+              card_type: "debit",
+              is_group_card: true,
+              institution: payload.institution ?? null,
+              last_four: payload.last_four ?? null,
+              linked_account_id: null,
+            },
+            include: CARD_INCLUDE,
+          });
+        }
+
         if (!payload.linked_account_id) {
           throw new ServiceError(400, "체크카드는 연결 계좌가 필요합니다.");
         }
@@ -56,6 +73,7 @@ export async function POST(request: NextRequest) {
           data: {
             name: payload.name,
             card_type: "debit",
+            is_group_card: false,
             institution: payload.institution ?? null,
             last_four: payload.last_four ?? null,
             linked_account_id: payload.linked_account_id,
@@ -64,6 +82,9 @@ export async function POST(request: NextRequest) {
         });
       }
 
+      if (payload.is_group_card) {
+        throw new ServiceError(400, "모임통장 공동 카드는 체크카드만 등록할 수 있습니다.");
+      }
       if (!payload.settlement_account_id) {
         throw new ServiceError(400, "신용카드는 결제 계좌가 필요합니다.");
       }
@@ -82,6 +103,7 @@ export async function POST(request: NextRequest) {
         data: {
           name: payload.name,
           card_type: "credit",
+          is_group_card: false,
           institution: payload.institution ?? null,
           last_four: payload.last_four ?? null,
           linked_liability_id: liability.id,

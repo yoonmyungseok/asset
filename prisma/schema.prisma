@@ -231,6 +231,7 @@ model Card {
   id                    Int      @id @default(autoincrement())
   name                  String
   card_type             String
+  is_group_card         Boolean  @default(false)
   institution           String?
   last_four             String?
   linked_account_id     Int?
@@ -371,6 +372,7 @@ model LedgerTransaction {
   merchant              String?
   memo                  String?
   is_fixed              Boolean  @default(false)
+  exclude_from_stats    Boolean  @default(false)
   created_at            DateTime @default(now())
 
   category           Category               @relation(fields: [category_id], references: [id])

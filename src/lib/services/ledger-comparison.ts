@@ -86,7 +86,12 @@ export async function aggregateMonthExpenseBreakdown(
   const { from, to } = monthSqliteDateBounds(year, month);
 
   const expenseAgg = await db.ledgerTransaction.aggregate({
-    where: await applySqliteDateRange({ type: "expense" }, "ledger_transactions", from, to),
+    where: await applySqliteDateRange(
+      { type: "expense", exclude_from_stats: false },
+      "ledger_transactions",
+      from,
+      to,
+    ),
     _sum: { amount: true },
   });
   const reimbursementOutAgg = await db.ledgerTransaction.aggregate({
@@ -127,7 +132,12 @@ export async function aggregateMonthLedgerTotals(
     _sum: { amount: true },
   });
   const expenseAgg = await db.ledgerTransaction.aggregate({
-    where: await applySqliteDateRange({ type: "expense" }, "ledger_transactions", from, to),
+    where: await applySqliteDateRange(
+      { type: "expense", exclude_from_stats: false },
+      "ledger_transactions",
+      from,
+      to,
+    ),
     _sum: { amount: true },
   });
 
@@ -180,6 +190,8 @@ export type SettlementLedgerTransactionInput = {
   category_key?: string | null;
   /** 고정비 여부 (고정비·변동비 gross/net 집계에 사용, 생략 시 false) */
   is_fixed?: boolean;
+  /** 지출 통계 제외 여부 (모임카드 등. true이면 지출·카테고리·예산 집계에서 제외) */
+  exclude_from_stats?: boolean;
 };
 
 export type LinkedSettlementIndex = {
@@ -297,6 +309,9 @@ export function indexLinkedSettlements(
       continue;
     }
     if (parent.type === "expense") {
+      if (parent.exclude_from_stats) {
+        continue;
+      }
       const prev = settlementSumByExpenseId.get(parent.id) ?? new Decimal(0);
       settlementSumByExpenseId.set(parent.id, prev.plus(tx.amount));
     } else if (parent.type === "reimbursement_out") {
@@ -352,6 +367,9 @@ export function computeLinkedNetExpenseBreakdown(
     }
 
     if (tx.type === "expense") {
+      if (tx.exclude_from_stats) {
+        continue;
+      }
       const gross = Decimal.max(0, tx.amount);
       const settled = index.settlementSumByExpenseId.get(tx.id) ?? new Decimal(0);
       const appliedOffset = Decimal.min(gross, settled);
@@ -497,7 +515,12 @@ export async function loadSettlementTransactionsForRange(
 
   const inRangeRows = await db.ledgerTransaction.findMany({
     where: await applySqliteDateRange(
-      { type: { in: ["expense", "reimbursement_out", "reimbursement_in"] } },
+      {
+        OR: [
+          { type: "expense", exclude_from_stats: false },
+          { type: { in: ["reimbursement_out", "reimbursement_in"] } },
+        ],
+      },
       "ledger_transactions",
       from,
       to,
@@ -534,5 +557,6 @@ export async function loadSettlementTransactionsForRange(
     linked_transaction_id: row.linked_transaction_id ?? null,
     category_key: row.category.parent?.name ?? row.category.name,
     is_fixed: row.is_fixed,
+    exclude_from_stats: row.exclude_from_stats,
   }));
 }

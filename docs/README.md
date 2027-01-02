@@ -30,6 +30,7 @@
 | `archive/migration-baseline-tests.txt` | 아카이브 | 전환 전 pytest baseline |
 | [archive/m2_2_m2_3_design.md](archive/m2_2_m2_3_design.md) | 아카이브 | M2-2(자녀 수별 기본한도)·M2-3(현금영수증 플래그) 구현 설계안 (반영 완료) |
 | [archive/dutch_pay_linked_transaction_design.md](archive/dutch_pay_linked_transaction_design.md) | 아카이브 | 더치페이 원거래 연결(`linked_transaction_id`) 설계안 (S1~S6 배포 완료) |
+| [archive/group_card_tax_deduction_design.md](archive/group_card_tax_deduction_design.md) | 아카이브 | 모임통장 공동 체크카드(`is_group_card` · `exclude_from_stats`) 상세 설계안 (S1~S6 배포 완료) |
 | [archive/gemini_asset_analysis_plan.md](archive/gemini_asset_analysis_plan.md) | 아카이브 | Gemini API(무료 티어) 비식별 자산 AI 분석 자동화 구현 계획·체크리스트 (G0~G6 완료) |
 
 레거시 **self-care** 단독 앱 DB 이관은 [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md#레거시-self-care-db)를 본다.

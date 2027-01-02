@@ -12,6 +12,10 @@ export async function validateCardForExpense(tx: TxClient, cardId: number): Prom
     throw new ServiceError(404, "카드를 찾을 수 없습니다.");
   }
   if (card.card_type === "debit") {
+    // 모임통장 공동 체크카드는 연결 계좌 없이 승인·소득공제만 기록한다(A안).
+    if (card.is_group_card) {
+      return card;
+    }
     if (!card.linked_account_id) {
       throw new ServiceError(400, "체크카드에 연결된 계좌가 없습니다.");
     }
@@ -40,6 +44,9 @@ export async function applyCardExpense(
 ): Promise<number | null> {
   const expenseAmount = toDecimal(amount);
   if (card.card_type === "debit") {
+    if (card.is_group_card) {
+      return null;
+    }
     const account = await tx.account.findUnique({ where: { id: card.linked_account_id! } });
     if (!account) {
       throw new ServiceError(400, "체크카드에 연결된 계좌를 찾을 수 없습니다.");
@@ -78,6 +85,9 @@ export async function reverseCardExpense(
 ): Promise<void> {
   const expenseAmount = toDecimal(amount);
   if (card.card_type === "debit") {
+    if (card.is_group_card) {
+      return;
+    }
     const account = await tx.account.findUnique({ where: { id: card.linked_account_id! } });
     if (!account) {
       return;
@@ -113,7 +123,7 @@ export function resolveAccountIdForCard(card: Card | null): number | null {
     return null;
   }
   if (card.card_type === "debit") {
-    return card.linked_account_id;
+    return card.is_group_card ? null : card.linked_account_id;
   }
   return null;
 }

@@ -146,7 +146,7 @@ export async function getMonthlyBudgetPerformance(
     const ids = await getCategoryDescendantIds(db, budget.category_id);
     const spentAgg = await db.ledgerTransaction.aggregate({
       where: await applySqliteDateRange(
-        { type: "expense", category_id: { in: ids } },
+        { type: "expense", exclude_from_stats: false, category_id: { in: ids } },
         "ledger_transactions",
         from,
         to,

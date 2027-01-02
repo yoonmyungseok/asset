@@ -40,10 +40,10 @@
 | `AccountYearlyLimit` | 연간 납입 한도 |
 | `Category` | 가계부 카테고리 (트리) |
 | `PaymentMethod` | 결제 수단 |
-| `LedgerTransaction` | 가계부 거래 (self-FK `linked_transaction_id`로 정산 입금 연결) |
+| `LedgerTransaction` | 가계부 거래 (self-FK `linked_transaction_id`로 정산 입금 연결, `exclude_from_stats`로 지출 통계 제외) |
 | `Tag` | 거래 태그 |
 | `LedgerTransactionTag` | 거래–태그 M:N |
-| `Card` | 카드 |
+| `Card` | 카드 (`is_group_card`로 모임통장 공동 체크카드 구분) |
 | `CardBenefit` | 카드 혜택 |
 | `CardSettlement` | 카드 월별 정산 기록 |
 | `TaxCardRuleYear` | 연말정산 카드공제 연도 기준 (총급여·자녀 수·시작선·레거시 한도·구간별 추가한도, M2-1 확정값) |
@@ -102,6 +102,7 @@ npm run db:migrate
 | `20270102100000_add_savings_goal` | `SavingsGoal` 테이블 추가 |
 | `20270102110000_savings_coach_reviews` | 계좌 구성 버전과 월간 행동 기록 추가 |
 | `20270102130000_add_savings_goal_purpose` | `SavingsGoal.purpose` 목표 목적 컬럼 추가 |
+| `20270102142305_add_group_card_and_exclude_from_stats` | `Card.is_group_card`·`LedgerTransaction.exclude_from_stats` 컬럼 추가 (기본값 `false`, 모임통장 공동 체크카드 S1) |
 
 개발 중 스키마만 맞출 때: `npm run db:push` (팀 정책에 따름).
 

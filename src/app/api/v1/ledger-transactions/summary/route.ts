@@ -106,6 +106,7 @@ export async function GET(request: NextRequest) {
       where: await applySqliteDateRange(
         {
           type: "expense",
+          exclude_from_stats: false,
           card_id: { not: null },
         },
         "ledger_transactions",

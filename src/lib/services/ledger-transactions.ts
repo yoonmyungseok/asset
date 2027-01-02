@@ -38,6 +38,7 @@ type ResolvedCreatePayload = {
   to_account_id: number | null;
   card_id: number | null;
   linked_transaction_id: number | null;
+  exclude_from_stats: boolean;
 };
 
 /**
@@ -63,13 +64,16 @@ async function validateLinkedTransactionForSettlement(
 
   const parent = await tx.ledgerTransaction.findUnique({
     where: { id: linkedTransactionId },
-    select: { id: true, type: true, amount: true },
+    select: { id: true, type: true, amount: true, exclude_from_stats: true },
   });
   if (!parent) {
     throw new ServiceError(404, "연결할 원거래를 찾을 수 없습니다.");
   }
   if (parent.type !== "expense" && parent.type !== "reimbursement_out") {
     throw new ServiceError(400, "정산 입금은 지출 또는 반환예정 거래에만 연결할 수 있습니다.");
+  }
+  if (parent.type === "expense" && parent.exclude_from_stats) {
+    throw new ServiceError(400, "지출 제외 거래에는 정산 입금을 연결할 수 없습니다.");
   }
 
   const agg = await tx.ledgerTransaction.aggregate({
@@ -143,6 +147,7 @@ async function resolveCardBillPayment(tx: TxClient, payload: LedgerCreate): Prom
     to_account_id: null,
     card_id: card.id,
     linked_transaction_id: null,
+    exclude_from_stats: false,
   };
 }
 
@@ -166,6 +171,9 @@ export async function resolveCreatePayload(
 ): Promise<ResolvedCreatePayload> {
   if (payload.type !== "reimbursement_in" && payload.linked_transaction_id != null) {
     throw new ServiceError(400, "반환 입금 거래만 원거래에 연결할 수 있습니다.");
+  }
+  if (payload.type !== "expense" && payload.exclude_from_stats === true) {
+    throw new ServiceError(400, "지출 제외 설정은 지출(expense) 거래에만 적용할 수 있습니다.");
   }
   if (payload.type === "card_bill_payment") {
     return resolveCardBillPayment(tx, payload);
@@ -199,6 +207,7 @@ export async function resolveCreatePayload(
       to_account_id: null,
       card_id: null,
       linked_transaction_id: null,
+      exclude_from_stats: false,
     };
   }
 
@@ -215,6 +224,7 @@ export async function resolveCreatePayload(
       to_account_id: null,
       card_id: null,
       linked_transaction_id: null,
+      exclude_from_stats: false,
     };
   }
 
@@ -236,6 +246,7 @@ export async function resolveCreatePayload(
       to_account_id: null,
       card_id: null,
       linked_transaction_id: linkedTransactionId,
+      exclude_from_stats: false,
     };
   }
 
@@ -247,6 +258,9 @@ export async function resolveCreatePayload(
       if (payload.type !== "transfer" && payload.type !== "expense") {
         throw new ServiceError(400, "내부 이체는 transfer 유형으로 등록해야 합니다.");
       }
+      if (payload.exclude_from_stats === true) {
+        throw new ServiceError(400, "지출 제외 설정은 지출(expense) 거래에만 적용할 수 있습니다.");
+      }
       const category = await getInternalTransferCategory(tx);
       return {
         type: "transfer",
@@ -255,6 +269,7 @@ export async function resolveCreatePayload(
         to_account_id: payload.to_account_id,
         card_id: null,
         linked_transaction_id: null,
+        exclude_from_stats: false,
       };
     }
     if (payload.type !== "expense") {
@@ -271,6 +286,7 @@ export async function resolveCreatePayload(
       to_account_id: null,
       card_id: null,
       linked_transaction_id: null,
+      exclude_from_stats: payload.exclude_from_stats ?? false,
     };
   }
 
@@ -279,7 +295,14 @@ export async function resolveCreatePayload(
   }
   const category = await getExpenseCategory(tx, payload.category_id);
 
-  const accountId = payload.account_id ?? resolveAccountIdForCard(card);
+  // 모임통장 공동 체크카드는 연결 계좌가 없으므로 account_id를 null로 정규화하고,
+  // exclude_from_stats 미지정 시 기본 true로 설정해 내 지출 집계 혼입을 방지한다.
+  const isGroupCard = Boolean(card?.is_group_card);
+  const accountId = isGroupCard ? null : (payload.account_id ?? resolveAccountIdForCard(card));
+  const excludeFromStats =
+    payload.type === "expense"
+      ? (payload.exclude_from_stats ?? isGroupCard)
+      : false;
   return {
     type: payload.type,
     category_id: category.id,
@@ -287,6 +310,7 @@ export async function resolveCreatePayload(
     to_account_id: null,
     card_id: card?.id ?? null,
     linked_transaction_id: null,
+    exclude_from_stats: excludeFromStats,
   };
 }
 
@@ -322,7 +346,11 @@ export async function createLedgerTransaction(payload: LedgerCreate) {
         linked_transaction_id: resolved.linked_transaction_id,
         merchant: payload.merchant ?? null,
         memo: payload.memo ?? null,
-        is_fixed: resolved.type === "card_bill_payment" ? false : payload.is_fixed,
+        is_fixed:
+          resolved.type === "card_bill_payment" || resolved.exclude_from_stats
+            ? false
+            : payload.is_fixed,
+        exclude_from_stats: resolved.exclude_from_stats,
       },
     });
 
@@ -394,6 +422,9 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
     if (targetType !== "reimbursement_in" && data.linked_transaction_id != null) {
       throw new ServiceError(400, "반환 입금 거래만 원거래에 연결할 수 있습니다.");
     }
+    if (targetType !== "expense" && data.exclude_from_stats === true) {
+      throw new ServiceError(400, "지출 제외 설정은 지출(expense) 거래에만 적용할 수 있습니다.");
+    }
 
     // 이 거래를 참조하는 정산 입금이 있으면 유형 변경과 정산 합계 미만 금액 축소를 차단한다.
     const incomingSettlements = await tx.ledgerTransaction.findMany({
@@ -425,6 +456,7 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
     let targetToAccountId: number | null = null;
     let targetCardId: number | null = null;
     let targetLinkedTransactionId: number | null = null;
+    let targetExcludeFromStats = false;
 
     if (isCardBillPayment) {
       // 카드 설정이 바뀌어도 기존 납부는 당시 결제 계좌를 사용한다.
@@ -533,7 +565,22 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
           throw new ServiceError(400, "카드 결제 시 카드를 선택해 주세요.");
         }
         targetCardId = card.id;
-        targetAccountId = data.account_id !== undefined ? data.account_id : (existing.account_id ?? resolveAccountIdForCard(card));
+        if (card.is_group_card) {
+          targetAccountId = null;
+        } else {
+          targetAccountId =
+            data.account_id !== undefined
+              ? data.account_id
+              : (existing.card_id === card.id ? existing.account_id : null) ??
+                resolveAccountIdForCard(card);
+        }
+        if (data.exclude_from_stats !== undefined) {
+          targetExcludeFromStats = data.exclude_from_stats;
+        } else if (existing.card_id !== card.id && card.is_group_card) {
+          targetExcludeFromStats = true;
+        } else {
+          targetExcludeFromStats = existing.exclude_from_stats;
+        }
       } else if (isBankTransferMethod(method?.name)) {
         targetCardId = null;
         targetAccountId = data.account_id !== undefined ? data.account_id : existing.account_id;
@@ -541,9 +588,24 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
           throw new ServiceError(400, "계좌이체 시 출금 계좌를 선택해 주세요.");
         }
         await validateAccountForTransfer(tx, targetAccountId);
+        targetExcludeFromStats =
+          data.exclude_from_stats !== undefined
+            ? data.exclude_from_stats
+            : existing.exclude_from_stats;
       } else {
         targetCardId = null;
         targetAccountId = data.account_id !== undefined ? data.account_id : null;
+        targetExcludeFromStats =
+          data.exclude_from_stats !== undefined
+            ? data.exclude_from_stats
+            : existing.exclude_from_stats;
+      }
+
+      if (incomingSettlements.length > 0 && targetExcludeFromStats) {
+        throw new ServiceError(
+          409,
+          "정산 입금이 연결된 거래는 지출 제외로 전환할 수 없습니다. 연결을 해제한 뒤 변경해 주세요.",
+        );
       }
     }
 
@@ -561,9 +623,14 @@ export async function updateLedgerTransaction(transactionId: number, payload: Le
         linked_transaction_id: targetLinkedTransactionId,
         merchant: targetMerchant,
         memo: targetMemo,
-        is_fixed: isCardBillPayment || targetType === "transfer" || targetType.startsWith("reimbursement")
-          ? false
-          : targetIsFixed,
+        is_fixed:
+          isCardBillPayment ||
+          targetType === "transfer" ||
+          targetType.startsWith("reimbursement") ||
+          targetExcludeFromStats
+            ? false
+            : targetIsFixed,
+        exclude_from_stats: targetExcludeFromStats,
       },
       include: LEDGER_TX_INCLUDE,
     });

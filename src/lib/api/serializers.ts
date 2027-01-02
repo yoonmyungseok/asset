@@ -93,6 +93,7 @@ export function serializeCardBrief(card: Card): CardBrief {
     id: card.id,
     name: card.name,
     card_type: card.card_type,
+    is_group_card: card.is_group_card,
     institution: card.institution,
     last_four: card.last_four,
   };
@@ -126,6 +127,7 @@ export function serializeCard(card: CardWithRelations): CardResponse {
     id: card.id,
     name: card.name,
     card_type: card.card_type,
+    is_group_card: card.is_group_card,
     institution: card.institution,
     last_four: card.last_four,
     linked_account_id: card.linked_account_id,
@@ -143,7 +145,8 @@ export function serializeLedgerTransaction(tx: LedgerTxWithRelations): LedgerTra
   const transactionDate =
     tx.transaction_date instanceof Date ? tx.transaction_date : new Date(tx.transaction_date);
   const amount = toDecimal(tx.amount);
-  const isSettleableParent = tx.type === "expense" || tx.type === "reimbursement_out";
+  const isSettleableParent =
+    (tx.type === "expense" && !tx.exclude_from_stats) || tx.type === "reimbursement_out";
   let settledAmount = new Decimal(0);
   let settlementCount = 0;
 
@@ -198,6 +201,7 @@ export function serializeLedgerTransaction(tx: LedgerTxWithRelations): LedgerTra
     merchant: tx.merchant,
     memo: tx.memo,
     is_fixed: tx.is_fixed,
+    exclude_from_stats: tx.exclude_from_stats,
     tags: (tx.tags ?? []).map((entry) => entry.tag.name),
   };
 }

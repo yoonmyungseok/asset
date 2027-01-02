@@ -328,6 +328,10 @@ export interface TaxCardTrackerResult {
   child_count: number;
   threshold: Decimal;
   eligible_total: Decimal;
+  /** 지출 통계 제외(모임카드 등) 거래 중 연말정산 공제 대상에 포함된 합계 */
+  excluded_stats_eligible_total: Decimal;
+  /** 지출 통계 제외(모임카드 등) 거래 중 연말정산 공제 대상에 포함된 건수 */
+  excluded_stats_eligible_count: number;
   unmapped_total: Decimal;
   unmapped_count: number;
   over_threshold: Decimal;
@@ -392,6 +396,8 @@ export async function getTaxCardTracker(
   });
 
   const amountByCode = new Map<string, Decimal>();
+  let excludedStatsEligibleTotal = new Decimal(0);
+  let excludedStatsEligibleCount = 0;
   let unmappedTotal = new Decimal(0);
   let unmappedCount = 0;
   const monthlyEligible = Array.from({ length: 12 }, () => new Decimal(0));
@@ -412,6 +418,10 @@ export async function getTaxCardTracker(
       code,
       (amountByCode.get(code) ?? new Decimal(0)).plus(amount),
     );
+    if (tx.exclude_from_stats) {
+      excludedStatsEligibleTotal = excludedStatsEligibleTotal.plus(amount);
+      excludedStatsEligibleCount += 1;
+    }
     const month = new Date(tx.transaction_date).getUTCMonth();
     monthlyEligible[month] = monthlyEligible[month].plus(amount);
   }
@@ -481,6 +491,8 @@ export async function getTaxCardTracker(
     child_count: rule.child_count,
     threshold,
     eligible_total: eligibleTotal,
+    excluded_stats_eligible_total: excludedStatsEligibleTotal,
+    excluded_stats_eligible_count: excludedStatsEligibleCount,
     unmapped_total: unmappedTotal,
     unmapped_count: unmappedCount,
     over_threshold: overThreshold,

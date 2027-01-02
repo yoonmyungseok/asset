@@ -11,9 +11,9 @@ interface Props {
   onDelete: (id: number) => void;
 }
 
-function amountClass(type: LedgerTransaction['type']) {
+function amountClass(type: LedgerTransaction['type'], excludeFromStats?: boolean) {
   if (type === 'income') return 'tx-amount-income';
-  if (type === 'expense') return 'tx-amount-expense';
+  if (type === 'expense') return excludeFromStats ? 'text-muted' : 'tx-amount-expense';
   // 반환예정 이체·반환입금은 계좌 이동 방향만 표시하고 지출·수입 색상을 쓰지 않는다.
   return 'text-muted';
 }
@@ -29,7 +29,7 @@ export default function LedgerTransactionGroup({ date, transactions, showHeader 
     .filter((t) => t.type === 'income')
     .reduce((s, t) => s + Number(t.amount), 0);
   const dayExpense = transactions
-    .filter((t) => t.type === 'expense')
+    .filter((t) => t.type === 'expense' && !t.exclude_from_stats)
     .reduce((s, t) => s + Number(t.amount), 0);
   const dayNet = dayIncome - dayExpense;
 
@@ -82,9 +82,14 @@ export default function LedgerTransactionGroup({ date, transactions, showHeader 
                 <span className="tx-merchant">{secondaryLabel}</span>
               )}
               {tx.is_fixed && <span className="text-muted text-xs">고정</span>}
+              {tx.exclude_from_stats && (
+                <span className="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                  지출 제외 · 소득공제
+                </span>
+              )}
             </div>
             <div className="tx-row-actions">
-              <span className={amountClass(tx.type)}>
+              <span className={amountClass(tx.type, tx.exclude_from_stats)}>
                 {amountPrefix(tx.type)}
                 {formatMoney(tx.amount)}
               </span>

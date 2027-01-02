@@ -148,6 +148,7 @@ function TransactionForm({
   const [transferMode, setTransferMode] = useState<TransferMode>('external');
   const [merchant, setMerchant] = useState('');
   const [memo, setMemo] = useState('');
+  const [excludeFromStats, setExcludeFromStats] = useState(false);
   const [initialTags, setInitialTags] = useState<string[]>([]);
   const [selectedTaxTags, setSelectedTaxTags] = useState<TaxDeductionTagName[]>([]);
   const [dismissedTaxTags, setDismissedTaxTags] = useState<RecommendableTaxTagName[]>([]);
@@ -182,7 +183,8 @@ function TransactionForm({
 
       const candidates = recentTxRes.items.filter(
         (item) =>
-          (item.type === 'expense' || item.type === 'reimbursement_out') &&
+          ((item.type === 'expense' && !item.exclude_from_stats) ||
+            item.type === 'reimbursement_out') &&
           item.id !== transaction?.id,
       );
       if (
@@ -229,6 +231,7 @@ function TransactionForm({
         setFromAccountId(transaction.account_id ?? '');
         setToAccountId(transaction.to_account_id ?? '');
         setLinkedTransactionId(transaction.linked_transaction_id ?? '');
+        setExcludeFromStats(Boolean(transaction.exclude_from_stats));
 
         if (isTransfer) {
           setType('expense');
@@ -261,6 +264,7 @@ function TransactionForm({
         }
       } else {
         resetForm(setters, presetDate || todayISO());
+        setExcludeFromStats(false);
         setDismissedTaxTags([]);
         if (presetSettlementTarget) {
           setType('reimbursement_in');
@@ -302,6 +306,9 @@ function TransactionForm({
     .filter((category) => category.children.length > 0);
   const selectedPaymentMethod = paymentMethods.find((m) => m.id === paymentMethodId);
   const isCardPayment = type === 'expense' && selectedPaymentMethod?.name === '카드';
+  const selectedCard = cards.find((card) => card.id === cardId) ?? null;
+  const isGroupCardSelected = isCardPayment && Boolean(selectedCard?.is_group_card);
+  const hasLinkedSettlements = Boolean(transaction && (transaction.settlement_count ?? 0) > 0);
   const isBankTransfer = type === 'expense' && selectedPaymentMethod?.name === '계좌이체';
   const isInternalTransfer = isBankTransfer && transferMode === 'internal';
   const isTaxTagEligibleForm = type === 'expense' && !isInternalTransfer;
@@ -369,6 +376,7 @@ function TransactionForm({
     setToAccountId('');
     setPaymentMethodId('');
     setTransferMode('external');
+    setExcludeFromStats(false);
     setSelectedTaxTags([]);
     setDismissedTaxTags([]);
     if (nextType !== 'reimbursement_in') {
@@ -426,8 +434,12 @@ function TransactionForm({
       linked_transaction_id: type === 'reimbursement_in' ? (linkedTransactionId || null) : null,
       merchant: merchant.trim() || null,
       memo: memo.trim() || null,
-      // 기존 거래의 분류는 유지하되 새 거래는 고정지출로 지정하지 않는다.
-      is_fixed: isReimbursement || isInternalTransfer || isCardBillPayment ? false : (transaction?.is_fixed ?? false),
+      // 기존 거래의 분류는 유지하되 새 거래·지출 제외 거래는 고정지출로 지정하지 않는다.
+      is_fixed:
+        isReimbursement || isInternalTransfer || isCardBillPayment || excludeFromStats
+          ? false
+          : (transaction?.is_fixed ?? false),
+      exclude_from_stats: ledgerType === 'expense' ? excludeFromStats : false,
       // 기존 일반 태그는 보존하고 연말정산 공제 태그만 현재 선택값으로 동기화한다.
       // 카드 결제 전환 시 #현금영수증 태그가 남지 않도록 결제수단 기준으로 정리한다.
       tag_names: mergeTaxDeductionTags(
@@ -724,6 +736,9 @@ function TransactionForm({
                     sanitizeTaxDeductionTagsForPayment(prev, nextMethodName),
                   );
                   setCardId('');
+                  if (selectedCard?.is_group_card) {
+                    setExcludeFromStats(false);
+                  }
                   setFromAccountId('');
                   setToAccountId('');
                   setTransferMode('external');
@@ -1163,7 +1178,7 @@ function TransactionForm({
         {/* 카드 결제일 때 카드 선택 */}
         {isCardPayment && (
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-500">카드 선택</label>
+            <label htmlFor="card-select" className="mb-1.5 block text-xs font-semibold text-gray-500">카드 선택</label>
             {cards.length === 0 ? (
               <p className="text-xs text-gray-500">
                 등록된 카드가 없습니다. 설정 → 내 카드에서 추가해 주세요.
@@ -1171,19 +1186,59 @@ function TransactionForm({
             ) : (
               <div className="relative">
                 <select
+                  id="card-select"
                   value={cardId}
-                  onChange={(e) => setCardId(Number(e.target.value) || '')}
+                  onChange={(e) => {
+                    const nextCardId = Number(e.target.value) || '';
+                    const nextCard = cards.find((c) => c.id === nextCardId);
+                    setCardId(nextCardId);
+                    if (nextCard?.is_group_card) {
+                      setExcludeFromStats(true);
+                    } else if (selectedCard?.is_group_card) {
+                      setExcludeFromStats(false);
+                    }
+                  }}
                   className="flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-3.5 text-base text-gray-900 focus:border-blue-500 focus:outline-none transition-colors cursor-pointer"
                 >
                   <option value="">카드 선택</option>
                   {cards.map((card) => (
                     <option key={card.id} value={card.id}>
                       {card.name} — {CARD_TYPES[card.card_type]}
+                      {card.is_group_card ? ' · 모임카드' : ''}
                     </option>
                   ))}
                 </select>
               </div>
             )}
+          </div>
+        )}
+
+        {/* 지출 통계 제외 (모임카드 등 — 연말정산 소득공제만 반영) */}
+        {isTaxTagEligibleForm && (
+          <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+            <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-gray-700">
+              <span>지출 통계 제외 (소득공제만 반영)</span>
+              <input
+                type="checkbox"
+                checked={excludeFromStats}
+                disabled={hasLinkedSettlements}
+                onChange={(e) => setExcludeFromStats(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500 disabled:opacity-50"
+              />
+            </label>
+            {hasLinkedSettlements ? (
+              <p className="mt-1 text-[11px] text-gray-500">
+                정산 입금이 연결된 거래는 지출 제외로 전환할 수 없습니다.
+              </p>
+            ) : isGroupCardSelected ? (
+              <p className="mt-1 text-[11px] text-amber-700">
+                모임통장 공동 체크카드 결제입니다. 가계부 지출·예산·계좌 잔액에서 제외되고 연말정산 소득공제만 반영됩니다.
+              </p>
+            ) : excludeFromStats ? (
+              <p className="mt-1 text-[11px] text-amber-700">
+                가계부 지출·예산·현금흐름 통계에서 제외되며 연말정산 공제 집계는 유지됩니다.
+              </p>
+            ) : null}
           </div>
         )}
 

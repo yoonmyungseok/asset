@@ -4,6 +4,7 @@ export const cardBriefSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   card_type: z.string(),
+  is_group_card: z.boolean().default(false),
   institution: z.string().nullable().optional(),
   last_four: z.string().nullable().optional(),
 });
@@ -52,6 +53,7 @@ export const cardResponseSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   card_type: z.string(),
+  is_group_card: z.boolean().default(false),
   institution: z.string().nullable(),
   last_four: z.string().nullable(),
   linked_account_id: z.number().int().nullable(),
@@ -67,6 +69,7 @@ export const cardResponseSchema = z.object({
 export const cardCreateSchema = z.object({
   name: z.string(),
   card_type: z.enum(["debit", "credit"]),
+  is_group_card: z.boolean().default(false),
   institution: z.string().nullable().optional(),
   last_four: z.string().max(4).nullable().optional(),
   linked_account_id: z.number().int().nullable().optional(),
@@ -75,6 +78,7 @@ export const cardCreateSchema = z.object({
 
 export const cardUpdateSchema = z.object({
   name: z.string().optional(),
+  is_group_card: z.boolean().optional(),
   institution: z.string().nullable().optional(),
   last_four: z.string().max(4).nullable().optional(),
   linked_account_id: z.number().int().nullable().optional(),

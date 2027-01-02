@@ -309,6 +309,20 @@ export default function TaxCardPage() {
               ))}
             </section>
 
+            {(data.excluded_stats_eligible_count ?? 0) > 0 && (
+              <section className="rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800">
+                    모임카드(지출 제외) 포함 {formatMoney(data.excluded_stats_eligible_total ?? '0')} (
+                    {data.excluded_stats_eligible_count}건)
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[11px] text-amber-800/90">
+                  모임통장 공동 체크카드 결제분은 가계부 지출 합계에는 빠지지만 본인 명의 카드 사용분으로 홈택스 대사 및 공제 집계에 포함됩니다.
+                </p>
+              </section>
+            )}
+
             <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="text-sm font-semibold text-gray-600">공제 유형별 breakdown</h2>
               {data.by_code.length === 0 && (

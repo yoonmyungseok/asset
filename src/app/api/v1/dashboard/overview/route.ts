@@ -26,7 +26,12 @@ export async function GET() {
       _sum: { amount: true },
     });
     const expenseAgg = await prisma.ledgerTransaction.aggregate({
-      where: await applySqliteDateRange({ type: "expense" }, "ledger_transactions", from, to),
+      where: await applySqliteDateRange(
+        { type: "expense", exclude_from_stats: false },
+        "ledger_transactions",
+        from,
+        to,
+      ),
       _sum: { amount: true },
     });
 

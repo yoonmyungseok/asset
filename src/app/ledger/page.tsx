@@ -78,6 +78,7 @@ function renderSettlementMeta(tx: LedgerTransaction) {
 
 function canReceiveSettlement(tx: LedgerTransaction): boolean {
   if (tx.type !== 'expense' && tx.type !== 'reimbursement_out') return false;
+  if (tx.type === 'expense' && tx.exclude_from_stats) return false;
   const remaining = Number(tx.net_amount ?? tx.amount);
   return remaining > 0;
 }
@@ -833,6 +834,11 @@ export default function LedgerPage() {
                               </div>
                               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
                                 <span className="truncate">{secondaryLabel}</span>
+                                {tx.exclude_from_stats && (
+                                  <span className="shrink-0 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-700">
+                                    지출 제외 · 소득공제
+                                  </span>
+                                )}
                                 {renderSettlementMeta(tx)}
                                 {renderTransactionTagBadges(tx.tags)}
                               </div>
@@ -844,9 +850,11 @@ export default function LedgerPage() {
                               className={`text-[15px] font-bold tracking-tight ${
                                 isIncome
                                   ? 'text-green-600'
-                                  : isTransfer || tx.type === 'card_bill_payment'
-                                    ? 'text-gray-600'
-                                    : 'text-gray-900'
+                                  : tx.exclude_from_stats
+                                    ? 'text-gray-400'
+                                    : isTransfer || tx.type === 'card_bill_payment'
+                                      ? 'text-gray-600'
+                                      : 'text-gray-900'
                               }`}
                             >
                               {isIncome ? `+${formatMoney(tx.amount)}` : isTransfer ? `↔${formatMoney(tx.amount)}` : `-${formatMoney(tx.amount)}`}
@@ -925,7 +933,7 @@ export default function LedgerPage() {
                 .filter((t) => t.type === 'income')
                 .reduce((s, t) => s + Number(t.amount), 0);
               const dayExpense = transactionsForDate
-                .filter((t) => t.type === 'expense')
+                .filter((t) => t.type === 'expense' && !t.exclude_from_stats)
                 .reduce((s, t) => s + Number(t.amount), 0);
               const dayTransfer = transactionsForDate
                 .filter((t) => t.type === 'transfer')
@@ -999,6 +1007,11 @@ export default function LedgerPage() {
                                 </div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
                                   <span className="truncate">{secondaryLabel}</span>
+                                  {tx.exclude_from_stats && (
+                                    <span className="shrink-0 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-700">
+                                      지출 제외 · 소득공제
+                                    </span>
+                                  )}
                                   {renderSettlementMeta(tx)}
                                   {renderTransactionTagBadges(tx.tags)}
                                 </div>
@@ -1010,9 +1023,11 @@ export default function LedgerPage() {
                                 className={`text-[15px] font-bold tracking-tight ${
                                   isIncome
                                     ? 'text-green-600'
-                                    : isTransfer || tx.type === 'card_bill_payment'
-                                      ? 'text-gray-600'
-                                      : 'text-gray-900'
+                                    : tx.exclude_from_stats
+                                      ? 'text-gray-400'
+                                      : isTransfer || tx.type === 'card_bill_payment'
+                                        ? 'text-gray-600'
+                                        : 'text-gray-900'
                                 }`}
                               >
                                 {isIncome ? `+${formatMoney(tx.amount)}` : isTransfer ? `↔${formatMoney(tx.amount)}` : `-${formatMoney(tx.amount)}`}
