@@ -36,7 +36,10 @@ fi
 # LSOF_BIN/NPM_BIN은 도구 위치 지정용(테스트 격리용)이며 기본값은 PATH 탐색이다.
 PORT="${ASSET_PORT:-4000}"
 LSOF_BIN="${LSOF_BIN:-lsof}"
-PID=$("$LSOF_BIN" -ti :"$PORT" || true)
+# TCP LISTEN 소켓만 본다: -sTCP:LISTEN이 없으면 포트 4000을 향한
+# ESTABLISHED 클라이언트 연결까지 점유로 잡혀 시작이 막히고,
+# --force 때는 그 연결의 PID를 종료 대상으로 잘못 잡는다.
+PID=$("$LSOF_BIN" -t -iTCP:"$PORT" -sTCP:LISTEN || true)
 if [ -n "$PID" ]; then
     if [ "$FORCE" -eq 0 ]; then
         echo "포트 ${PORT}이 이미 사용 중이라 서버를 시작하지 않습니다 (PID: $PID)." >&2
@@ -48,11 +51,11 @@ if [ -n "$PID" ]; then
     kill $PID || true
     for _ in $(seq 1 10); do
         sleep 1
-        if [ -z "$("$LSOF_BIN" -ti :"$PORT" || true)" ]; then
+        if [ -z "$("$LSOF_BIN" -t -iTCP:"$PORT" -sTCP:LISTEN || true)" ]; then
             break
         fi
     done
-    REMAINING=$("$LSOF_BIN" -ti :"$PORT" || true)
+    REMAINING=$("$LSOF_BIN" -t -iTCP:"$PORT" -sTCP:LISTEN || true)
     if [ -n "$REMAINING" ]; then
         echo "[$(date '+%Y-%m-%d %H:%M:%S')] PID $REMAINING did not exit, sending SIGKILL..." >> logs/start.log
         # shellcheck disable=SC2086: 위와 동일.

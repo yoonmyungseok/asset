@@ -15,7 +15,9 @@ export PATH="$DIR/node_modules/.bin:$PATH"
 # 정적 파일(JS/CSS)이 500이 되어 화면이 멈춘다. (2027-01-02 장애 재발 방지)
 PORT="${ASSET_PORT:-4000}"
 LSOF_BIN="${LSOF_BIN:-lsof}"
-PID=$("$LSOF_BIN" -ti :"$PORT" || true)
+# TCP LISTEN 소켓만 본다: -sTCP:LISTEN이 없으면 포트 4000을 향한
+# ESTABLISHED 클라이언트 연결까지 점유로 잡혀 빌드가 잘못 차단된다.
+PID=$("$LSOF_BIN" -t -iTCP:"$PORT" -sTCP:LISTEN || true)
 if [ -n "$PID" ]; then
     echo "서버가 실행 중이라 빌드를 시작하지 않습니다 (포트 $PORT 점유 PID: $PID)." >&2
     echo "실행 중 서버의 .next를 덮어쓰면 정적 파일이 깨집니다. 먼저 'bash scripts/stop.sh'로 서버를 종료하세요." >&2
