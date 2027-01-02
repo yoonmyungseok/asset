@@ -101,6 +101,7 @@ npm run db:migrate
 | `20270101120000_add_ledger_linked_transaction` | `LedgerTransaction.linked_transaction_id` 컬럼·self-FK(`ON DELETE SET NULL`)·인덱스 (더치페이 원거래 연결, S1) |
 | `20270102100000_add_savings_goal` | `SavingsGoal` 테이블 추가 |
 | `20270102110000_savings_coach_reviews` | 계좌 구성 버전과 월간 행동 기록 추가 |
+| `20270102130000_add_savings_goal_purpose` | `SavingsGoal.purpose` 목표 목적 컬럼 추가 |
 
 개발 중 스키마만 맞출 때: `npm run db:push` (팀 정책에 따름).
 

@@ -200,6 +200,16 @@ export const api = {
   getSavingsGoal: () => request<import('@/types/api').SavingsGoalResponse>('/savings-goal'),
   getSavingsCoach: () => request<import('@/types/api').SavingsCoachResponse>('/savings-goal/coach'),
   createSavingsCoach: () => request<void>('/savings-goal/coach', { method: 'POST' }),
+  getSavingsCoachAdvice: () =>
+    request<import('@/types/api').SavingsCoachAdviceResponse>('/savings-goal/coach/advice'),
+  generateSavingsCoachAdvice: (options?: {
+    provider?: 'auto' | 'gemini' | 'ollama' | 'template';
+    force?: boolean;
+  }) =>
+    request<import('@/types/api').SavingsCoachAdviceResponse>('/savings-goal/coach/advice', {
+      method: 'POST',
+      body: JSON.stringify(options ?? {}),
+    }),
   saveSavingsGoal: (settings: import('@/types/api').SavingsGoalSettings) =>
     request<void>('/savings-goal', { method: 'PUT', body: JSON.stringify(settings) }),
   getAiBriefing: (options?: {

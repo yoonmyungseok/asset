@@ -121,11 +121,12 @@ model AccountTargetAllocation {
 }
 
 model SavingsGoal {
-  id            Int     @id
-  target_amount Decimal
-  target_month  String
-  account_ids   Json
-  account_revision Int @default(0)
+  id               Int     @id
+  target_amount    Decimal
+  target_month     String
+  account_ids      Json
+  account_revision Int     @default(0)
+  purpose          String?
 
   @@map("savings_goals")
 }

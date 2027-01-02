@@ -3,13 +3,30 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api/client';
-import type { SavingsGoalResponse, SavingsCoachResponse } from '@/types/api';
+import type { SavingsGoalPurpose, SavingsGoalResponse, SavingsCoachResponse } from '@/types/api';
 import { DashboardPlaceholder, DashboardQueryError } from './DashboardLoadState';
 import type { DashboardQuery } from './useDashboardQuery';
 
 const DEFAULT_TARGET = '100000000';
+const MAX_SUMMARY_ACCOUNTS = 2;
+const PURPOSE_OPTIONS: Array<{ value: SavingsGoalPurpose | ''; label: string }> = [
+  { value: '', label: '선택 안 함' },
+  { value: 'housing', label: '주택 자금' },
+  { value: 'retirement', label: '노후·은퇴 자금' },
+  { value: 'emergency', label: '비상금' },
+  { value: 'family', label: '결혼·자녀 자금' },
+  { value: 'general', label: '일반 자산 증식' },
+];
+const PURPOSE_LABELS: Record<SavingsGoalPurpose, string> = {
+  housing: '주택 자금',
+  retirement: '노후·은퇴 자금',
+  emergency: '비상금',
+  family: '결혼·자녀 자금',
+  general: '일반 자산 증식',
+};
 const wonFormat = new Intl.NumberFormat('ko-KR');
 const fieldClass = 'min-h-11 w-full min-w-0 appearance-none rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 disabled:bg-gray-50';
+const selectClass = 'min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 disabled:bg-gray-50';
 
 function won(amount: string) {
   return `${wonFormat.format(BigInt(amount))}원`;
@@ -27,6 +44,7 @@ function GoalSettingsForm({ data, onCancel, onSaved }: {
 }) {
   const [amount, setAmount] = useState(data.goal?.target_amount ?? DEFAULT_TARGET);
   const [month, setMonth] = useState(data.goal?.target_month ?? '');
+  const [purpose, setPurpose] = useState<SavingsGoalPurpose | ''>(data.goal?.purpose ?? '');
   const [accountIds, setAccountIds] = useState(() => {
     const unavailable = new Set(data.unavailable_account_ids);
     return new Set(data.goal?.account_ids.filter((id) => !unavailable.has(id)));
@@ -47,7 +65,12 @@ function GoalSettingsForm({ data, onCancel, onSaved }: {
     setError(null);
     setSaving(true);
     try {
-      await api.saveSavingsGoal({ target_amount: amount, target_month: month, account_ids: [...accountIds] });
+      await api.saveSavingsGoal({
+        target_amount: amount,
+        target_month: month,
+        account_ids: [...accountIds],
+        purpose: purpose || null,
+      });
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '목표를 저장하지 못했습니다.');
@@ -70,6 +93,20 @@ function GoalSettingsForm({ data, onCancel, onSaved }: {
               required value={month} onChange={(event) => setMonth(event.target.value)} />
           </label>
         </div>
+        <label className="block min-w-0 space-y-1 text-sm font-medium">
+          목표 목적 (선택)
+          <select
+            className={selectClass}
+            value={purpose}
+            onChange={(event) => setPurpose(event.target.value as SavingsGoalPurpose | '')}
+          >
+            {PURPOSE_OPTIONS.map((option) => (
+              <option key={option.value || 'none'} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <fieldset className="min-w-0">
           <legend className="mb-1 text-sm font-medium">포함할 계좌</legend>
           {data.accounts.length ? (
@@ -104,11 +141,16 @@ function GoalSettingsForm({ data, onCancel, onSaved }: {
 }
 
 function GoalProgress({ data }: { data: SavingsGoalResponse }) {
+  const [showAllAccounts, setShowAllAccounts] = useState(false);
   const { goal, progress } = data;
   if (!goal) return <p className="text-sm text-gray-700">목표월과 계좌를 선택하면 1억 원까지 필요한 월 적립액을 볼 수 있습니다.</p>;
   if (!progress) return <p role="status" className="text-sm text-amber-800">포함 계좌 중 사용할 수 없는 계좌가 있습니다. 목표 설정에서 계좌를 다시 선택해 주세요.</p>;
 
   const names = data.accounts.filter((account) => goal.account_ids.includes(account.id)).map((account) => account.name);
+  const hasManyAccounts = names.length > MAX_SUMMARY_ACCOUNTS;
+  const summaryNames = hasManyAccounts
+    ? `${names.slice(0, MAX_SUMMARY_ACCOUNTS).join(', ')} 외 ${names.length - MAX_SUMMARY_ACCOUNTS}개`
+    : names.join(', ');
   const forecasts = {
     estimated: progress.estimated_month ? formatMonth(progress.estimated_month) : '계산 중',
     reached: '목표 달성',
@@ -122,7 +164,30 @@ function GoalProgress({ data }: { data: SavingsGoalResponse }) {
 
   return (
     <div className="space-y-3">
-      <p className="break-words text-xs text-gray-600">목표월 {formatMonth(goal.target_month)} · {names.join(', ')}</p>
+      <div className="text-xs text-gray-600">
+        <p className="break-words">
+          {goal.purpose && <span className="mr-1.5 inline-block rounded bg-indigo-100 px-1.5 py-0.5 font-medium text-indigo-800">{PURPOSE_LABELS[goal.purpose]}</span>}
+          목표월 {formatMonth(goal.target_month)} ·{' '}
+          {hasManyAccounts && !showAllAccounts ? (
+            <>
+              <span className="sm:hidden">{summaryNames}</span>
+              <span className="hidden sm:inline">{names.join(', ')}</span>
+            </>
+          ) : (
+            <span>{names.join(', ')}</span>
+          )}
+        </p>
+        {hasManyAccounts && (
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center pr-2 text-xs font-medium text-indigo-800 underline sm:hidden"
+            aria-expanded={showAllAccounts}
+            onClick={() => setShowAllAccounts((prev) => !prev)}
+          >
+            {showAllAccounts ? '계좌 목록 접기' : `포함 계좌 ${names.length}개 전체 보기`}
+          </button>
+        )}
+      </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <p className="min-w-0 break-words text-lg font-semibold text-gray-900">{won(progress.current_amount)} <span className="text-sm font-normal text-gray-600">/ {won(goal.target_amount)}</span></p>
         <p className="text-sm font-semibold tabular-nums text-indigo-800">{progress.progress_percent.toLocaleString('ko-KR')}%</p>
@@ -202,7 +267,7 @@ export function SavingsGoalCard({ query, coach }: { query: DashboardQuery<Saving
               {action.category} 지출을 예산 {won(action.budget)} 이내로 관리하고, 남은 금액을 목표 계좌에 적립해 보세요.
               <span className="block text-xs text-gray-600">{formatMonth(proposal.baseline_month)} 실소비 {won(action.spent)} · 예산보다 {won(action.overrun)} 초과</span>
             </li>)}</ul>
-            <Link className="mt-2 inline-block text-xs text-indigo-800 underline" href={`/ledger/analysis?year=${proposal.baseline_month.slice(0, 4)}&month=${Number(proposal.baseline_month.slice(5, 7))}`}>가계부 분석 보기</Link>
+            <Link className="mt-1 inline-flex min-h-11 items-center pr-2 text-xs font-medium text-indigo-800 underline" href={`/ledger/analysis?year=${proposal.baseline_month.slice(0, 4)}&month=${Number(proposal.baseline_month.slice(5, 7))}`}>가계부 분석 보기</Link>
           </div>)}
           {coach.data?.comparison && <div className="rounded-lg bg-white p-3 text-sm">
             <p className="font-semibold">{formatMonth(coach.data.comparison.month)} 적립 확인</p>

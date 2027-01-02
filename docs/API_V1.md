@@ -178,16 +178,20 @@
 | Method | Path |
 |--------|------|
 | GET, PUT | `/api/v1/savings-goal` |
+| GET, POST | `/api/v1/savings-goal/coach` |
+| GET, POST | `/api/v1/savings-goal/coach/advice` |
 
 `GET`은 한국 시간 기준일 `as_of_date`, 현재 선택 가능한 활성 `accounts`, 저장된 `goal`과 계산된 `progress`를 반환한다. 미설정 상태는 `goal`과 `progress`가 `null`이다. 저장된 계좌가 해지되거나 삭제되면 `unavailable_account_ids`를 반환하고 `progress`는 `null`이다.
 
-`PUT`은 `{ target_amount, target_month, account_ids }`를 받아 현재 목표 한 건을 생성하거나 교체한다. `target_amount`는 원 단위 양의 정수 문자열, `target_month`는 이번 달을 포함한 이후의 `YYYY-MM`, `account_ids`는 활성 계좌 ID 한 개 이상이다. 성공하면 `204`, 잘못된 조건은 `422`를 반환한다. 1억 원은 화면 입력의 초기값이다.
+`PUT`은 `{ target_amount, target_month, account_ids, purpose? }`를 받아 현재 목표 한 건을 생성하거나 교체한다. `target_amount`는 원 단위 양의 정수 문자열, `target_month`는 이번 달을 포함한 이후의 `YYYY-MM`, `account_ids`는 활성 계좌 ID 한 개 이상, `purpose`는 선택값(`housing` \| `retirement` \| `emergency` \| `family` \| `general` \| `null`)이다. 성공하면 `204`, 잘못된 조건은 `422`를 반환한다. 1억 원은 화면 입력의 초기값이다.
 
 진행률은 포함 계좌의 현금·보유 자산 평가액으로 계산한다. 필요 월 적립액은 다음 달부터 목표월까지의 개월 수로 남은 금액을 나눈 뒤 원 단위로 올림한다. 예상 달성월은 최근 완료 3개월에 모두 가계부 내 목표 계좌 안팎을 오간 이체 기록이 있는 경우 계산한다. 목표 계좌끼리의 이체를 상쇄하고, 같은 출금·입금 계좌 조합이 한 달에만 나온 유입은 반복 적립액에서 제외한다. 월별 순적립액의 중앙값이 양수이면 다음 달부터 그 속도로 적립한다고 가정한다. 기록 부족, 순적립액 0 이하, 계산 범위 초과, 목표 달성 여부는 `progress.forecast`로 구분한다. 미래 투자 수익률은 0%로 가정한다. 조회·저장 모두 외부 AI를 호출하지 않는다.
 
 `GET /api/v1/savings-goal/coach`는 저장된 행동과 종료된 실행월의 적립 비교를 조회한다. `POST`는 한국 시간 기준 다음 달에 실행할 행동을 저장한다. 직전 완료 월의 예산 대비 연결 정산 반영 실소비 초과 항목 중 최대 2개를 선택하며, 초과 항목이 없으면 `422`를 반환한다. 같은 월과 계좌 구성으로 재요청하면 기존 제안을 유지한다. 목표 계좌의 직전 완료 월 순이체를 기준으로 저장하고 실행월이 끝나면 해당 월 순이체와 비교한다. 기록이 없는 월은 확인 불가이며, 계좌 구성이 변경되거나 계좌를 사용할 수 없으면 비교를 보류한다. 수치는 일회성 이체를 포함한다.
 
 `current_proposal`에는 다음 달 제안과 함께 표시할 이번 달 행동이 담긴다. 이번 달 행동이 `proposal`과 같으면 중복을 피하기 위해 `null`이다.
+
+`GET /api/v1/savings-goal/coach/advice`는 `data/ai-cache/savings-coach-YYYY-MM.json`(또는 `AI_CACHE_DIR`)의 캐시 파일만 읽어 반환한다(외부 LLM 호출 0회, 캐시 미스 시 `cached: false`, `advice: null`). `POST /api/v1/savings-goal/coach/advice`는 `{ provider?, force? }`를 받아 목표 진행률·목적(`purpose`)·계좌 유형 집계·직전 완료 월 현금흐름/예산 초과·월간 행동 비교를 비식별 페이로드로 구성한 뒤 3중 비식별 가드 → SHA-256 해시 캐시 → 다단계 폴백(`Gemini 무료 6모델 → 로컬 Ollama(루프백) → 결정적 템플릿`)으로 AI 조언을 생성해 반환한다. 목표 미설정·사용 불가 계좌·비식별 가드 위반 시 `422`를 반환한다.
 
 ## Market
 

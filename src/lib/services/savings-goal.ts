@@ -4,7 +4,7 @@ import { toDecimal } from "@/lib/decimal";
 import { ServiceError } from "@/lib/service-error";
 import { applySqliteDateRange, monthSqliteDateBounds } from "@/lib/sqlite-date-filter";
 import { getKstDateString } from "@/lib/utils/kst-date";
-import type { SavingsGoalResponse, SavingsGoalSettings } from "@/types/api";
+import type { SavingsGoalPurpose, SavingsGoalResponse, SavingsGoalSettings } from "@/types/api";
 import { getAccountTotalValue } from "./core";
 
 type DbClient = Prisma.TransactionClient;
@@ -98,6 +98,7 @@ export async function getSavingsGoal(db: DbClient, now = new Date()): Promise<Sa
     target_amount: toDecimal(row.target_amount).toFixed(0),
     target_month: row.target_month,
     account_ids: accountIds,
+    ...(row.purpose ? { purpose: row.purpose as SavingsGoalPurpose } : {}),
   };
   response.unavailable_account_ids = accountIds.filter((id) => !selectedIds.has(id));
   if (response.unavailable_account_ids.length > 0) return response;
@@ -156,10 +157,16 @@ export async function saveSavingsGoal(db: PrismaClient, settings: SavingsGoalSet
     const previous = await tx.savingsGoal.findUnique({ where: { id: GOAL_ID } });
     const oldIds = (previous?.account_ids as number[] | undefined) ?? [];
     const accountChanged = oldIds.length !== settings.account_ids.length || oldIds.some((id) => !settings.account_ids.includes(id));
+    const data = {
+      target_amount: settings.target_amount,
+      target_month: settings.target_month,
+      account_ids: settings.account_ids,
+      purpose: settings.purpose ?? null,
+    };
     await tx.savingsGoal.upsert({
       where: { id: GOAL_ID },
-      create: { id: GOAL_ID, ...settings },
-      update: { ...settings, ...(accountChanged ? { account_revision: { increment: 1 } } : {}) },
+      create: { id: GOAL_ID, ...data },
+      update: { ...data, ...(accountChanged ? { account_revision: { increment: 1 } } : {}) },
     });
   });
 }

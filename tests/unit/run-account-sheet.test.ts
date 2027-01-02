@@ -22,10 +22,19 @@ const verification = {
 const args = ["--account", "ISA"];
 type Options = SpawnOptionsWithStdioTuple<"ignore", "pipe", "pipe">;
 
-// 격리 명령 밖에서 테스트를 호출해도 사용자 조회 설정을 합성 자식에게 전달하지 않는다.
+const UNSAFE_ENV = [
+  "NODE_OPTIONS", "NODE_DEBUG", "NODE_DEBUG_NATIVE", "NODE_V8_COVERAGE", "NODE_INSPECT_RESUME_ON_START",
+  "NODE_REDIRECT_WARNINGS", "NODE_COMPILE_CACHE", "NODE_EXTRA_CA_CERTS", "NODE_USE_SYSTEM_CA",
+  "NODE_USE_ENV_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "SSLKEYLOGFILE", "OPENSSL_CONF",
+  "HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy",
+  "DYLD_INSERT_LIBRARIES", "LD_PRELOAD", "NODE_TLS_REJECT_UNAUTHORIZED",
+];
+
+// 격리 명령 밖에서 테스트를 호출해도 사용자 조회 설정과 위험 환경변수를 합성 자식에게 전달하지 않는다.
 beforeEach(() => {
   vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", undefined);
   vi.stubEnv("GOOGLE_ASSET_SPREADSHEET_ID", undefined);
+  for (const key of UNSAFE_ENV) vi.stubEnv(key, undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
 

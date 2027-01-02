@@ -121,4 +121,26 @@ describe("목표 코치 API", () => {
     expect((await save({ target_amount: "100000000", target_month: "2029-01", account_ids: [goal.id] })).status).toBe(204);
     expect((await read()).progress).toMatchObject({ monthly_pace: "-1000", estimated_month: null, forecast: "non_positive_pace" });
   });
+
+  it("목표 목적(purpose)을 저장·변경·해제하고 잘못된 목적값은 거부한다", async () => {
+    const account = await createAccount("주택 청약 외 계좌", 25_000_000);
+    const base = { target_amount: "100000000", target_month: "2029-12", account_ids: [account.id] };
+
+    expect((await save({ ...base, purpose: "housing" })).status).toBe(204);
+    expect((await read()).goal).toEqual({ ...base, purpose: "housing" });
+
+    expect((await save({ ...base, purpose: "retirement" })).status).toBe(204);
+    expect((await read()).goal).toEqual({ ...base, purpose: "retirement" });
+
+    expect((await save({ ...base, purpose: null })).status).toBe(204);
+    expect((await read()).goal).toEqual(base);
+
+    const invalidResponse = await PUT(
+      new Request(path, {
+        method: "PUT",
+        body: JSON.stringify({ ...base, purpose: "unknown_purpose" }),
+      }),
+    );
+    expect(invalidResponse.status).toBe(422);
+  });
 });

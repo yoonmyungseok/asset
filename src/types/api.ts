@@ -389,10 +389,13 @@ export interface LedgerNarration {
   model?: string;
 }
 
+export type SavingsGoalPurpose = "housing" | "retirement" | "emergency" | "family" | "general";
+
 export type SavingsGoalSettings = {
   target_amount: string;
   target_month: string;
   account_ids: number[];
+  purpose?: SavingsGoalPurpose | null;
 };
 
 export type SavingsCoachAction = { category: string; spent: string; budget: string; overrun: string };
@@ -401,6 +404,40 @@ export type SavingsCoachResponse = {
   current_proposal: { action_month: string; baseline_month: string; baseline_amount: string | null; actions: SavingsCoachAction[] } | null;
   comparison: { month: string; baseline_month?: string; actions: SavingsCoachAction[]; baseline: string | null; actual: string | null; difference: string | null; status: 'compared' | 'insufficient_data' | 'accounts_changed' } | null;
 };
+
+export type SavingsCoachPaceStatus =
+  | "ahead"
+  | "on_track"
+  | "behind"
+  | "reached"
+  | "insufficient_data";
+
+export interface SavingsCoachAdviceActionItem {
+  priority: number;
+  title: string;
+  detail: string;
+  expected_monthly_effect?: string;
+}
+
+export interface SavingsCoachAdvice {
+  headline: string;
+  pace_status: SavingsCoachPaceStatus;
+  summary: string;
+  action_items: SavingsCoachAdviceActionItem[];
+  watchouts: string[];
+  disclaimer: string;
+}
+
+export interface SavingsCoachAdviceResponse {
+  cached: boolean;
+  period_key: string;
+  source: AiBriefingSource | null;
+  model: string | null;
+  attempted_models: string[];
+  input_hash: string | null;
+  created_at: string | null;
+  advice: SavingsCoachAdvice | null;
+}
 
 export type SavingsGoalForecast =
   | "estimated" | "reached" | "insufficient_history" | "non_positive_pace" | "out_of_range";

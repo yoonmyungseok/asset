@@ -59,11 +59,13 @@ http://localhost:4000
 
 ## 재빌드 및 서버 재기동 (PM2)
 
-프로덕션 서버(`next-server`)가 실행 중인 상태에서 `npm run build`만 실행하면 메모리 상의 기존 서버와 디스크의 `.next/` 산출물 시점이 어긋나 전역 CSS 등이 `404`로 실패할 수 있다. 반드시 재기동을 함께 수행한다.
+프로덕션 서버(`next-server`)가 실행 중인 상태에서는 `npm run build`가 거부된다. 실행 중 서버가 참조하는 `.next/`를 덮어쓰면 메모리 상의 서버와 디스크 산출물의 시점이 어긋나 전역 CSS 등이 `404`로 실패하기 때문이다. 반드시 **정지 → 빌드 → 재시작** 순서를 지킨다.
 
 ```bash
-npm run build && pm2 restart asset
+pm2 stop asset && npm run build && pm2 restart asset
 ```
+
+`scripts/start.sh`를 쓰는 경우도 순서는 같으며, 정지와 시작은 스크립트로 대체한다: `bash scripts/stop.sh` → `npm run build` → `bash scripts/start.sh`.
 
 - **이중 실행 방지**: PM2(`asset`)와 `scripts/start.sh`가 동시에 포트 `4000`을 점유하면 `EADDRINUSE`로 PM2가 `errored` 상태가 된다. 상시 운영 환경에서는 **PM2 또는 `scripts/start.sh` 중 하나만** 사용한다.
 - **재기동 후 확인**: `pm2 status`에서 `asset`이 `online`인지 확인하고, 화면이 깨지면 브라우저에서 강력 새로고침(`Cmd + Shift + R`)으로 기존 캐시를 비운다.
