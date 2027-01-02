@@ -23,6 +23,8 @@ export type SurplusDebtInput = {
   balance: Decimal;
   /** 연 금리(%). null이면 금리 정보 없음 */
   annualRatePercent: Decimal | null;
+  /** 일반 카드대금(신용카드 결제 예정액)이면 true — 고금리 상환 대상에서 제외 */
+  isCardBalance?: boolean;
 };
 
 export type SurplusAllocationInput = {
@@ -48,6 +50,8 @@ export type SurplusDebtAllocation = {
   allocated: Decimal;
   /** 미배분 사유. null이면 배분됨(전액 또는 일부) */
   skippedReason: string | null;
+  /** 일반 카드대금 여부 — 고금리 상환 대상이 아님 */
+  isCardBalance: boolean;
 };
 
 export type SurplusAllocation = {
@@ -102,6 +106,11 @@ export function computeSurplusAllocation(
   rest = rest.minus(emergencyAllocated);
 
   const rankedDebts = [...input.debts].sort((a, b) => {
+    const cardA = a.isCardBalance === true ? 1 : 0;
+    const cardB = b.isCardBalance === true ? 1 : 0;
+    if (cardA !== cardB) {
+      return cardA - cardB;
+    }
     const rateA = a.annualRatePercent ?? new Decimal(-1);
     const rateB = b.annualRatePercent ?? new Decimal(-1);
     const byRate = rateB.comparedTo(rateA);
@@ -114,6 +123,18 @@ export function computeSurplusAllocation(
   const debtItems: SurplusDebtAllocation[] = [];
   let debtsAllocated = new Decimal(0);
   for (const debt of rankedDebts) {
+    const isCardBalance = debt.isCardBalance === true;
+    if (isCardBalance) {
+      debtItems.push({
+        key: debt.key,
+        balance: debt.balance,
+        annualRatePercent: debt.annualRatePercent,
+        allocated: new Decimal(0),
+        skippedReason: "CARD_BALANCE",
+        isCardBalance: true,
+      });
+      continue;
+    }
     if (debt.annualRatePercent === null) {
       debtItems.push({
         key: debt.key,
@@ -121,6 +142,7 @@ export function computeSurplusAllocation(
         annualRatePercent: null,
         allocated: new Decimal(0),
         skippedReason: "NO_RATE",
+        isCardBalance: false,
       });
       continue;
     }
@@ -131,6 +153,7 @@ export function computeSurplusAllocation(
         annualRatePercent: debt.annualRatePercent,
         allocated: new Decimal(0),
         skippedReason: "BELOW_THRESHOLD",
+        isCardBalance: false,
       });
       continue;
     }
@@ -141,6 +164,7 @@ export function computeSurplusAllocation(
         annualRatePercent: debt.annualRatePercent,
         allocated: new Decimal(0),
         skippedReason: "NO_BALANCE",
+        isCardBalance: false,
       });
       continue;
     }
@@ -151,6 +175,7 @@ export function computeSurplusAllocation(
         annualRatePercent: debt.annualRatePercent,
         allocated: new Decimal(0),
         skippedReason: noSurplus ? "NO_SURPLUS" : "NO_SURPLUS_LEFT",
+        isCardBalance: false,
       });
       continue;
     }
@@ -163,6 +188,7 @@ export function computeSurplusAllocation(
       annualRatePercent: debt.annualRatePercent,
       allocated,
       skippedReason: null,
+      isCardBalance: false,
     });
   }
 
@@ -249,7 +275,8 @@ export type MonthlySurplusAllocationResult = SurplusAllocation & {
  * 지정 연·월의 계좌·부채·연간 한도 데이터를 조회해 월 잉여금 배분 결과를 산출한다.
  * - 비상금: 활성 현금성 계좌(`category = "cash"`) 평가액 합계
  * - 월평균 지출: 해당 월 포함 최근 6개월 지출 합계 ÷ 6
- * - 부채: 활성 부채 전체(금리 null 포함 — 순수 함수에서 사유별로 분류)
+ * - 부채: 활성 부채 전체. 일반 카드대금(`type = "credit_card"` 또는 연결된 신용카드가 있는 부채)은
+ *   고금리 상환 대상에서 제외하고 `CARD_BALANCE`로 분류한다. 그 외 금리 null 부채는 `NO_RATE`로 분류한다.
  * - 연금·ISA 한도: 해당 연도 `account_yearly_limits` 중 `contribution_limit > 0` 행의 잔여 합계.
  *   해당 계좌나 연도 한도 행이 없으면 `null`(NO_DATA)로 전달한다.
  */
@@ -285,13 +312,20 @@ export async function getMonthlySurplusAllocation(
   const liabilities = await db.liability.findMany({
     where: { is_active: true },
     orderBy: { id: "asc" },
+    include: { linked_cards: { where: { is_active: true }, select: { id: true } } },
   });
-  const debts: SurplusDebtInput[] = liabilities.map((liability) => ({
-    key: liability.name,
-    balance: toDecimal(liability.current_balance),
-    annualRatePercent:
-      liability.interest_rate == null ? null : toDecimal(liability.interest_rate),
-  }));
+  const debts: SurplusDebtInput[] = liabilities.map((liability) => {
+    const isCardBalance =
+      liability.type?.toLowerCase() === "credit_card" ||
+      (liability.linked_cards?.length ?? 0) > 0;
+    return {
+      key: liability.name,
+      balance: toDecimal(liability.current_balance),
+      annualRatePercent:
+        liability.interest_rate == null ? null : toDecimal(liability.interest_rate),
+      isCardBalance,
+    };
+  });
 
   const yearlyLimits = await db.accountYearlyLimit.findMany({
     where: {
