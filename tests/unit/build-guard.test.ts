@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,30 +9,40 @@ const buildScript = path.join(process.cwd(), "scripts", "build.sh");
 
 type RunResult = { code: number | null; stdout: string; stderr: string };
 
-function makeStubs() {
-  const dir = mkdtempSync(path.join(tmpdir(), "build-guard-"));
-  const callsPath = path.join(dir, "calls.log");
+function makeAppRoot() {
+  const root = mkdtempSync(path.join(tmpdir(), "build-guard-"));
+  mkdirSync(path.join(root, "scripts"));
+  copyFileSync(buildScript, path.join(root, "scripts", "build.sh"));
+  const callsPath = path.join(root, "calls.log");
+  const binDir = path.join(root, "node_modules", ".bin");
+  mkdirSync(binDir, { recursive: true });
   for (const name of ["prisma", "next"]) {
-    const file = path.join(dir, name);
-    writeFileSync(file, `#!/bin/sh\necho "${name} $@" >> "$BUILD_STUB_CALLS"\n`);
+    const file = path.join(binDir, name);
+    writeFileSync(file, `#!/bin/sh\necho "${name} $@" >> "${callsPath}"\n`);
     chmodSync(file, 0o755);
   }
-  // 점유 PID를 환경변수로 흉내 내는 lsof 스텁 (실제 lsof 탐색 로직은 스크립트가 PATH로 위임)
-  const lsof = path.join(dir, "lsof");
-  writeFileSync(lsof, '#!/bin/sh\nif [ -n "$BUILD_STUB_LSOFT_PID" ]; then echo "$BUILD_STUB_LSOFT_PID"; fi\n');
-  chmodSync(lsof, 0o755);
-  return { dir, callsPath };
+  const lsofPath = path.join(root, "lsof-stub");
+  writeFileSync(
+    lsofPath,
+    '#!/bin/sh\nif [ -n "$STUB_FAKE_PID" ]; then echo "$STUB_FAKE_PID"; fi\n',
+  );
+  chmodSync(lsofPath, 0o755);
+  return { root, callsPath, lsofPath };
 }
 
-function runBuild(stubDir: string, callsPath: string, lsoftPid: string): Promise<RunResult> {
+function runBuild(
+  app: { root: string; lsofPath: string },
+  opts: { fakePid: string; port: string },
+): Promise<RunResult> {
   return new Promise((resolve) => {
-    const child = spawn("bash", [buildScript], {
-      cwd: process.cwd(),
+    // npm run이 아닌 직접 실행(./build.sh) 상황을 그대로 재현한다.
+    const child = spawn("./build.sh", [], {
+      cwd: path.join(app.root, "scripts"),
       env: {
         ...process.env,
-        PATH: `${stubDir}:${process.env.PATH ?? ""}`,
-        BUILD_STUB_CALLS: callsPath,
-        BUILD_STUB_LSOFT_PID: lsoftPid,
+        ASSET_PORT: opts.port,
+        LSOF_BIN: app.lsofPath,
+        STUB_FAKE_PID: opts.fakePid,
       },
     });
     let stdout = "";
@@ -45,24 +55,24 @@ function runBuild(stubDir: string, callsPath: string, lsoftPid: string): Promise
 
 describe("build guard (scripts/build.sh)", () => {
   it("서버가 포트 점유 중이면 빌드를 거부하고 prisma/next를 실행하지 않는다", async () => {
-    const { dir, callsPath } = makeStubs();
+    const app = makeAppRoot();
 
-    const result = await runBuild(dir, callsPath, "25998");
+    const result = await runBuild(app, { fakePid: "25998", port: "44021" });
 
     expect(result.code).toBe(1);
     expect(result.stderr).toMatch(/빌드를 시작하지 않습니다/);
     expect(result.stderr).toContain("25998");
-    expect(existsSync(callsPath)).toBe(false);
+    expect(existsSync(app.callsPath)).toBe(false);
   }, 15000);
 
-  it("포트가 비어 있으면 prisma generate와 next build를 실행한다", async () => {
-    const { dir, callsPath } = makeStubs();
+  it("./build.sh 직접 실행해도 로컬 prisma/next를 찾아 빌드를 실행한다", async () => {
+    const app = makeAppRoot();
 
-    const result = await runBuild(dir, callsPath, "");
+    const result = await runBuild(app, { fakePid: "", port: "44022" });
 
     expect(result.code).toBe(0);
     expect(result.stderr).not.toMatch(/빌드를 시작하지 않습니다/);
-    const calls = readFileSync(callsPath, "utf8");
+    const calls = readFileSync(app.callsPath, "utf8");
     expect(calls).toContain("prisma generate");
     expect(calls).toContain("next build");
   }, 15000);
